@@ -353,3 +353,28 @@ assert(firstClassified>=0);
   assert.throws(()=>replayWorldForwardResearchLedger(badStrength),/FORWARD_RESEARCH_SCREEN_INVALID/);
 }
 console.log("PASS prospective relative-strength outcome grouping, immutable history and class validation");
+
+// Dashboard read-only projection. Test fixtures remain non-campaign evidence.
+const {projectForwardResearchEconomics}=await import("../lib/ui/r2-forward-research-economics.mjs");
+const forwardDashboard=projectForwardResearchEconomics(extended.ledger,[],extended.ledger.events.at(-1).recordedAt);
+for(const h of forwardDashboard.horizons){
+  const ref=extended.performance.pointInTime.horizons[h.horizon];
+  assert.equal(h.forecastsIssued,ref.persistedForecastEvaluation.issued);
+  assert.equal(h.forecastsScored,ref.persistedForecastEvaluation.scored);
+  assert.equal(h.forecastsPending,h.forecastsIssued-h.forecastsScored);
+  assert.equal(h.brier,ref.persistedForecastEvaluation.brier);
+}
+assert.equal(forwardDashboard.netReturnCertified,false);
+assert.equal(forwardDashboard.executionEligible,false);
+const mark=first.ledger.events.find(e=>e.kind==="BAR_OBSERVATION");
+const position={key:mark.key,currency:mark.currency,entryRecordedAt:new Date(Date.parse(mark.barBucketAt)-1).toISOString()};
+const marker=projectForwardResearchEconomics(first.ledger,[position],at);
+assert.equal(marker.researchMarks.length,1);
+assert.equal(marker.researchMarks[0].closeLocal,mark.close);
+assert.equal(projectForwardResearchEconomics(first.ledger,[{...position,currency:"ZZZ"}],at).researchMarks.length,0);
+assert.equal(projectForwardResearchEconomics(first.ledger,[{...position,entryRecordedAt:mark.barBucketAt}],at).researchMarks.length,0);
+assert.equal(projectForwardResearchEconomics(first.ledger,[{...position,entryRecordedAt:null}],at).researchMarks.length,0);
+assert.equal(projectForwardResearchEconomics(first.ledger,[position],new Date(Date.parse(at)-1).toISOString()).researchMarks.length,0);
+assert.equal(projectForwardResearchEconomics(first.ledger,[position],new Date(Date.parse(at)+6*86400000).toISOString()).researchMarks.length,0);
+assert.throws(()=>projectForwardResearchEconomics(changed,[],at),/FORWARD_RESEARCH_EVENT_CHAIN_INVALID/);
+console.log("PASS forward dashboard: genuine replay counts, no future/stale/wrong-currency marks, no execution promotion");
