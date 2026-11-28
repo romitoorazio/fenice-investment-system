@@ -42,7 +42,7 @@ export default function R2PaperEconomicsPanel(){
       <h3>Posizioni aperte ({data.positions.length})</h3>
       {data.positions.length?data.positions.map(p=><p key={p.key}>{p.key}: {p.quantity} unità · ingresso {fmt(p.entryUnitEuro)} · costo {fmt(p.costEuro)} · corrente {fmt(p.currentUnitEuro)} · P&amp;L {fmt(p.unrealizedNetEuro)}</p>):<p>Nessuna posizione.</p>}
       <h3>Quotazioni indicative di ricerca (non valorizzazione PAPER)</h3>
-      {data.forwardResearch?.researchMarks?.length?data.forwardResearch.researchMarks.map(m=><p key={m.key}>{m.key}: {fmt(m.closeLocal," "+m.currency)} · sessione {m.barBucketAt} · acquisita {m.recordedAt}</p>):<p>Nessuna osservazione successiva all’ingresso, recente e con identità/valuta corrispondenti.</p>}
+      {data.forwardResearch?.state!=="FORWARD_RESEARCH_REPLAY_VERIFIED"?<p>Quotazioni di ricerca non verificate.</p>:data.forwardResearch.researchMarks?.length?data.forwardResearch.researchMarks.map(m=><p key={m.key}>{m.key}: {fmt(m.closeLocal," "+m.currency)} · sessione {m.barBucketAt} · acquisita {m.recordedAt}</p>):<p>Nessuna osservazione successiva all’ingresso, recente e con identità/valuta corrispondenti.</p>}
       <h3>Misurazione prospettica del radar e delle previsioni</h3>
       {data.forwardResearch?.state==="FORWARD_RESEARCH_REPLAY_VERIFIED"?<>
         <p>Ultima osservazione: {data.forwardResearch.lastObservationAt??"N/D"}. Risultati lordi in valuta locale, non P&amp;L, non benchmark di mercato. Orizzonti in barre successive acquisite, non giorni di calendario.</p>
