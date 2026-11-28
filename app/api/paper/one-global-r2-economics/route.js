@@ -2,6 +2,8 @@ import {feniceSessionCookieFromRequest,verifyFeniceOwnerSession} from '@/lib/ai/
 import {createProspectiveR2PaperStore} from '../../../../lib/trading/one-global-r2-prospective-paper-store.mjs';
 import {assertProspectiveSnapshot} from '../../../../lib/trading/one-global-prospective-cycle-proof.mjs';
 import {projectR2PaperEconomics} from '../../../../lib/ui/r2-paper-economics.mjs';
+import forwardLedger from '../../../../data/one-global-forward-research-ledger.json';
+import {projectForwardResearchEconomics} from '../../../../lib/ui/r2-forward-research-economics.mjs';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 export const revalidate=0;
@@ -13,6 +15,10 @@ export async function GET(request){
   try{
     const storage=createProspectiveR2PaperStore(),snapshot=await storage.read();
     if(!snapshot||!assertProspectiveSnapshot(storage,snapshot))return json({state:'R2_ECONOMICS_NOT_VERIFIED'},409);
-    return json(projectR2PaperEconomics(JSON.parse(snapshot.body)));
+    const economics=projectR2PaperEconomics(JSON.parse(snapshot.body));
+    let forwardResearch={state:'FORWARD_RESEARCH_NOT_VERIFIED'};
+    try{forwardResearch=projectForwardResearchEconomics(forwardLedger,economics.positions);}
+    catch{/* A research fault must not invalidate verified private R2 accounting. */}
+    return json({...economics,forwardResearch});
   }catch{return json({state:'R2_ECONOMICS_NOT_VERIFIED'},409);}
 }
