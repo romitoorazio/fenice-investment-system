@@ -46,7 +46,7 @@ export async function POST(request){
         const report=await runScheduledWorldResearch({
           archive:createR2WorldResearchArchive(),now:Date.now(),env:process.env,
           loadTerminal:readLatestWorldTerminal,loadContext:getFeniceAnalystContext,
-          reserveBudget:()=>reserveProductionAiBudget(Date.now()),
+          reserveBudget:(cents)=>reserveProductionAiBudget(Date.now(),cents),
         });
         return Response.json(report,{headers});
       }catch{return json('WORLD_AI_RESEARCH_NOT_CONFIRMED',409);}
