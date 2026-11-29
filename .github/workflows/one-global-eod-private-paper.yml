@@ -426,7 +426,6 @@ jobs:
         env:
           FENICE_R2_US_PREFLIGHT_ONLY: "true"
         run: node scripts/invoke-one-global-cloud-signal-cycle.mjs
-
   cloud-original-private-signal-cycle:
     # Preserve the original journal audit even if prospective PAPER fails.
     # Sequential execution shares the already evaluated preflight, not journal state.
@@ -677,3 +676,22 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
           path: ${{ runner.temp }}/fenice-eod-readiness.json
+
+  cloud-world-ai-research:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'schedule' && github.event.schedule == '20 7 * * 1-5'
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - name: Record a private GPT-4o mini world research memo
+        env:
+          FENICE_R2_AI_RESEARCH_ONLY: "true"
+        run: node scripts/invoke-one-global-cloud-signal-cycle.mjs
