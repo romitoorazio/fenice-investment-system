@@ -5,6 +5,7 @@ import {projectR2PaperEconomics} from '../../../../lib/ui/r2-paper-economics.mjs
 import forwardLedger from '../../../../data/one-global-forward-research-ledger.json';
 import {readForwardResearchEconomics} from '../../../../lib/ui/r2-forward-research-economics.mjs';
 import {readLatestWorldForwardLedger} from '../../../../lib/ui/one-global-world-radar-runtime.mjs';
+import {readScheduledWorldResearch} from '@/lib/ai/fenice-scheduled-world-research';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 export const revalidate=0;
@@ -22,6 +23,9 @@ export async function GET(request){
       includedLedger:forwardLedger,readLatest:readLatestWorldForwardLedger,positions:economics.positions,
     });}
     catch{/* A research fault must not invalidate verified private R2 accounting. */}
-    return json({...economics,forwardResearch});
+    let scheduledResearch={state:'WORLD_AI_RESEARCH_REPORT_PENDING'};
+    try{scheduledResearch=await readScheduledWorldResearch(storage,Date.now());}
+    catch{/* Optional research does not block the verified PAPER accounting. */}
+    return json({...economics,forwardResearch,scheduledResearch});
   }catch{return json({state:'R2_ECONOMICS_NOT_VERIFIED'},409);}
 }

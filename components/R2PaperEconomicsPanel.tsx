@@ -5,7 +5,8 @@ type Position={key:string;quantity:number;costEuro:number;entryUnitEuro:number;c
 type ResearchMark={key:string;closeLocal:number;currency:string;barBucketAt:string;recordedAt:string};
 type ResearchHorizon={horizon:number;eligible:number;measured:number;pending:number;up:number;down:number;flat:number;meanGrossLocalChangePct:number|null;meanSampledMaxDrawdownPct:number|null;forecastsIssued:number;forecastsScored:number;forecastsPending:number;brier:number|null;pairedCompleteCohorts:number;meanCohortGrossChangeGapPp:number|null};
 type ForwardResearch={state:string;lastObservationAt?:string|null;horizons?:ResearchHorizon[];researchMarks?:ResearchMark[]};
-type Economics={state:string;initialCapitalEuro:number;cashEuro:number;investedCostEuro:number;portfolioValueEuro:number|null;realizedNetEuro:number;unrealizedNetEuro:number|null;netReturnPercent:number|null;feesEuro:number;estimatedSlippageEuro:number;maxDrawdownPercent:number|null;winRatePercent:number|null;profitFactor:number|null;benchmarkReturnPercent:number|null;closedRoundTrips:number;fillCount:number;positions:Position[];trades:Trade[];historyTruncated:boolean;forwardResearch?:ForwardResearch};
+type ScheduledResearch={state:string;radarAsOf?:string;explanation?:string|null;candidateCount?:number;reservedCents?:number|null;remainingCents?:number|null};
+type Economics={state:string;initialCapitalEuro:number;cashEuro:number;investedCostEuro:number;portfolioValueEuro:number|null;realizedNetEuro:number;unrealizedNetEuro:number|null;netReturnPercent:number|null;feesEuro:number;estimatedSlippageEuro:number;maxDrawdownPercent:number|null;winRatePercent:number|null;profitFactor:number|null;benchmarkReturnPercent:number|null;closedRoundTrips:number;pendingSignalCount:number;fillCount:number;positions:Position[];trades:Trade[];historyTruncated:boolean;forwardResearch?:ForwardResearch;scheduledResearch?:ScheduledResearch};
 const fmt=(n:number|null|undefined,suffix=" €")=>typeof n==="number"&&Number.isFinite(n)?n.toLocaleString("it-IT",{maximumFractionDigits:4})+suffix:"N/D";
 export default function R2PaperEconomicsPanel(){
   const [data,setData]=useState<Economics|null>(null);
@@ -35,7 +36,8 @@ export default function R2PaperEconomicsPanel(){
         ["Rendimento netto",fmt(data.netReturnPercent,"%")],["Commissioni simulate",fmt(data.feesEuro)],
         ["Slippage stimato (già nei fill)",fmt(data.estimatedSlippageEuro)],["Drawdown massimo",fmt(data.maxDrawdownPercent,"%")],
         ["Operazioni profittevoli",fmt(data.winRatePercent,"%")],["Profit factor",fmt(data.profitFactor,"")],
-        ["Benchmark",fmt(data.benchmarkReturnPercent,"%")],["Operazioni chiuse",fmt(data.closedRoundTrips,"")]
+        ["Benchmark",fmt(data.benchmarkReturnPercent,"%")],["Operazioni chiuse",fmt(data.closedRoundTrips,"")],
+        ["Segnali pendenti",fmt(data.pendingSignalCount,"")]
       ].map(([label,value])=><div key={label}><dt>{label}</dt><dd style={{fontWeight:600}}>{value}</dd></div>)}
       </dl>
       <p>N/D: quotazioni correnti, serie patrimoniale o benchmark non verificati; profit factor non definito senza perdite chiuse. Qualità IA: consultare le evidenze prospettiche in Performance, non deducibile dai fill.</p>
@@ -53,6 +55,15 @@ export default function R2PaperEconomicsPanel(){
           <p>Variazione lorda media {fmt(h.meanGrossLocalChangePct,"%")} · drawdown medio campionato {fmt(h.meanSampledMaxDrawdownPct,"%")} · confronti completi {h.pairedCompleteCohorts} · differenza media selezionati/esclusi {fmt(h.meanCohortGrossChangeGapPp," p.p.")}</p>
         </div>)}
       </>:<p>Registro di ricerca non verificato.</p>}
+      <h3>Analisi generativa programmata</h3>
+      {data.scheduledResearch?.state==="WORLD_AI_RESEARCH_RECORDED"?<>
+        <p>Radar aggiornato al {data.scheduledResearch.radarAsOf}. Opportunità rilevate {data.scheduledResearch.candidateCount}.</p>
+        <p style={{whiteSpace:"pre-wrap"}}>{data.scheduledResearch.explanation}</p>
+      </>:<p>{data.scheduledResearch?.state==="WORLD_AI_RESEARCH_MODEL_UNAVAILABLE"
+        ?"Analisi non disponibile. Il ciclo PAPER segue i propri controlli."
+        :"Analisi della giornata in attesa."}</p>}
+      {typeof data.scheduledResearch?.reservedCents==="number"&&typeof data.scheduledResearch.remainingCents==="number"
+        ?<p>All’ultimo tentativo automatico, budget mensile riservato {fmt(data.scheduledResearch.reservedCents/100)} e residuo {fmt(data.scheduledResearch.remainingCents/100)}.</p>:null}
       <h3>Storico fill ({data.fillCount})</h3>
       {data.historyTruncated?<p>Ultimi 100 fill; aggregati calcolati sull’intero journal.</p>:null}
       {data.trades.length?data.trades.map((t,i)=><p key={i}>{t.sessionDate} · {t.side} {t.key} · {t.quantity} × {fmt(t.executionUnitEuro)} · costo commissione {fmt(t.feeEuro)} · slippage {fmt(t.estimatedSlippageEuro)} · P&amp;L {fmt(t.realizedNetEuro)}</p>):<p>Nessuna operazione PAPER autentica registrata.</p>}

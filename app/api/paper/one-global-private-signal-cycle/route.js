@@ -14,6 +14,9 @@ import {createProspectiveR2PaperStore} from '../../../../lib/trading/one-global-
 import {inspectOneGlobalEuSourceAccess} from '../../../../lib/trading/one-global-cloud-eu-prospective-cycle.mjs';
 import {runR2EuSourcePreflight,runR2UsSourcePreflight,runAuthorizedR2PaperCycle} from '../../../../lib/trading/one-global-r2-paper-control.mjs';
 import {readLatestWorldTerminal} from '../../../../lib/ui/one-global-world-radar-runtime.mjs';
+import {runScheduledWorldResearch} from '@/lib/ai/fenice-scheduled-world-research';
+import {reserveProductionAiBudget} from '@/lib/ai/fenice-budget-blob';
+import {getFeniceAnalystContext} from '@/lib/ui/fenice-analyst-context';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 export const revalidate=0;
@@ -35,9 +38,19 @@ export async function POST(request){
     const text=await request.text();if(text.length>80)return json('CYCLE_REQUEST_INVALID',400);
     const input=JSON.parse(text);
     if(!input||Object.keys(input).length!==1
-      ||!['R2_PROSPECTIVE_PAPER_CYCLE','R2_PROSPECTIVE_BACKUP','R2_EU_SOURCE_PREFLIGHT','R2_US_SOURCE_PREFLIGHT','RESEARCH_SIGNAL_CYCLE','AUDIT_FIRST_FILL_READ_ONLY','AUDIT_SECOND_FILL_READ_ONLY','AUDIT_LATEST_FILL_READ_ONLY',
+      ||!['R2_PROSPECTIVE_PAPER_CYCLE','R2_PROSPECTIVE_BACKUP','R2_EU_SOURCE_PREFLIGHT','R2_US_SOURCE_PREFLIGHT','R2_AI_WORLD_RESEARCH','RESEARCH_SIGNAL_CYCLE','AUDIT_FIRST_FILL_READ_ONLY','AUDIT_SECOND_FILL_READ_ONLY','AUDIT_LATEST_FILL_READ_ONLY',
         'AUDIT_JOURNAL_STATUS_READ_ONLY'].includes(input.action))
       return json('CYCLE_REQUEST_INVALID',400);
+    if(input.action==='R2_AI_WORLD_RESEARCH'){
+      try{
+        const report=await runScheduledWorldResearch({
+          archive:createProspectiveR2PaperStore(),now:Date.now(),env:process.env,
+          loadTerminal:readLatestWorldTerminal,loadContext:getFeniceAnalystContext,
+          reserveBudget:()=>reserveProductionAiBudget(Date.now()),
+        });
+        return Response.json(report,{headers});
+      }catch{return json('WORLD_AI_RESEARCH_NOT_CONFIRMED',409);}
+    }
     if(input.action==='R2_US_SOURCE_PREFLIGHT'){
       try{
         return Response.json(await runR2UsSourcePreflight({storage:createProspectiveR2PaperStore()}),{headers});

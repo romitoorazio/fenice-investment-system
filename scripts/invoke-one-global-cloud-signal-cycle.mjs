@@ -18,6 +18,7 @@ const safeTransportFailure=()=>(
 const backupOnly=process.env.FENICE_R2_BACKUP_ONLY==='true';
 const preflightOnly=process.env.FENICE_R2_EU_PREFLIGHT_ONLY==='true';
 const usPreflightOnly=process.env.FENICE_R2_US_PREFLIGHT_ONLY==='true';
+const aiResearchOnly=process.env.FENICE_R2_AI_RESEARCH_ONLY==='true';
 try{
   if(process.env.GITHUB_REPOSITORY!=='romitoorazio/fenice-investment-system'
     ||process.env.GITHUB_REF!=='refs/heads/main')throw Error('SCOPE');
@@ -36,13 +37,20 @@ try{
   const r2=process.env.FENICE_R2_PROSPECTIVE_ENABLED==='true';
   const response=await fetch(SIGNAL_CYCLE_AUDIENCE,{method:'POST',redirect:'error',
     signal:AbortSignal.timeout(70000),headers:{Authorization:'Bearer '+value,
-      'Content-Type':'application/json'},body:JSON.stringify({action:usPreflightOnly?'R2_US_SOURCE_PREFLIGHT':preflightOnly?'R2_EU_SOURCE_PREFLIGHT':backupOnly?'R2_PROSPECTIVE_BACKUP':r2?'R2_PROSPECTIVE_PAPER_CYCLE':'RESEARCH_SIGNAL_CYCLE'})});
+      'Content-Type':'application/json'},body:JSON.stringify({action:aiResearchOnly?'R2_AI_WORLD_RESEARCH':usPreflightOnly?'R2_US_SOURCE_PREFLIGHT':preflightOnly?'R2_EU_SOURCE_PREFLIGHT':backupOnly?'R2_PROSPECTIVE_BACKUP':r2?'R2_PROSPECTIVE_PAPER_CYCLE':'RESEARCH_SIGNAL_CYCLE'})});
   failurePhase='CYCLE_RESPONSE';failureStatus=response.status;
   const text=await response.text();if(text.length>10000)throw Error('RESPONSE_SIZE');
   const report=JSON.parse(text);failurePhase='CYCLE_REPORT';
   if(!response.ok)throw Error('CYCLE_BLOCKED');
   // Explicit allowlist only: never dump an upstream response to public logs.
-  if(usPreflightOnly){
+  if(aiResearchOnly){
+    const states=['WORLD_AI_RESEARCH_NOT_CONFIGURED','WORLD_AI_RESEARCH_OUTSIDE_SCHEDULE','WORLD_AI_RESEARCH_EVIDENCE_UNAVAILABLE',
+      'WORLD_AI_RESEARCH_NO_OPPORTUNITIES','WORLD_AI_RESEARCH_ALREADY_ATTEMPTED','WORLD_AI_RESEARCH_RECORDED','WORLD_AI_RESEARCH_MODEL_UNAVAILABLE'];
+    if(!states.includes(report.state)||report.researchOnly!==true||report.liveTradingAllowed!==false||report.brokerConnectivityAllowed!==false)
+      throw Error('WORLD_AI_RESEARCH_SUMMARY_INVALID');
+    console.log(report.state);
+    if(process.env.GITHUB_STEP_SUMMARY)appendFileSync(process.env.GITHUB_STEP_SUMMARY,'\n## World AI research\n\n'+report.state+'\n');
+  }else if(usPreflightOnly){
     const visible=validateR2UsPreflightSummary(report);
     console.log(JSON.stringify(visible));
     if(process.env.GITHUB_STEP_SUMMARY)appendFileSync(process.env.GITHUB_STEP_SUMMARY,'\n## R2 USA access diagnostic (not rights or trading certification)\n\n'+JSON.stringify(visible)+'\n');
