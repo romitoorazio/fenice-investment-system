@@ -246,6 +246,12 @@ on:
     # Australia/Japan, Hong Kong/Singapore, Europe; the strict engine checks
     # original independently evidenced sessions, never a weekday assumption.
     - cron: "20 7 * * 1-5"
+    # Research-only UTC candidates; Rome slot gate accepts exactly one DST variant.
+    - cron: "20 6 * * 1-5"
+    - cron: "30 10-11 * * 1-5"
+    - cron: "15 13-14 * * 1-5"
+    - cron: "45 15-16 * * 1-5"
+    - cron: "30 20-21 * * 1-5"
     - cron: "35 8 * * 1-5"
     # Three primary opportunities inside the November Europe/Rome postclose
     # window (18:15, 19:15, 20:15 CET). A transient first fetch must not lose
@@ -371,6 +377,7 @@ jobs:
     # Both jobs use the same protected workflow identity; PRs get neither.
     if: >-
       github.ref == 'refs/heads/main' &&
+      !(github.event_name == 'schedule' && contains(fromJSON('["20 6 * * 1-5","30 10-11 * * 1-5","15 13-14 * * 1-5","45 15-16 * * 1-5","30 20-21 * * 1-5"]'), github.event.schedule)) &&
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
        (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.head_branch == 'main' &&
@@ -433,6 +440,7 @@ jobs:
     if: >-
       always() && !cancelled() &&
       github.ref == 'refs/heads/main' &&
+      !(github.event_name == 'schedule' && contains(fromJSON('["20 6 * * 1-5","30 10-11 * * 1-5","15 13-14 * * 1-5","45 15-16 * * 1-5","30 20-21 * * 1-5"]'), github.event.schedule)) &&
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
        (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.head_branch == 'main' &&
@@ -591,7 +599,7 @@ jobs:
   safe-diagnostic-only:
     # Main merges can immediately probe the free ECB reference with no key,
     # but MUST NOT import or publish any licensed equity source.
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.journal_status_read_only != true) || github.event_name == 'push'
+    if: (github.event_name == 'schedule' && !contains(fromJSON('["20 6 * * 1-5","30 10-11 * * 1-5","15 13-14 * * 1-5","45 15-16 * * 1-5","30 20-21 * * 1-5"]'), github.event.schedule)) || (github.event_name == 'workflow_dispatch' && inputs.journal_status_read_only != true) || github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
@@ -678,7 +686,7 @@ jobs:
           path: ${{ runner.temp }}/fenice-eod-readiness.json
 
   cloud-world-ai-research:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'schedule' && github.event.schedule == '20 7 * * 1-5'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'schedule' && (github.event.schedule == '20 7 * * 1-5' || contains(fromJSON('["20 6 * * 1-5","30 10-11 * * 1-5","15 13-14 * * 1-5","45 15-16 * * 1-5","30 20-21 * * 1-5"]'), github.event.schedule))
     permissions:
       contents: read
       id-token: write
@@ -691,7 +699,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: "22"
-      - name: Record a private GPT-4o mini world research memo
+      - name: Record a private bounded world AI research memo
         env:
           FENICE_R2_AI_RESEARCH_ONLY: "true"
         run: node scripts/invoke-one-global-cloud-signal-cycle.mjs

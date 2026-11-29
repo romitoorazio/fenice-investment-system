@@ -16,9 +16,9 @@ function validCents(x: unknown): x is number {
   return typeof x === "number" && Number.isSafeInteger(x) && x >= 0 && x <= AI_MONTHLY_LIMIT_CENTS;
 }
 export async function reserveAiBudget(store: BudgetStore, now: number,
-  initial: BudgetRecord | null): Promise<BudgetDecision> {
+  initial: BudgetRecord | null, reservationCents: 2 | 4 = AI_REQUEST_RESERVE_CENTS): Promise<BudgetDecision> {
   try {
-    if (!Number.isFinite(now)) return denied;
+    if (!Number.isFinite(now) || (reservationCents !== 2 && reservationCents !== 4)) return denied;
     const month = new Date(now).toISOString().slice(0, 7);
     // Avoid a request straddling the UTC accounting boundary.
     const next = new Date(month + "-01T00:00:00Z");
@@ -36,7 +36,7 @@ export async function reserveAiBudget(store: BudgetStore, now: number,
         || record.month > month || !validCents(record.reservedCents)) return denied;
       current = record.month === month ? record : { month, reservedCents: 0 };
     }
-    const total = current.reservedCents + AI_REQUEST_RESERVE_CENTS;
+    const total = current.reservedCents + reservationCents;
     if (total > AI_MONTHLY_LIMIT_CENTS)
       return { allowed: false, reservedCents: current.reservedCents, warning: true };
     // No retries or refunds: ambiguous writes and concurrent conflicts deny the

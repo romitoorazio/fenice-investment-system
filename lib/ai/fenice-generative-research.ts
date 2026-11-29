@@ -8,6 +8,9 @@ import { verifyFeniceExplanation } from "./fenice-output-verification.ts";
  * verdict and broker lock cannot be changed by model output.
  */
 export const FENICE_GENERATIVE_MODEL = "gpt-4o-mini";
+export type ScheduledResearchModel = "gpt-6.1-terra" | "gpt-6.2-sol";
+export const UPGRADED_RESEARCH_MAX_OUTPUT_TOKENS = 1536;
+export const UPGRADED_RESEARCH_MAX_INPUT_BYTES = 6000;
 export const FENICE_AI_MAX_RESPONSE_TOKENS = 1024;
 export const FENICE_AI_MAX_REQUEST_BYTES = 800;
 export const FENICE_AI_MAX_EXPLANATION_LENGTH = 6500;
@@ -87,6 +90,14 @@ export function cleanGenerativeExplanation(payload: unknown): string | null {
   const safe = content.replace(/<[^>]{0,300}>/g, "").trim();
   return safe.length >= 30 && safe.length <= FENICE_AI_MAX_EXPLANATION_LENGTH ? safe : null;
 }
+// Responses API: accept completed assistant text only; never interpret reasoning or tool items.
+export function cleanUpgradedResearchExplanation(payload: unknown): string | null {
+  const value = payload as { status?: string; output?: { type?: string; role?: string; status?: string; content?: { type?: string; text?: unknown }[] }[] } | null;
+  if (!value || value.status !== "completed" || !Array.isArray(value.output)) return null;
+  const messages = value.output.filter(item => item?.type === "message" && item.role === "assistant" && item.status === "completed");
+  if (messages.length !== 1 || !Array.isArray(messages[0].content) || messages[0].content.some(item => item?.type !== "output_text" || typeof item.text !== "string")) return null;
+  return cleanGenerativeExplanation({ choices: [{ message: { content: messages[0].content.map(item => item.text).join("\n") } }] });
+}
 export type GenerativeResult = {
   state: "GENERATED" | "UNAVAILABLE" | "BAD_RESPONSE";
   explanation: string | null;
@@ -104,7 +115,8 @@ export async function generateGroundedExplanation(args: {
   now: number;
   fetchImpl?: typeof fetch;
   clock?: () => number;
-  reserveBudget?: () => Promise<BudgetDecision>;
+  reserveBudget?: (reservationCents?: 2 | 4) => Promise<BudgetDecision>;
+  researchModel?: ScheduledResearchModel;
 }): Promise<GenerativeResult> {
   const denied: GenerativeResult = {
     state: "UNAVAILABLE", explanation: null, model: null,
@@ -114,10 +126,14 @@ export async function generateGroundedExplanation(args: {
   };
   if (!canGenerateResearch(args.grounded, args.now) || args.openaiToken.length < 20) return denied;
   const fetcher = args.fetchImpl ?? fetch;
+  const upgraded = args.researchModel !== undefined;
+  if (upgraded && args.researchModel !== "gpt-6.1-terra" && args.researchModel !== "gpt-6.2-sol") return denied;
+  const messages = buildGenerativeMessages(args.question, args.grounded);
+  if (upgraded && Buffer.byteLength(JSON.stringify(messages), "utf8") > UPGRADED_RESEARCH_MAX_INPUT_BYTES) return denied;
   let budget: BudgetDecision | undefined;
   try {
     if (!args.reserveBudget) return { ...denied, note: "Budget non configurato: nessuna chiamata API." };
-    budget = await args.reserveBudget();
+    budget = await args.reserveBudget(upgraded ? 4 : undefined);
     if (!budget.allowed) return { ...denied, budget, note: "Budget esaurito o non verificabile: nessuna chiamata API." };
     const fresh = (args.clock ?? Date.now)();
     const month = new Date(args.now).toISOString().slice(0, 7);
@@ -125,30 +141,31 @@ export async function generateGroundedExplanation(args: {
     next.setUTCMonth(next.getUTCMonth() + 1);
     if (!Number.isFinite(fresh) || fresh < args.now || new Date(fresh).toISOString().slice(0, 7) !== month || next.getTime() - fresh < 60_000)
       return { ...denied, budget, note: "Confine mensile non verificabile: riserva consumata, nessuna chiamata API." };
-    const response = await fetcher("https://api.openai.com/v1/chat/completions", {
+    const response = await fetcher(upgraded ? "https://api.openai.com/v1/responses" : "https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
         "Authorization": "Bearer " + args.openaiToken,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        model: FENICE_GENERATIVE_MODEL,
-        messages: buildGenerativeMessages(args.question, args.grounded),
-        max_tokens: FENICE_AI_MAX_RESPONSE_TOKENS,
-        temperature: 0.1,
-        store: false,
+      body: JSON.stringify(upgraded ? {
+        model: args.researchModel, input: messages, reasoning: { effort: "low" },
+        max_output_tokens: UPGRADED_RESEARCH_MAX_OUTPUT_TOKENS, store: false,
+        tools: [], truncation: "disabled",
+      } : {
+        model: FENICE_GENERATIVE_MODEL, messages,
+        max_tokens: FENICE_AI_MAX_RESPONSE_TOKENS, temperature: 0.1, store: false,
       }),
-      signal: AbortSignal.timeout(18000),
+      signal: AbortSignal.timeout(upgraded ? 25000 : 18000),
       cache: "no-store",
     });
     if (!response.ok) return { ...denied, budget, note: "API OpenAI non disponibile, credito esaurito o autorizzazione non valida. Resta valida l'analisi deterministica." };
     const data: unknown = await response.json();
-    const explanation = cleanGenerativeExplanation(data);
+    const explanation = upgraded ? cleanUpgradedResearchExplanation(data) : cleanGenerativeExplanation(data);
     if (!explanation) return { ...denied, budget, state: "BAD_RESPONSE", note: "Testo del modello non verificabile. Manteniamo il verdetto originale." };
     const checked = verifyFeniceExplanation(explanation, args.grounded);
     if (!checked.accepted) return { ...denied, budget, state: "BAD_RESPONSE", note: "Risposta IA rifiutata dal controllo di coerenza (" + checked.reason + "). Resta valida solo la decisione del comitato." };
     return {
-      state: "GENERATED", budget, explanation, model: FENICE_GENERATIVE_MODEL,
+      state: "GENERATED", budget, explanation, model: args.researchModel ?? FENICE_GENERATIVE_MODEL,
       committeeVerdict: args.grounded.verdict, brokerOrderAllowed: false,
       sourceTimestamp: args.grounded.sourceTimestamp,
       note: "Testo verificato contro raccomandazioni operative, cifre e riferimenti non supportati. Restano possibili errori: solo il comitato decide i segnali di ricerca.",
