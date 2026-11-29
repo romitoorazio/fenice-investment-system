@@ -112,3 +112,13 @@ assert.equal(models.length,5);
 assert.equal((await readScheduledWorldResearch(upgradedArchive,Date.parse("2026-11-30T21:30:00Z"))).slot,"2230");
 assert.equal((await runScheduledWorldResearch({...args,env:{...upgradedEnv,FENICE_AI_UPGRADED_RATE_CONFIRMED:"false"}})).state,"WORLD_AI_RESEARCH_NOT_CONFIGURED");
 console.log("PASS five bounded Rome slots, DST, separate slot idempotency, upgraded model selection and rate gate. Synthetic only.");
+
+// Slot claims remain research-only, immutable, and bound to the permitted slot/model.
+const isolated=memory();
+const claim={kind:"FENICE_WORLD_AI_RESEARCH_SLOT_CLAIM",date:"2026-11-30",slot:"1745",model:"gpt-6.2-sol",researchOnly:true,liveTradingAllowed:false,brokerConnectivityAllowed:false};
+for (const invalid of [{...claim,liveTradingAllowed:true},{...claim,brokerConnectivityAllowed:true},{...claim,researchOnly:false},{...claim,slot:"9999"},{...claim,model:"gpt-6.1-terra"},{...claim,kind:"FILL"}]) {
+  await assert.rejects(isolated.createResearchObservation({hash:"a".repeat(64),body:JSON.stringify(invalid)}),/WORLD_AI_RESEARCH_SCOPE_INVALID/);
+}
+assert.deepEqual(await isolated.createResearchObservation({hash:"a".repeat(64),body:JSON.stringify(claim)}),{created:true,verified:true});
+assert.deepEqual(await isolated.createResearchObservation({hash:"a".repeat(64),body:JSON.stringify(claim)}),{created:false,verified:true});
+console.log("PASS R2 slot claim allowlist and research-only isolation. Synthetic only.");
