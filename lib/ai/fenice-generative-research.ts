@@ -149,7 +149,7 @@ export async function generateGroundedExplanation(args: {
       },
       body: JSON.stringify(upgraded ? {
         model: args.researchModel, input: messages, reasoning: { effort: "low" },
-        max_output_tokens: UPGRADED_RESEARCH_MAX_OUTPUT_TOKENS, store: false,
+        max_output_tokens: UPGRADED_RESEARCH_MAX_OUTPUT_TOKENS, store: false, service_tier: "default",
         tools: [], truncation: "disabled",
       } : {
         model: FENICE_GENERATIVE_MODEL, messages,
