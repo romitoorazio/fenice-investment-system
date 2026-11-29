@@ -703,3 +703,25 @@ jobs:
         env:
           FENICE_R2_AI_RESEARCH_ONLY: "true"
         run: node scripts/invoke-one-global-cloud-signal-cycle.mjs
+
+  cloud-ai-budget-preflight:
+    # Fixed trusted production deploy: initialize conservative cutover once,
+    # verify model metadata without generation. No PAPER operation.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.name == 'Fenice Production Deploy'
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - name: Verify R2 budget and model metadata without generation
+        env:
+          FENICE_R2_AI_BUDGET_PREFLIGHT: "true"
+        run: node scripts/invoke-one-global-cloud-signal-cycle.mjs
