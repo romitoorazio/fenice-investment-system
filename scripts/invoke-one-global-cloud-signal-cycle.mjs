@@ -19,6 +19,7 @@ const backupOnly=process.env.FENICE_R2_BACKUP_ONLY==='true';
 const preflightOnly=process.env.FENICE_R2_EU_PREFLIGHT_ONLY==='true';
 const usPreflightOnly=process.env.FENICE_R2_US_PREFLIGHT_ONLY==='true';
 const aiResearchOnly=process.env.FENICE_R2_AI_RESEARCH_ONLY==='true';
+const aiBudgetPreflight=process.env.FENICE_R2_AI_BUDGET_PREFLIGHT==='true';
 try{
   if(process.env.GITHUB_REPOSITORY!=='romitoorazio/fenice-investment-system'
     ||process.env.GITHUB_REF!=='refs/heads/main')throw Error('SCOPE');
@@ -37,13 +38,22 @@ try{
   const r2=process.env.FENICE_R2_PROSPECTIVE_ENABLED==='true';
   const response=await fetch(SIGNAL_CYCLE_AUDIENCE,{method:'POST',redirect:'error',
     signal:AbortSignal.timeout(70000),headers:{Authorization:'Bearer '+value,
-      'Content-Type':'application/json'},body:JSON.stringify({action:aiResearchOnly?'R2_AI_WORLD_RESEARCH':usPreflightOnly?'R2_US_SOURCE_PREFLIGHT':preflightOnly?'R2_EU_SOURCE_PREFLIGHT':backupOnly?'R2_PROSPECTIVE_BACKUP':r2?'R2_PROSPECTIVE_PAPER_CYCLE':'RESEARCH_SIGNAL_CYCLE'})});
+      'Content-Type':'application/json'},body:JSON.stringify({action:aiBudgetPreflight?'R2_AI_BUDGET_PREFLIGHT':aiResearchOnly?'R2_AI_WORLD_RESEARCH':usPreflightOnly?'R2_US_SOURCE_PREFLIGHT':preflightOnly?'R2_EU_SOURCE_PREFLIGHT':backupOnly?'R2_PROSPECTIVE_BACKUP':r2?'R2_PROSPECTIVE_PAPER_CYCLE':'RESEARCH_SIGNAL_CYCLE'})});
   failurePhase='CYCLE_RESPONSE';failureStatus=response.status;
   const text=await response.text();if(text.length>10000)throw Error('RESPONSE_SIZE');
   const report=JSON.parse(text);failurePhase='CYCLE_REPORT';
   if(!response.ok)throw Error('CYCLE_BLOCKED');
   // Explicit allowlist only: never dump an upstream response to public logs.
-  if(aiResearchOnly){
+  if(aiBudgetPreflight){
+    const states=['AI_BUDGET_R2_UNAVAILABLE','AI_BUDGET_R2_MONTH_RESERVED','AI_BUDGET_R2_READY'];
+    const fields=['terraMetadataAccessible','solMetadataAccessible','upgradedEnabled','upgradedRateConfirmed'];
+    if(report.state!=='AI_R2_PREFLIGHT_COMPLETED'||!states.includes(report.budgetState)||fields.some(k=>typeof report[k]!=='boolean')
+      ||report.generationCalls!==0||report.researchOnly!==true||report.liveTradingAllowed!==false||report.brokerConnectivityAllowed!==false)
+      throw Error('AI_BUDGET_PREFLIGHT_INVALID');
+    const visible={state:report.state,budgetState:report.budgetState,...Object.fromEntries(fields.map(k=>[k,report[k]])),generationCalls:0};
+    console.log(JSON.stringify(visible));
+    if(process.env.GITHUB_STEP_SUMMARY)appendFileSync(process.env.GITHUB_STEP_SUMMARY,'\n## AI budget cutover and model metadata (no generation)\n\n'+JSON.stringify(visible)+'\n');
+  }else if(aiResearchOnly){
     const states=['WORLD_AI_RESEARCH_NOT_CONFIGURED','WORLD_AI_RESEARCH_OUTSIDE_SCHEDULE','WORLD_AI_RESEARCH_EVIDENCE_UNAVAILABLE',
       'WORLD_AI_RESEARCH_NO_OPPORTUNITIES','WORLD_AI_RESEARCH_ALREADY_ATTEMPTED','WORLD_AI_RESEARCH_RECORDED','WORLD_AI_RESEARCH_MODEL_UNAVAILABLE'];
     if(!states.includes(report.state)||report.researchOnly!==true||report.liveTradingAllowed!==false||report.brokerConnectivityAllowed!==false)
