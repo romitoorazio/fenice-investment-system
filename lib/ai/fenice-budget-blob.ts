@@ -48,10 +48,11 @@ export function createAiBudgetStore(client: BlobClient, auth: Record<string, unk
     },
   };
 }
-export async function reserveProductionAiBudget(now: number) {
+export async function reserveProductionAiBudget(now: number, reservationCents: 2 | 4 = 2) {
   // No preview/local or unapproved rate assumptions may consume paid credits.
   if (process.env.VERCEL_ENV !== "production" || process.env.FENICE_AI_BUDGET_RATE_CONFIRMED !== "true")
     return { allowed: false, reservedCents: null, warning: false };
+  if (reservationCents === 4 && process.env.FENICE_AI_UPGRADED_RATE_CONFIRMED !== "true") return { allowed: false, reservedCents: null, warning: false };
   try {
     const storeId = process.env.BLOB_STORE_ID;
     const token = process.env.BLOB_READ_WRITE_TOKEN;
@@ -62,6 +63,6 @@ export async function reserveProductionAiBudget(now: number) {
     const month = process.env.FENICE_AI_BUDGET_INITIAL_MONTH;
     const initial: BudgetRecord | null = month && seed && /^\d{1,3}$/.test(seed)
       ? { month, reservedCents: Number(seed) } : null;
-    return await reserveAiBudget(createAiBudgetStore(client, auth), now, initial);
+    return await reserveAiBudget(createAiBudgetStore(client, auth), now, initial, reservationCents);
   } catch { return { allowed: false, reservedCents: null, warning: false }; }
 }
