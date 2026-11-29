@@ -4,10 +4,24 @@ import { canGenerateResearch, generateGroundedExplanation, generativeAvailabilit
 import { answerFeniceResearch, type AnalystContext } from "../ui/fenice-grounded-analyst.ts";
 import { isWorldResearchOnlyTerminal, worldTacticalResearchRadar } from "../intelligence/one-global-tactical-watchlist.mjs";
 
-const question = "Sintetizza i temi e i rischi da approfondire tra i candidati del radar mondiale, nelle evidenze fornite.";
+const question = "Sintetizza i temi, i catalizzatori documentati e i rischi dei candidati mondiali. Distingui opportunità emergenti da rialzi già avvenuti.";
 const scope = { researchOnly: true, liveTradingAllowed: false, brokerConnectivityAllowed: false } as const;
-const dayKey = (date: string, purpose: "claim" | "report") =>
-  createHash("sha256").update("fenice-world-ai-research-v1:" + purpose + ":" + date).digest("hex");
+export const WORLD_AI_SLOTS = [
+  { id: "0820", minute: 500, model: "gpt-6.1-terra" },
+  { id: "1230", minute: 750, model: "gpt-6.1-terra" },
+  { id: "1515", minute: 915, model: "gpt-6.1-terra" },
+  { id: "1745", minute: 1065, model: "gpt-6.2-sol" },
+  { id: "2230", minute: 1350, model: "gpt-6.1-terra" },
+] as const;
+export function worldAiResearchSlot(now: number) {
+  if (!Number.isFinite(now)) return null;
+  const parts = new Intl.DateTimeFormat("en-GB", {timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(now));
+  const minute = 60 * Number(parts.find(x=>x.type==="hour")?.value) + Number(parts.find(x=>x.type==="minute")?.value);
+  // Bounded delivery jitter, no catch-up or overlapping windows.
+  return WORLD_AI_SLOTS.find(slot=>minute>=slot.minute && minute<slot.minute+50) ?? null;
+}
+const dayKey = (date: string, purpose: "claim" | "report", slot?: string) =>
+  createHash("sha256").update(slot ? "fenice-world-ai-research-v2:" + purpose + ":" + date + ":" + slot : "fenice-world-ai-research-v1:" + purpose + ":" + date).digest("hex");
 const dateInRome = (now: number) => new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit",
 }).format(new Date(now));
@@ -29,6 +43,15 @@ export async function runScheduledWorldResearch(args: {
 }) {
   if (args.env.FENICE_AI_SCHEDULED_RESEARCH_ENABLED !== "true"
     || generativeAvailability(args.env) !== "READY") return reportState("WORLD_AI_RESEARCH_NOT_CONFIGURED");
+  const upgraded = args.env.FENICE_AI_UPGRADED_RESEARCH_ENABLED === "true";
+  if (upgraded && args.env.FENICE_AI_UPGRADED_RATE_CONFIRMED !== "true") return reportState("WORLD_AI_RESEARCH_NOT_CONFIGURED");
+  const slot = upgraded ? worldAiResearchSlot(args.now) : null;
+  if (upgraded && !slot) return reportState("WORLD_AI_RESEARCH_OUTSIDE_SCHEDULE");
+  if (!upgraded) {
+    const utc = new Date(args.now);
+    const minute = utc.getUTCHours()*60 + utc.getUTCMinutes();
+    if (minute<440 || minute>=490) return reportState("WORLD_AI_RESEARCH_OUTSIDE_SCHEDULE");
+  }
   const date = dateInRome(args.now);
   const weekday = new Date(date + "T12:00:00Z").getUTCDay();
   if (weekday === 0 || weekday === 6) return reportState("WORLD_AI_RESEARCH_OUTSIDE_SCHEDULE");
@@ -59,8 +82,8 @@ export async function runScheduledWorldResearch(args: {
   });
 
   const claim = await args.archive.createResearchObservation({
-    hash: dayKey(date, "claim"),
-    body: JSON.stringify({ kind: "FENICE_WORLD_AI_RESEARCH_DAILY_CLAIM", date, ...scope }),
+    hash: dayKey(date, "claim", slot?.id),
+    body: JSON.stringify({ kind: slot ? "FENICE_WORLD_AI_RESEARCH_SLOT_CLAIM" : "FENICE_WORLD_AI_RESEARCH_DAILY_CLAIM", date, ...(slot ? {slot:slot.id, model:slot.model} : {}), ...scope }),
   });
   if (!claim.verified) throw Error("WORLD_AI_RESEARCH_CLAIM_NOT_VERIFIED");
   if (!claim.created) return reportState("WORLD_AI_RESEARCH_ALREADY_ATTEMPTED");
@@ -70,13 +93,14 @@ export async function runScheduledWorldResearch(args: {
     grounded: { ...grounded, intent: "WORLD", title: "Radar tecnico mondiale",
       evidence: [...researchEvidence, grounded.evidence[0]] },
     reserveBudget: args.reserveBudget,
+    ...(slot ? {researchModel:slot.model} : {}),
   });
   const state = result.state === "GENERATED" ? "WORLD_AI_RESEARCH_RECORDED" : "WORLD_AI_RESEARCH_MODEL_UNAVAILABLE";
   const reservedCents = result.budget?.reservedCents ?? null;
   const stored = await args.archive.createResearchObservation({
-    hash: dayKey(date, "report"),
+    hash: dayKey(date, "report", slot?.id),
     body: JSON.stringify({
-      kind: "FENICE_WORLD_AI_RESEARCH_REPORT", date, generatedAt: nowIso, radarAsOf: radar.terminalAsOf,
+      kind: "FENICE_WORLD_AI_RESEARCH_REPORT", date, ...(slot ? {slot:slot.id} : {}), generatedAt: nowIso, radarAsOf: radar.terminalAsOf,
       explanation: result.explanation, model: result.model, reservedCents,
       remainingCents: reservedCents === null ? null : AI_MONTHLY_LIMIT_CENTS - reservedCents,
       candidateCount: opportunities.length, ...reportState(state),
@@ -90,14 +114,22 @@ export async function readScheduledWorldResearch(archive: Archive, now: number) 
   // Only the owner dashboard reads the private memo. Public workflow logs
   // receive the fixed state code alone, including when the budget denies calls.
   const today = dateInRome(now);
-  async function read(date: string) {
-    const observation = await archive.readResearchObservation(dayKey(date, "report"));
+  async function readOne(date: string, slot?: string) {
+    const observation = await archive.readResearchObservation(dayKey(date, "report", slot));
     if (!observation) return null;
     const value = JSON.parse(observation.body.toString("utf8"));
-    if (value?.kind !== "FENICE_WORLD_AI_RESEARCH_REPORT" || value.date !== date
+    if (value?.kind !== "FENICE_WORLD_AI_RESEARCH_REPORT" || value.date !== date || (slot !== undefined && value.slot !== slot)
       || value.researchOnly !== true || value.liveTradingAllowed !== false || value.brokerConnectivityAllowed !== false)
       throw Error("WORLD_AI_RESEARCH_REPORT_INVALID");
     return value;
+  }
+  async function read(date: string) {
+    const results = await Promise.allSettled([...WORLD_AI_SLOTS].reverse().map(slot=>readOne(date,slot.id)));
+    for (const result of results) {
+      if (result.status === "rejected") throw result.reason;
+      if (result.value) return result.value;
+    }
+    return readOne(date);
   }
   const current = await read(today);
   if (current) return { ...current, fromPreviousDay: false };
