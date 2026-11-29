@@ -228,6 +228,10 @@ assert.equal(r2Version,1);
 assert.equal((await reserveAiBudget(r2Store,dec,null,4)).reservedCents,4);
 assert.equal((await reserveAiBudget(r2Store,dec,null,2)).reservedCents,6);
 assert.equal(await ensureR2AiBudgetCutover(r2Store,dec),"AI_BUDGET_R2_READY");
+const parallel=await Promise.all(Array.from({length:8},()=>reserveAiBudget(r2Store,dec,null,4)));
+assert.equal(parallel.filter(result=>result.allowed).length,1,"R2 concurrent reservations must not double spend");
+assert.equal(JSON.parse(r2Body).reservedCents,10);
+
 await assert.rejects(r2Store.write(JSON.stringify({month:"2026-12",reservedCents:0}),r2Tag),/AI_BUDGET_NON_MONOTONIC/);
 r2Body=null;r2Tag=null;
 assert.equal(await ensureR2AiBudgetCutover(r2Store,dec),"AI_BUDGET_R2_UNAVAILABLE");
