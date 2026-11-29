@@ -385,4 +385,8 @@ changedExtension.events.at(-1).sha256="0".repeat(64);
 for(const readLatest of [async()=>changedExtension,async()=>({events:[]}),async()=>{throw Error("offline");}]){
   assert.deepEqual(await readForwardResearchEconomics({...refreshOptions,readLatest}),includedDashboard);
 }
+const emptyStarted={...newWorldForwardResearchLedger(),startedAt:"2025-01-01T00:00:00.000Z"};
+const unrelatedReader={...refreshOptions,includedLedger:emptyStarted,readLatest:async()=>extended.ledger};
+assert.equal((await readForwardResearchEconomics(unrelatedReader)).lastObservationAt,null);
+assert.deepEqual(await readForwardResearchEconomics({...unrelatedReader,includedLedger:newWorldForwardResearchLedger()}),forwardDashboard);
 console.log("PASS forward dashboard: genuine replay counts, no future/stale/wrong-currency marks, no execution promotion");

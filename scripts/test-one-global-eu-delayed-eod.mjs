@@ -284,7 +284,8 @@ const radarAsset=(symbol,exchangeMic='XMIL')=>({
     dailyBarCompletion:{status:'RESEARCH_SESSION_COMPLETED'},scores:{dataCompleteness:100,trend:80},
     indicators:{rsi14:60,sma20:18,sma50:17},returns:{oneMonthPercent:8,threeMonthPercent:12}},
 });
-const radarTerminal=(...assets)=>({generatedAt:cycleNow,assets});
+const radarTerminal=(...assets)=>({generatedAt:cycleNow,assets,
+  worldResearch:{brokerOrdersAllowed:false,paperEligible:0,verifiedExecutableQuotes:0}});
 const ensureEvidenceContext=async input=>{evidenceCalls++;assert.equal(input.sessionDate,'2026-11-16');
   assert.deepEqual(input.observedSymbols,['ENEL']);
   assert.equal(input.rawEvidence.sessionDate,sessionDate);assert.match(input.rawEvidence.euronextHash,/^[a-f0-9]{64}$/);return {changed:true};};
@@ -317,6 +318,8 @@ for(const [readWorldTerminal,inputFetcher,expectedState,expectedKey,matched] of 
   [async()=>radarTerminal(radarAsset('BAMI')),multiVenueFetcher,'WORLD_RADAR_BUY_PRIORITIZED','XMIL:BAMI',1],
   [async()=>radarTerminal(radarAsset('BAMI')),fetcher,'WORLD_RADAR_NO_QUALIFIED_BUY','XMIL:ENEL',1],
   [async()=>radarTerminal({...radarAsset('BAMI'),currency:'USD'}),multiVenueFetcher,'WORLD_RADAR_NO_QUALIFIED_BUY','XMIL:ENEL',0],
+  [async()=>radarTerminal({...radarAsset('BAMI'),globalVenueResearchOnly:true,targetWeightPercent:1}),
+    multiVenueFetcher,'WORLD_RADAR_UNAVAILABLE','XMIL:ENEL',0],
   [async()=>{throw Error('synthetic terminal failure');},multiVenueFetcher,'WORLD_RADAR_UNAVAILABLE','XMIL:ENEL',0],
   [async()=>({...radarTerminal(radarAsset('BAMI')),generatedAt:'2026-11-13T08:00:00.000Z'}),multiVenueFetcher,
     'WORLD_RADAR_STALE','XMIL:ENEL',0],
@@ -480,7 +483,7 @@ const mondayClock='2026-11-16T17:15:00.000Z'; // 18:15 CET
 const mondayStore=memory();let mondayEvidenceCalls=0;
 const mondaySignal=await runOneGlobalCloudEuProspectiveCycle({storage:mondayStore,
   clock:()=>mondayClock,fetcher:mondayFetcher,
-  readWorldTerminal:async()=>({generatedAt:mondayClock,assets:[radarAsset('ENEL')]}),
+  readWorldTerminal:async()=>({...radarTerminal(radarAsset('ENEL')),generatedAt:mondayClock}),
   ensureEvidenceContext:async x=>{
     mondayEvidenceCalls++;
     assert.equal(x.sessionDate,tuesday,'Tuesday next session must be checked BEFORE signal CAS');
