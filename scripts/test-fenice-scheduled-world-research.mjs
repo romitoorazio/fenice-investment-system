@@ -121,4 +121,7 @@ for (const invalid of [{...claim,liveTradingAllowed:true},{...claim,brokerConnec
 }
 assert.deepEqual(await isolated.createResearchObservation({hash:"a".repeat(64),body:JSON.stringify(claim)}),{created:true,verified:true});
 assert.deepEqual(await isolated.createResearchObservation({hash:"a".repeat(64),body:JSON.stringify(claim)}),{created:false,verified:true});
+const conflictingBody=JSON.stringify(claim)+" ";
+await assert.rejects(isolated.createResearchObservation({hash:"a".repeat(64),body:conflictingBody}),/WORLD_AI_RESEARCH_READBACK_MISMATCH/);
+assert.equal((await isolated.readResearchObservation("a".repeat(64))).body.toString(),JSON.stringify(claim));
 console.log("PASS R2 slot claim allowlist and research-only isolation. Synthetic only.");
