@@ -1,16 +1,23 @@
 import assert from "node:assert/strict";
 import { generateGroundedExplanation } from "../lib/ai/fenice-generative-research.ts";
 import { runScheduledWorldResearch, readScheduledWorldResearch } from "../lib/ai/fenice-scheduled-world-research.ts";
+import { createR2WorldResearchArchive } from "../lib/trading/one-global-r2-prospective-paper-store.mjs";
 
 const now = Date.parse("2026-11-30T07:20:00.000Z");
 const iso = new Date(now).toISOString();
 const terminal = {
   generatedAt: iso,
   worldResearch: { brokerOrdersAllowed: false, paperEligible: 0, verifiedExecutableQuotes: 0 },
-  assets: [["ENEL", "XMIL", "EUR"], ["AAPL", "XNAS", "USD"], ["7203", "XTKS", "JPY"]].map(([symbol, exchangeMic, currency]) => ({
+  assets: [
+    ["ENEL", "XMIL", "EUR"], ["BAMI", "XMIL", "EUR"], ["ENI", "XMIL", "EUR"],
+    ["AAPL", "XNAS", "USD"], ["MSFT", "XNAS", "USD"], ["ORCL", "XNAS", "USD"],
+    ["7203", "XTKS", "JPY"], ["6758", "XTKS", "JPY"], ["9984", "XTKS", "JPY"],
+    ["CBA", "XASX", "AUD"], ["BHP", "XASX", "AUD"], ["RIO", "XASX", "AUD"],
+  ].map(([symbol, exchangeMic, currency]) => ({
     symbol, name: symbol, assetClass: "Azioni", currency, price: 20, riskScore: 40,
     technical: {
-      exchangeMic, source: "Yahoo Finance chart (synthetic)", observedAt: "2026-11-27T08:00:00.000Z",
+      exchangeMic, market: exchangeMic === "XNAS" ? "USA" : exchangeMic,
+      source: "Yahoo Finance chart (synthetic)", observedAt: "2026-11-27T08:00:00.000Z",
       timestampSemantics: "DAILY_CANDLE_SESSION_BUCKET_NOT_LAST_TRADE",
       dailyBarCompletion: { status: "RESEARCH_SESSION_COMPLETED" }, scores: { dataCompleteness: 100, trend: 80 },
       indicators: { rsi14: 60, sma20: 18, sma50: 17 }, returns: { oneMonthPercent: 8, threeMonthPercent: 12 },
@@ -25,19 +32,16 @@ const context = {
 };
 function memory() {
   const records = new Map();
-  return {
-    async createResearchObservation({ hash, body }) {
-      if (records.has(hash)) {
-        assert.equal(records.get(hash), body);
-        return { created: false, verified: true };
-      }
-      records.set(hash, body);
-      return { created: true, verified: true };
-    },
-    async readResearchObservation(hash) {
-      return records.has(hash) ? { body: Buffer.from(records.get(hash)) } : null;
-    },
-  };
+  return createR2WorldResearchArchive({ transport: async ({ method, key, condition, body }) => {
+    assert.match(key, /^research\/world-ai\/[a-f0-9]{64}\.json$/, "Never access or initialize a PAPER journal");
+    if (method === "GET") return records.has(key)
+      ? { status: 200, etag: '"synthetic"', body: records.get(key) }
+      : { status: 404 };
+    assert.equal(condition["if-none-match"], "*");
+    if (records.has(key)) return { status: 412 };
+    records.set(key, Buffer.from(body));
+    return { status: 200 };
+  } });
 }
 const env = {
   FENICE_AI_SCHEDULED_RESEARCH_ENABLED: "true", FENICE_GENERATIVE_AI_ENABLED: "true",
@@ -56,6 +60,7 @@ const args = {
       const request = JSON.parse(init.body);
       assert.equal(request.model, "gpt-4o-mini");
       assert.match(request.messages[1].content, /data\/terminal-intelligence\.json/);
+      for (const {symbol} of terminal.assets) assert(request.messages[1].content.includes(":" + symbol + " "));
       return Response.json({ choices: [{ message: { content: explanation } }] });
     },
   }),
@@ -72,6 +77,11 @@ const privateMemo = await readScheduledWorldResearch(args.archive, now);
 assert.equal(privateMemo.explanation, explanation);
 assert.equal(privateMemo.reservedCents, 2);
 assert.equal(privateMemo.remainingCents, 498);
+assert.equal(privateMemo.candidateCount, 12);
+const previousMemo = await readScheduledWorldResearch(args.archive, now + 86400000);
+assert.equal(previousMemo.fromPreviousDay, true);
+assert.equal(previousMemo.date, "2026-11-30");
+assert.equal(previousMemo.remainingCents, 498);
 assert.equal((await runScheduledWorldResearch({ ...args, env: {} })).state, "WORLD_AI_RESEARCH_NOT_CONFIGURED");
 assert.equal((await runScheduledWorldResearch({ ...args, now: now - 86400000 })).state, "WORLD_AI_RESEARCH_OUTSIDE_SCHEDULE");
 assert.equal((await runScheduledWorldResearch({

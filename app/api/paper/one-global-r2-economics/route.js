@@ -1,5 +1,5 @@
 import {feniceSessionCookieFromRequest,verifyFeniceOwnerSession} from '@/lib/ai/fenice-owner-session';
-import {createProspectiveR2PaperStore} from '../../../../lib/trading/one-global-r2-prospective-paper-store.mjs';
+import {createProspectiveR2PaperStore,createR2WorldResearchArchive} from '../../../../lib/trading/one-global-r2-prospective-paper-store.mjs';
 import {assertProspectiveSnapshot} from '../../../../lib/trading/one-global-prospective-cycle-proof.mjs';
 import {projectR2PaperEconomics} from '../../../../lib/ui/r2-paper-economics.mjs';
 import forwardLedger from '../../../../data/one-global-forward-research-ledger.json';
@@ -23,8 +23,8 @@ export async function GET(request){
       includedLedger:forwardLedger,readLatest:readLatestWorldForwardLedger,positions:economics.positions,
     });}
     catch{/* A research fault must not invalidate verified private R2 accounting. */}
-    let scheduledResearch={state:'WORLD_AI_RESEARCH_REPORT_PENDING'};
-    try{scheduledResearch=await readScheduledWorldResearch(storage,Date.now());}
+    let scheduledResearch={state:'WORLD_AI_RESEARCH_REPORT_UNVERIFIED'};
+    try{scheduledResearch=await readScheduledWorldResearch(createR2WorldResearchArchive(),Date.now());}
     catch{/* Optional research does not block the verified PAPER accounting. */}
     return json({...economics,forwardResearch,scheduledResearch});
   }catch{return json({state:'R2_ECONOMICS_NOT_VERIFIED'},409);}

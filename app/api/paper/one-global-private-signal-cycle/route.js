@@ -10,7 +10,7 @@ import {publicOneGlobalFirstFillForensicSummary,publicOneGlobalSecondFillForensi
 import {fetchOneGlobalCloudDualEod} from '../../../../lib/market/one-global-cloud-dual-eod-fetch.mjs';
 import {inspectOneGlobalCloudSourceAccess} from '../../../../lib/trading/one-global-cloud-source-access.mjs';
 import {alpacaSipCredentialsPresent} from '../../../../lib/market/one-global-alpaca-sip-eod.mjs';
-import {createProspectiveR2PaperStore} from '../../../../lib/trading/one-global-r2-prospective-paper-store.mjs';
+import {createProspectiveR2PaperStore,createR2WorldResearchArchive} from '../../../../lib/trading/one-global-r2-prospective-paper-store.mjs';
 import {inspectOneGlobalEuSourceAccess} from '../../../../lib/trading/one-global-cloud-eu-prospective-cycle.mjs';
 import {runR2EuSourcePreflight,runR2UsSourcePreflight,runAuthorizedR2PaperCycle} from '../../../../lib/trading/one-global-r2-paper-control.mjs';
 import {readLatestWorldTerminal} from '../../../../lib/ui/one-global-world-radar-runtime.mjs';
@@ -44,7 +44,7 @@ export async function POST(request){
     if(input.action==='R2_AI_WORLD_RESEARCH'){
       try{
         const report=await runScheduledWorldResearch({
-          archive:createProspectiveR2PaperStore(),now:Date.now(),env:process.env,
+          archive:createR2WorldResearchArchive(),now:Date.now(),env:process.env,
           loadTerminal:readLatestWorldTerminal,loadContext:getFeniceAnalystContext,
           reserveBudget:()=>reserveProductionAiBudget(Date.now()),
         });

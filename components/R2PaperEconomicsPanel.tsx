@@ -5,7 +5,7 @@ type Position={key:string;quantity:number;costEuro:number;entryUnitEuro:number;c
 type ResearchMark={key:string;closeLocal:number;currency:string;barBucketAt:string;recordedAt:string};
 type ResearchHorizon={horizon:number;eligible:number;measured:number;pending:number;up:number;down:number;flat:number;meanGrossLocalChangePct:number|null;meanSampledMaxDrawdownPct:number|null;forecastsIssued:number;forecastsScored:number;forecastsPending:number;brier:number|null;pairedCompleteCohorts:number;meanCohortGrossChangeGapPp:number|null};
 type ForwardResearch={state:string;lastObservationAt?:string|null;horizons?:ResearchHorizon[];researchMarks?:ResearchMark[]};
-type ScheduledResearch={state:string;radarAsOf?:string;explanation?:string|null;candidateCount?:number;reservedCents?:number|null;remainingCents?:number|null};
+type ScheduledResearch={state:string;date?:string;fromPreviousDay?:boolean;radarAsOf?:string;explanation?:string|null;candidateCount?:number;reservedCents?:number|null;remainingCents?:number|null};
 type Economics={state:string;initialCapitalEuro:number;cashEuro:number;investedCostEuro:number;portfolioValueEuro:number|null;realizedNetEuro:number;unrealizedNetEuro:number|null;netReturnPercent:number|null;feesEuro:number;estimatedSlippageEuro:number;maxDrawdownPercent:number|null;winRatePercent:number|null;profitFactor:number|null;benchmarkReturnPercent:number|null;closedRoundTrips:number;pendingSignalCount:number;fillCount:number;positions:Position[];trades:Trade[];historyTruncated:boolean;forwardResearch?:ForwardResearch;scheduledResearch?:ScheduledResearch};
 const fmt=(n:number|null|undefined,suffix=" €")=>typeof n==="number"&&Number.isFinite(n)?n.toLocaleString("it-IT",{maximumFractionDigits:4})+suffix:"N/D";
 export default function R2PaperEconomicsPanel(){
@@ -56,12 +56,15 @@ export default function R2PaperEconomicsPanel(){
         </div>)}
       </>:<p>Registro di ricerca non verificato.</p>}
       <h3>Analisi generativa programmata</h3>
+      {data.scheduledResearch?.fromPreviousDay?<p>Analisi di oggi in attesa. Ultimo tentativo del {data.scheduledResearch.date}.</p>:null}
       {data.scheduledResearch?.state==="WORLD_AI_RESEARCH_RECORDED"?<>
         <p>Radar aggiornato al {data.scheduledResearch.radarAsOf}. Opportunità rilevate {data.scheduledResearch.candidateCount}.</p>
         <p style={{whiteSpace:"pre-wrap"}}>{data.scheduledResearch.explanation}</p>
       </>:<p>{data.scheduledResearch?.state==="WORLD_AI_RESEARCH_MODEL_UNAVAILABLE"
         ?"Analisi non disponibile. Il ciclo PAPER segue i propri controlli."
-        :"Analisi della giornata in attesa."}</p>}
+        :data.scheduledResearch?.state==="WORLD_AI_RESEARCH_REPORT_UNVERIFIED"
+          ?"Stato dell’analisi non verificabile."
+          :"Analisi della giornata in attesa."}</p>}
       {typeof data.scheduledResearch?.reservedCents==="number"&&typeof data.scheduledResearch.remainingCents==="number"
         ?<p>All’ultimo tentativo automatico, budget mensile riservato {fmt(data.scheduledResearch.reservedCents/100)} e residuo {fmt(data.scheduledResearch.remainingCents/100)}.</p>:null}
       <h3>Storico fill ({data.fillCount})</h3>

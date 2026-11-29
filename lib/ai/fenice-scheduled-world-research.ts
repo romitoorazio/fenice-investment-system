@@ -48,11 +48,12 @@ export async function runScheduledWorldResearch(args: {
     /^[A-Z0-9][A-Z0-9._-]{0,23}$/.test(row.symbol)
     && (row.shortAttention === "MOMENTUM_WATCH" || row.mediumAttention === "TREND_WATCH"));
   if (!opportunities.length) return reportState("WORLD_AI_RESEARCH_NO_OPPORTUNITIES");
-  const researchEvidence = [0, 2, 4, 6, 8].flatMap(index => {
-    const group = opportunities.slice(index, index + 2);
+  const researchEvidence = [0, 3, 6, 9].flatMap(index => {
+    const group = opportunities.slice(index, index + 3);
     return group.length ? [{
-      label: group.map(row => row.symbol + " (" + (row.venueMic || row.venueRegion) + ")").join(", "),
-      value: group.map(row => row.symbol + " " + (row.stage ?? row.shortAttention) + "/" + row.mediumAttention).join("; "),
+      label: "Punteggi tecnici breve/medio, gruppo " + (index / 3 + 1),
+      value: group.map(row => (row.venueMic ?? row.venueRegion.slice(0, 4)) + ":" + row.symbol
+        + " " + row.shortTechnicalScore + "/" + row.mediumTechnicalScore).join(", "),
       source: "data/terminal-intelligence.json",
     }] : [];
   });
@@ -88,11 +89,25 @@ export async function runScheduledWorldResearch(args: {
 export async function readScheduledWorldResearch(archive: Archive, now: number) {
   // Only the owner dashboard reads the private memo. Public workflow logs
   // receive the fixed state code alone, including when the budget denies calls.
-  const date = dateInRome(now);
-  const observation = await archive.readResearchObservation(dayKey(date, "report"));
-  if (!observation) return { state: "WORLD_AI_RESEARCH_REPORT_PENDING" };
-  const value = JSON.parse(observation.body.toString("utf8"));
-  if (value?.kind !== "FENICE_WORLD_AI_RESEARCH_REPORT" || value.date !== date || value.liveTradingAllowed !== false)
-    throw Error("WORLD_AI_RESEARCH_REPORT_INVALID");
-  return value;
+  const today = dateInRome(now);
+  async function read(date: string) {
+    const observation = await archive.readResearchObservation(dayKey(date, "report"));
+    if (!observation) return null;
+    const value = JSON.parse(observation.body.toString("utf8"));
+    if (value?.kind !== "FENICE_WORLD_AI_RESEARCH_REPORT" || value.date !== date
+      || value.researchOnly !== true || value.liveTradingAllowed !== false || value.brokerConnectivityAllowed !== false)
+      throw Error("WORLD_AI_RESEARCH_REPORT_INVALID");
+    return value;
+  }
+  const current = await read(today);
+  if (current) return { ...current, fromPreviousDay: false };
+  const todayUtc = Date.parse(today + "T00:00:00Z");
+  const recentDates = Array.from({ length: 6 }, (_, index) => new Date(todayUtc - (index + 1) * 86400000))
+    .filter(date => ![0, 6].includes(date.getUTCDay())).map(date => date.toISOString().slice(0, 10));
+  const recent = await Promise.allSettled(recentDates.map(read));
+  for (const result of recent) {
+    if (result.status === "rejected") throw result.reason;
+    if (result.value) return { ...result.value, fromPreviousDay: true };
+  }
+  return { state: "WORLD_AI_RESEARCH_REPORT_PENDING" };
 }

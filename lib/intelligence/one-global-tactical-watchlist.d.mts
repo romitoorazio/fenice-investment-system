@@ -5,6 +5,8 @@ type TacticalResearchRow = {
   stage: string | null;
   shortAttention: string;
   mediumAttention: string;
+  shortTechnicalScore: number;
+  mediumTechnicalScore: number;
 };
 
 export function isWorldResearchOnlyTerminal(terminal: unknown): boolean;
