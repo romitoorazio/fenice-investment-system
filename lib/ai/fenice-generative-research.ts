@@ -155,7 +155,7 @@ export async function generateGroundedExplanation(args: {
         model: FENICE_GENERATIVE_MODEL, messages,
         max_tokens: FENICE_AI_MAX_RESPONSE_TOKENS, temperature: 0.1, store: false,
       }),
-      signal: AbortSignal.timeout(upgraded ? 60000 : 18000),
+      signal: AbortSignal.timeout(upgraded ? 25000 : 18000),
       cache: "no-store",
     });
     if (!response.ok) return { ...denied, budget, note: "API OpenAI non disponibile, credito esaurito o autorizzazione non valida. Resta valida l'analisi deterministica." };
