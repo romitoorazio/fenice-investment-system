@@ -204,3 +204,33 @@ const upgradeStore={async read(){return upgradeStored;},async write(body){upgrad
 assert.equal((await reserveAiBudget(upgradeStore,now,{month:"2026-10",reservedCents:496},4)).reservedCents,500);
 assert.equal((await reserveAiBudget(upgradeStore,now,null,4)).allowed,false);
 console.log("PASS bounded Responses API and four-cent reservation. Synthetic only.");
+
+const {createR2AiBudgetStore}=await import("../lib/ai/fenice-r2-budget.mjs");
+const {ensureR2AiBudgetCutover}=await import("../lib/ai/fenice-budget-blob.ts");
+let r2Body=null,r2Tag=null,r2Version=0;
+const r2Store=createR2AiBudgetStore({transport:async({method,key,condition,body})=>{
+  assert.equal(key,"research/ai-budget/monthly.json");
+  if(method==="GET"){
+    if(condition["if-match"]&&condition["if-match"]!==r2Tag)return {status:412};
+    return r2Body===null?{status:404}:{status:200,body:Buffer.from(r2Body),etag:r2Tag};
+  }
+  assert.equal(method,"PUT");
+  if(condition["if-none-match"]==="*"&&r2Body!==null||condition["if-match"]&&condition["if-match"]!==r2Tag)return {status:412};
+  assert(condition["if-none-match"]==="*"||condition["if-match"]===r2Tag);
+  r2Body=String(body);r2Tag='"r2-'+(++r2Version)+'"';return {status:200};
+}});
+const nov=Date.parse("2026-11-29T12:00:00Z"),dec=Date.parse("2026-12-01T09:00:00Z");
+assert.equal(await ensureR2AiBudgetCutover(r2Store,nov),"AI_BUDGET_R2_MONTH_RESERVED");
+assert.equal(JSON.parse(r2Body).reservedCents,500);
+assert.equal((await reserveAiBudget(r2Store,nov,null,4)).allowed,false);
+assert.equal(await ensureR2AiBudgetCutover(r2Store,nov),"AI_BUDGET_R2_MONTH_RESERVED");
+assert.equal(r2Version,1);
+assert.equal((await reserveAiBudget(r2Store,dec,null,4)).reservedCents,4);
+assert.equal((await reserveAiBudget(r2Store,dec,null,2)).reservedCents,6);
+assert.equal(await ensureR2AiBudgetCutover(r2Store,dec),"AI_BUDGET_R2_READY");
+await assert.rejects(r2Store.write(JSON.stringify({month:"2026-12",reservedCents:0}),r2Tag),/AI_BUDGET_NON_MONOTONIC/);
+r2Body=null;r2Tag=null;
+assert.equal(await ensureR2AiBudgetCutover(r2Store,dec),"AI_BUDGET_R2_UNAVAILABLE");
+assert.equal((await reserveAiBudget(r2Store,dec,null,4)).allowed,false);
+await assert.rejects(r2Store.write(JSON.stringify({month:"2026-12",reservedCents:0}),null),/AI_BUDGET_SEED_INVALID/);
+console.log("PASS R2 shared budget cutover, conservative November reserve, December rollover, no reseed after loss. Synthetic only.");
