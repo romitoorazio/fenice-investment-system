@@ -185,3 +185,22 @@ for (const fresh of ["2026-10-31T23:59:30Z","2026-11-01T00:01:00Z"]) {
 }
 assert.equal(calls,before);
 console.log("Stale ETag and delayed month rollover regression: PASS");
+
+const upgrade=await generateGroundedExplanation({question:"ASML",grounded,openaiToken,now,clock:()=>now,researchModel:"gpt-6.2-sol",
+  reserveBudget:async cents=>{assert.equal(cents,4);return {allowed:true,reservedCents:4,warning:false};},
+  fetchImpl:async(url,init)=>{
+    assert.equal(url,"https://api.openai.com/v1/responses");
+    const req=JSON.parse(init.body);assert.equal(req.model,"gpt-6.2-sol");assert.equal(req.max_output_tokens,1536);
+    assert.equal(req.reasoning.effort,"low");assert.equal(req.store,false);assert.deepEqual(req.tools,[]);
+    assert.equal(req.temperature,undefined);
+    return Response.json({status:"completed",output:[{type:"message",role:"assistant",status:"completed",content:[{type:"output_text",text:"Fenice mantiene ASML in OSSERVA. Le prove data/investment-committee.json e data/calibration-analysis.json sono insufficienti per il trading."}]}]});
+  }});
+assert.equal(upgrade.state,"GENERATED");
+assert.equal(upgrade.model,"gpt-6.2-sol");
+const {cleanUpgradedResearchExplanation}=await import("../lib/ai/fenice-generative-research.ts");
+assert.equal(cleanUpgradedResearchExplanation({status:"incomplete",output:[]}),null);
+let upgradeStored=null;
+const upgradeStore={async read(){return upgradeStored;},async write(body){upgradeStored={body,etag:"a"};return true;}};
+assert.equal((await reserveAiBudget(upgradeStore,now,{month:"2026-10",reservedCents:496},4)).reservedCents,500);
+assert.equal((await reserveAiBudget(upgradeStore,now,null,4)).allowed,false);
+console.log("PASS bounded Responses API and four-cent reservation. Synthetic only.");
