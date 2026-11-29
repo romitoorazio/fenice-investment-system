@@ -13,6 +13,7 @@ import {alpacaSipCredentialsPresent} from '../../../../lib/market/one-global-alp
 import {createProspectiveR2PaperStore} from '../../../../lib/trading/one-global-r2-prospective-paper-store.mjs';
 import {inspectOneGlobalEuSourceAccess} from '../../../../lib/trading/one-global-cloud-eu-prospective-cycle.mjs';
 import {runR2EuSourcePreflight,runR2UsSourcePreflight,runAuthorizedR2PaperCycle} from '../../../../lib/trading/one-global-r2-paper-control.mjs';
+import {readLatestWorldTerminal} from '../../../../lib/ui/one-global-world-radar-runtime.mjs';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 export const revalidate=0;
@@ -62,7 +63,8 @@ export async function POST(request){
     }
     if(input.action==='R2_PROSPECTIVE_PAPER_CYCLE'){
       try{
-        const report=await runAuthorizedR2PaperCycle({storage:createProspectiveR2PaperStore(),collect:fetchOneGlobalCloudDualEod});
+        const report=await runAuthorizedR2PaperCycle({storage:createProspectiveR2PaperStore(),collect:fetchOneGlobalCloudDualEod,
+          readWorldTerminal:readLatestWorldTerminal});
         return Response.json(report,{headers});
       }catch{return Response.json({state:'R2_PROSPECTIVE_CYCLE_RECHECK_REQUIRED',paperFillsCreated:null,
         certifiedTrades:0,phase9Credit:0,brokerConnectivityAllowed:false,liveTradingAllowed:false},{status:409,headers});}

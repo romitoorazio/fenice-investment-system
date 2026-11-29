@@ -355,7 +355,7 @@ assert(firstClassified>=0);
 console.log("PASS prospective relative-strength outcome grouping, immutable history and class validation");
 
 // Dashboard read-only projection. Test fixtures remain non-campaign evidence.
-const {projectForwardResearchEconomics}=await import("../lib/ui/r2-forward-research-economics.mjs");
+const {projectForwardResearchEconomics,readForwardResearchEconomics}=await import("../lib/ui/r2-forward-research-economics.mjs");
 const forwardDashboard=projectForwardResearchEconomics(extended.ledger,[],extended.ledger.events.at(-1).recordedAt);
 for(const h of forwardDashboard.horizons){
   const ref=extended.performance.pointInTime.horizons[h.horizon];
@@ -377,4 +377,16 @@ assert.equal(projectForwardResearchEconomics(first.ledger,[{...position,entryRec
 assert.equal(projectForwardResearchEconomics(first.ledger,[position],new Date(Date.parse(at)-1).toISOString()).researchMarks.length,0);
 assert.equal(projectForwardResearchEconomics(first.ledger,[position],new Date(Date.parse(at)+6*86400000).toISOString()).researchMarks.length,0);
 assert.throws(()=>projectForwardResearchEconomics(changed,[],at),/FORWARD_RESEARCH_EVENT_CHAIN_INVALID/);
+const refreshOptions={includedLedger:first.ledger,positions:[],nowIso:extended.ledger.events.at(-1).recordedAt};
+assert.deepEqual(await readForwardResearchEconomics({...refreshOptions,readLatest:async()=>extended.ledger}),forwardDashboard);
+const includedDashboard=projectForwardResearchEconomics(first.ledger,[],refreshOptions.nowIso);
+const changedExtension=structuredClone(extended.ledger);
+changedExtension.events.at(-1).sha256="0".repeat(64);
+for(const readLatest of [async()=>changedExtension,async()=>({events:[]}),async()=>{throw Error("offline");}]){
+  assert.deepEqual(await readForwardResearchEconomics({...refreshOptions,readLatest}),includedDashboard);
+}
+const emptyStarted={...newWorldForwardResearchLedger(),startedAt:"2025-01-01T00:00:00.000Z"};
+const unrelatedReader={...refreshOptions,includedLedger:emptyStarted,readLatest:async()=>extended.ledger};
+assert.equal((await readForwardResearchEconomics(unrelatedReader)).lastObservationAt,null);
+assert.deepEqual(await readForwardResearchEconomics({...unrelatedReader,includedLedger:newWorldForwardResearchLedger()}),forwardDashboard);
 console.log("PASS forward dashboard: genuine replay counts, no future/stale/wrong-currency marks, no execution promotion");
