@@ -707,9 +707,10 @@ jobs:
   cloud-ai-budget-preflight:
     # Fixed trusted production deploy: initialize conservative cutover once,
     # verify model metadata without generation. No PAPER operation.
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.name == 'Fenice Production Deploy'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.name == 'Fenice Production Deploy' && github.event.workflow_run.event != 'workflow_dispatch'
     permissions:
       contents: read
+      actions: read
       id-token: write
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -721,7 +722,21 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: "22"
+      - name: Require actual verified production deployment
+        id: confirmed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          [[ "$DEPLOY_RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$DEPLOY_RUN_ID/jobs?filter=latest&per_page=100" | jq -e '
+            [.jobs[] | select(.name == "deploy" and .conclusion == "success") | .steps[] |
+              select(.conclusion == "success") | .name] as $steps |
+            ($steps | index("Verify production alias points to the new Fenice deployment") != null) and
+            ($steps | index("Verify current broker read-only production endpoint") != null)' >/dev/null
       - name: Verify R2 budget and model metadata without generation
+        if: steps.confirmed.conclusion == 'success'
         env:
           FENICE_R2_AI_BUDGET_PREFLIGHT: "true"
         run: node scripts/invoke-one-global-cloud-signal-cycle.mjs
