@@ -45,7 +45,7 @@ try{
   if(!response.ok)throw Error('CYCLE_BLOCKED');
   // Explicit allowlist only: never dump an upstream response to public logs.
   if(aiBudgetPreflight){
-    const states=['AI_BUDGET_R2_UNAVAILABLE','AI_BUDGET_R2_MONTH_RESERVED','AI_BUDGET_R2_READY'];
+    const states=['AI_BUDGET_R2_MONTH_RESERVED','AI_BUDGET_R2_READY'];
     const fields=['terraMetadataAccessible','solMetadataAccessible','upgradedEnabled','upgradedRateConfirmed'];
     if(report.state!=='AI_R2_PREFLIGHT_COMPLETED'||!states.includes(report.budgetState)||fields.some(k=>typeof report[k]!=='boolean')
       ||report.generationCalls!==0||report.researchOnly!==true||report.liveTradingAllowed!==false||report.brokerConnectivityAllowed!==false)
