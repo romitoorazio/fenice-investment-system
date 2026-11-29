@@ -277,12 +277,25 @@ function memory(ledger=existing){
   };
 }
 const cycleNow='2026-11-13T17:15:00.000Z';let evidenceCalls=0;
+const radarAsset=(symbol,exchangeMic='XMIL')=>({
+  symbol,name:symbol,assetClass:'Azioni',currency:exchangeMic==='XMIL'?'EUR':'USD',price:20,riskScore:40,
+  technical:{exchangeMic,yahooSymbol:symbol+'.MI',source:'Yahoo Finance chart (synthetic)',
+    observedAt:'2026-11-13T08:00:00.000Z',timestampSemantics:'DAILY_CANDLE_SESSION_BUCKET_NOT_LAST_TRADE',
+    dailyBarCompletion:{status:'RESEARCH_SESSION_COMPLETED'},scores:{dataCompleteness:100,trend:80},
+    indicators:{rsi14:60,sma20:18,sma50:17},returns:{oneMonthPercent:8,threeMonthPercent:12}},
+});
+const radarTerminal=(...assets)=>({generatedAt:cycleNow,assets});
 const ensureEvidenceContext=async input=>{evidenceCalls++;assert.equal(input.sessionDate,'2026-11-16');
   assert.deepEqual(input.observedSymbols,['ENEL']);
   assert.equal(input.rawEvidence.sessionDate,sessionDate);assert.match(input.rawEvidence.euronextHash,/^[a-f0-9]{64}$/);return {changed:true};};
 const cycleStore=memory();
-const cycle=await runOneGlobalCloudEuProspectiveCycle({storage:cycleStore,clock:()=>cycleNow,fetcher,ensureEvidenceContext});
+const cycle=await runOneGlobalCloudEuProspectiveCycle({storage:cycleStore,clock:()=>cycleNow,fetcher,ensureEvidenceContext,
+  readWorldTerminal:async()=>radarTerminal(radarAsset('ENEL'),radarAsset('AAPL','XNAS'))});
 assert.equal(cycle.state,'EU_PROSPECTIVE_SIGNAL_COMMITTED_PRIVATE');assert.equal(cycle.newSignals,1);
+assert.equal(cycle.radarState,'WORLD_RADAR_BUY_PRIORITIZED');
+assert.equal(cycle.radarOpportunities,2);
+assert.equal(cycle.radarMatchedInstruments,1);
+assert.equal(cycle.radarQualifiedBuys,1);
 // SYNTHETIC partial coverage: only ENEL exists in fixture; the other five
 // official identities fail parsing. The successful SIGNAL must still account
 // for ALL six attempted pairs, or the strict public forensic report rejects
@@ -295,7 +308,28 @@ assert.equal(cycle.paperFillsCreated,0);assert.equal(cycleStore.writes,1);assert
 assert.equal(cycleStore.artifacts,3);assert.equal(evidenceCalls,1);
 assert.deepEqual(cycleStore.ledger.events.slice(0,existing.events.length),existing.events);
 assert.equal(cycleStore.ledger.events.at(-1).kind,'SIGNAL');assert.equal(cycleStore.ledger.events.at(-1).key,'XMIL:ENEL');
+const selectedArchive=await cycleStore.readResearchObservation(cycleStore.ledger.events.at(-1).sourceSnapshotHash);
+assert.equal(JSON.parse(selectedArchive.body).radarSelection.isin,isin);
 assert.equal(replayOneGlobalEodPaperLedger(cycleStore.ledger).virtualBuys,0);
+const multiVenueFetcher=(url,init)=>String(url).includes('marketdata.euronext.com')?new Response(allPrimary)
+  :String(url)===discoveryUrl?new Response(allSecondary):fetcher(url,init);
+for(const [readWorldTerminal,inputFetcher,expectedState,expectedKey,matched] of [
+  [async()=>radarTerminal(radarAsset('BAMI')),multiVenueFetcher,'WORLD_RADAR_BUY_PRIORITIZED','XMIL:BAMI',1],
+  [async()=>radarTerminal(radarAsset('BAMI')),fetcher,'WORLD_RADAR_NO_QUALIFIED_BUY','XMIL:ENEL',1],
+  [async()=>radarTerminal({...radarAsset('BAMI'),currency:'USD'}),multiVenueFetcher,'WORLD_RADAR_NO_QUALIFIED_BUY','XMIL:ENEL',0],
+  [async()=>{throw Error('synthetic terminal failure');},multiVenueFetcher,'WORLD_RADAR_UNAVAILABLE','XMIL:ENEL',0],
+  [async()=>({...radarTerminal(radarAsset('BAMI')),generatedAt:'2026-11-13T08:00:00.000Z'}),multiVenueFetcher,
+    'WORLD_RADAR_STALE','XMIL:ENEL',0],
+]){
+  const storage=memory();
+  const result=await runOneGlobalCloudEuProspectiveCycle({storage,clock:()=>cycleNow,fetcher:inputFetcher,
+    ensureEvidenceContext:async()=>({changed:true}),readWorldTerminal});
+  assert.equal(result.radarState,expectedState);
+  assert.equal(result.radarMatchedInstruments,matched);
+  assert.equal(storage.ledger.events.at(-1).key,expectedKey);
+  assert.equal(result.paperFillsCreated,0);
+  assert.equal(result.liveTradingAllowed,false);
+}
 // Before the EU journal CAS, re-read the immutable original bytes and
 // authoritative provider HEAD timestamp. All failures refuse a SIGNAL.
 const negativeEnsureContext=async()=>({changed:true});
@@ -445,7 +479,9 @@ const mondayFetcher=async(url,init)=>{
 const mondayClock='2026-11-16T17:15:00.000Z'; // 18:15 CET
 const mondayStore=memory();let mondayEvidenceCalls=0;
 const mondaySignal=await runOneGlobalCloudEuProspectiveCycle({storage:mondayStore,
-  clock:()=>mondayClock,fetcher:mondayFetcher,ensureEvidenceContext:async x=>{
+  clock:()=>mondayClock,fetcher:mondayFetcher,
+  readWorldTerminal:async()=>({generatedAt:mondayClock,assets:[radarAsset('ENEL')]}),
+  ensureEvidenceContext:async x=>{
     mondayEvidenceCalls++;
     assert.equal(x.sessionDate,tuesday,'Tuesday next session must be checked BEFORE signal CAS');
     assert.equal(x.rawEvidence.sessionDate,monday);
@@ -453,6 +489,7 @@ const mondaySignal=await runOneGlobalCloudEuProspectiveCycle({storage:mondayStor
     return {changed:true};
   }});
 assert.equal(mondaySignal.state,'EU_PROSPECTIVE_SIGNAL_COMMITTED_PRIVATE');
+assert.equal(mondaySignal.radarState,'WORLD_RADAR_BUY_PRIORITIZED');
 assert.equal(mondaySignal.newSignals,1);
 assert.equal(mondaySignal.paperFillsCreated,0);
 assert.equal(mondayEvidenceCalls,1);
