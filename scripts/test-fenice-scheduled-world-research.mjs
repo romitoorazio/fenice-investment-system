@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { generateGroundedExplanation } from "../lib/ai/fenice-generative-research.ts";
-import { runScheduledWorldResearch, readScheduledWorldResearch } from "../lib/ai/fenice-scheduled-world-research.ts";
+import { runScheduledWorldResearch, readScheduledWorldResearch, worldAiResearchSlot } from "../lib/ai/fenice-scheduled-world-research.ts";
 import { createR2WorldResearchArchive } from "../lib/trading/one-global-r2-prospective-paper-store.mjs";
 
 const now = Date.parse("2026-11-30T07:20:00.000Z");
@@ -92,3 +92,23 @@ assert.equal((await runScheduledWorldResearch(emptyBudget)).state, "WORLD_AI_RES
 assert.equal((await readScheduledWorldResearch(emptyBudget.archive, now)).remainingCents, 0);
 assert.equal(calls, 1, "Exhausted budget must stop before provider transport");
 console.log("PASS private scheduled world research: concurrent once-per-day claim, grounded GPT-4o mini, budget denial and LIVE lock. Synthetic only.");
+
+assert.equal(worldAiResearchSlot(Date.parse("2026-11-30T07:20:00Z")).id,"0820");
+assert.equal(worldAiResearchSlot(Date.parse("2026-07-06T06:20:00Z")).id,"0820");
+assert.equal(worldAiResearchSlot(Date.parse("2026-11-30T06:20:00Z")),null);
+assert.equal(worldAiResearchSlot(Date.parse("2026-11-30T16:45:00Z")).model,"gpt-6.2-sol");
+assert.equal(worldAiResearchSlot(Date.parse("2026-07-06T15:45:00Z")).model,"gpt-6.2-sol");
+const upgradedArchive=memory();
+const upgradedEnv={...env,FENICE_AI_UPGRADED_RESEARCH_ENABLED:"true",FENICE_AI_UPGRADED_RATE_CONFIRMED:"true"};
+const models=[];
+for (const [time,model] of [["07:20","gpt-6.1-terra"],["11:30","gpt-6.1-terra"],["14:15","gpt-6.1-terra"],["16:45","gpt-6.2-sol"],["21:30","gpt-6.1-terra"]]) {
+  const at=Date.parse("2026-11-30T"+time+":00Z");
+  const options={...args,archive:upgradedArchive,now:at,env:upgradedEnv,loadTerminal:async()=>({...terminal,generatedAt:new Date(at).toISOString()}),
+    generate: async options=>{models.push(options.researchModel);assert.equal(options.researchModel,model);return {state:"GENERATED",explanation,model,budget:{allowed:true,reservedCents:4,warning:false}};}};
+  assert.equal((await runScheduledWorldResearch(options)).state,"WORLD_AI_RESEARCH_RECORDED");
+  assert.equal((await runScheduledWorldResearch(options)).state,"WORLD_AI_RESEARCH_ALREADY_ATTEMPTED");
+}
+assert.equal(models.length,5);
+assert.equal((await readScheduledWorldResearch(upgradedArchive,Date.parse("2026-11-30T21:30:00Z"))).slot,"2230");
+assert.equal((await runScheduledWorldResearch({...args,env:{...upgradedEnv,FENICE_AI_UPGRADED_RATE_CONFIRMED:"false"}})).state,"WORLD_AI_RESEARCH_NOT_CONFIGURED");
+console.log("PASS five bounded Rome slots, DST, separate slot idempotency, upgraded model selection and rate gate. Synthetic only.");
