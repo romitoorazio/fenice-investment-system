@@ -51,13 +51,17 @@ assert.match(workflow,/git push origin HEAD:main/);
 
 const publication=workflow.split("- name: Confirm scheduled Foundation Terminal publication for PAPER")[1];
 assert.ok(publication,"post-publication scheduled provenance marker must exist");
-for(const condition of [
+const requiredConditions=[
   "github.event_name == 'workflow_run'",
   "github.event.workflow_run.name == 'Fenice Foundation'",
   "github.event.workflow_run.event == 'schedule'",
   "github.event.workflow_run.conclusion == 'success'",
   "github.event.workflow_run.head_branch == 'main'",
   "github.event.workflow_run.head_repository.full_name == github.repository",
-])assert.ok(publication.includes(condition),condition);
-assert.ok(workflow.indexOf("- name: Confirm scheduled Foundation Terminal publication for PAPER")>workflow.indexOf("- name: Commit terminal intelligence without touching PAPER state"));
+];
+const publicationGuard=publication.match(/\n\s+if: >-\n([\s\S]*?)\n\s+run:/)?.[1];
+assert.ok(publicationGuard,"publication guard must exist");
+assert.equal(publicationGuard.trim().replace(/\s+/g," "),requiredConditions.join(" && "));
+const commitIndex=workflow.indexOf("- name: Commit terminal intelligence without touching PAPER state");
+assert.ok(commitIndex>=0 && workflow.indexOf("- name: Confirm scheduled Foundation Terminal publication for PAPER")>commitIndex);
 console.log("World Terminal trigger deduplication tests: PASS");

@@ -416,12 +416,14 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$TERMINAL_RUN_ID" =~ ^[0-9]+$ ]]
-          gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$TERMINAL_RUN_ID/jobs?filter=latest&per_page=100" | jq -e '
+          jobs_json="$(gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$TERMINAL_RUN_ID/jobs?filter=latest&per_page=100")"
+          verified="$(jq -r '
             [.jobs[] | select(.name == "terminal" and .conclusion == "success") | .steps[] |
               select(.conclusion == "success") | .name] as $steps |
             ($steps | index("Commit terminal intelligence without touching PAPER state") != null) and
-            ($steps | index("Confirm scheduled Foundation Terminal publication for PAPER") != null)' >/dev/null
-          echo "verified=true" >> "$GITHUB_OUTPUT"
+            ($steps | index("Confirm scheduled Foundation Terminal publication for PAPER") != null)' <<< "$jobs_json")"
+          [[ "$verified" == true || "$verified" == false ]]
+          echo "verified=$verified" >> "$GITHUB_OUTPUT"
       - name: Bound scheduled independent recovery to existing exchange-local postclose windows
         id: ci_recovery
         if: github.event_name != 'workflow_dispatch' || inputs.journal_status_read_only != true

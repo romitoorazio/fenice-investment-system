@@ -17,7 +17,14 @@ assert.match(r2Job,/FENICE_R2_PROSPECTIVE_ENABLED: "true"/);
 assert.match(r2Job,/steps\.ci_recovery\.outputs\.should_invoke == 'true'/);
 assert.match(r2Job,/scripts\/check-one-global-hourly-ci-recovery\.mjs/);
 assert.match(r2Job,/id-token: write/);
-assert(r2Job.includes("Confirm scheduled Foundation Terminal publication for PAPER"));
+assert(r2Job.includes("if: github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Fenice World Terminal'"));
+assert(r2Job.includes('actions/runs/$TERMINAL_RUN_ID/jobs?filter=latest'));
+assert(r2Job.includes('select(.name == "terminal" and .conclusion == "success")'));
+assert(r2Job.includes('select(.conclusion == "success") | .name'));
+assert(r2Job.includes('($steps | index("Commit terminal intelligence without touching PAPER state") != null) and'));
+assert(r2Job.includes('($steps | index("Confirm scheduled Foundation Terminal publication for PAPER") != null)'));
+assert(r2Job.includes('echo "verified=$verified" >> "$GITHUB_OUTPUT"'));
+assert(r2Job.includes('[[ "$verified" == true || "$verified" == false ]]'));
 assert.doesNotMatch(originalJob,/Fenice World Terminal/);
 assert.match(r2Job,/github\.ref == 'refs\/heads\/main'/);
 for(const trustedGate of [
