@@ -2,11 +2,21 @@ import assert from 'node:assert/strict';
 import {publicOneGlobalCloudCycleReport as publicReport,oneGlobalActionsCycleSummary,
   publicOneGlobalFirstFillForensicSummary as forensicSummary,
   publicOneGlobalSecondFillForensicSummary as secondForensicSummary,publicOneGlobalLatestFillForensicSummary as latestSummary,
-  validateOneGlobalWorkflowForensic} from '../lib/trading/one-global-cloud-cycle-report.mjs';
+  validateOneGlobalWorkflowForensic,safeOriginalCycleFailureStage} from '../lib/trading/one-global-cloud-cycle-report.mjs';
 import {SIGNAL_CYCLE_AUDIENCE} from '../lib/trading/one-global-cloud-workflow-auth.mjs';
 import {ONE_GLOBAL_MILAN_INSTRUMENTS} from '../lib/market/one-global-eu-delayed-eod.mjs';
 assert.equal(Object.keys(ONE_GLOBAL_MILAN_INSTRUMENTS).length,6,
   'Report cap must track the reviewed original Milan PAPER identity count');
+// Original 409 diagnostics are deliberately limited to fixed phase labels.
+const blocked={state:'PRIVATE_CYCLE_BLOCKED_RECHECK_ORIGINAL',failureStage:'ORIGINAL_STORE_INIT',token:'SECRET'};
+assert.equal(safeOriginalCycleFailureStage(blocked,409),'ORIGINAL_STORE_INIT');
+for(const stage of ['ORIGINAL_STORE_PIN','ORIGINAL_JOURNAL_STATUS','ORIGINAL_FORENSIC_AUDIT','ORIGINAL_PAPER_CYCLE','ORIGINAL_REPORT_RESPONSE'])
+  assert.equal(safeOriginalCycleFailureStage({...blocked,failureStage:stage},409),stage);
+for(const invalid of [null,{}, {...blocked,failureStage:'SECRET\nPRIVATE'}, {...blocked,failureStage:{secret:true}},
+  {...blocked,state:'R2_PROSPECTIVE_CYCLE_RECHECK_REQUIRED'}])
+  assert.equal(safeOriginalCycleFailureStage(invalid,409),null);
+assert.equal(safeOriginalCycleFailureStage(blocked,200),null);
+assert.equal(safeOriginalCycleFailureStage(blocked,500),null);
 const fixture={state:'ORIGINAL_VERIFIED_OUTSIDE_POSTCLOSE_WINDOW',originalJournalVerified:true,originalEventsPreserved:true,
   journalEventCount:3,pendingSignalCount:1,virtualFillCount:0,paperFillsCreated:0,newSignals:0,sourcePairsAttempted:0,
   settlementState:'SETTLEMENT_BLOCKED',settlementSourceRequests:0,
