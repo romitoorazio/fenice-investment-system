@@ -7,6 +7,7 @@ import {runOneGlobalCloudSettlementCycle as run,collectOneGlobalSettlementPair,v
 import {fetchOneGlobalSettlementSource} from '../lib/market/one-global-cloud-settlement-sources.mjs';
 import {selectOneGlobalEcbCurrencyReference} from '../lib/market/one-global-cloud-ecb-reference.mjs';
 import {runOneGlobalCloudPaperCycle} from '../lib/trading/one-global-cloud-paper-cycle.mjs';
+import {pinOneGlobalRecoveredOriginalStore} from '../lib/trading/one-global-cloud-prospective-cycle.mjs';
 
 // Entirely synthetic fixtures; never the owner's journal, prices or approvals.
 const sha=x=>createHash('sha256').update(x).digest('hex');
@@ -385,6 +386,19 @@ for(const mode of ['ARCHIVE','CAS']){
     collect:async()=>{assert.fail('unexpected research');},onOriginalStage:step=>seen.push(step)}),
     error=>error===originalError);
   assert.deepEqual(seen,['ORIGINAL_SETTLEMENT','ORIGINAL_SETTLEMENT_JOURNAL_READ']);
+  assert.equal(failed.writes,0);
+}
+// The pinned reader validates the recovered prefix before returning. Its
+// origin failure must remain JOURNAL_READ; validation failure is JOURNAL_REPLAY.
+for(const originFails of [true,false]){
+  const failed=memory(f,null),seen=[];
+  if(originFails)failed.read=async()=>{throw Error('SYNTHETIC_ORIGIN_FAILURE');};
+  const storage=pinOneGlobalRecoveredOriginalStore(failed);
+  await assert.rejects(runOneGlobalCloudPaperCycle({storage,clock:()=>now,
+    collect:async()=>{assert.fail('unexpected research');},onOriginalStage:step=>seen.push(step)}),
+    originFails?/SYNTHETIC_ORIGIN_FAILURE/:/RECOVERED_ORIGINAL_PREFIX_MISMATCH/);
+  assert.deepEqual(seen,originFails?['ORIGINAL_SETTLEMENT','ORIGINAL_SETTLEMENT_JOURNAL_READ']:
+    ['ORIGINAL_SETTLEMENT','ORIGINAL_SETTLEMENT_JOURNAL_READ','ORIGINAL_SETTLEMENT_JOURNAL_REPLAY']);
   assert.equal(failed.writes,0);
 }
 const noContext=memory(f,null);let research=0;
