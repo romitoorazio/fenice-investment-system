@@ -203,4 +203,54 @@ assert.equal(genericDenied.quoteOutcomes.NO_ACCESS, 4);
 assert.equal(genericDenied.quoteOutcomes.PLAN_ACCESS_DENIED, undefined);
 assert(!JSON.stringify(planDenied).includes("Upgrade subscription plan"));
 
+// Regression: with four open venues and three rotating confirmed identities,
+ // recovery must not consume the same venue's only discovery turn indefinitely.
+const fairnessMics = ["XNAS", "XMIL", "XHKG", "BVMF"];
+const fairnessBook = { ...catalogue, generatedAt: new Date(instant).toISOString(),
+  venues: Object.fromEntries(fairnessMics.map(mic => [mic, catalogue.venues[mic]])),
+  references: [...catalogue.references.filter(row => fairnessMics.includes(row.mic)),
+    ...["AAPL", "NVDA", "UNSEEN"].map(ticker => ({
+      ...catalogue.references.find(row => row.mic === "XNAS"), ticker,
+    }))],
+};
+const confirmed = ["MSFT", "AAPL", "NVDA"];
+let fairnessHistory = {
+  scanHistory: Object.fromEntries(confirmed.map((symbol, i) => [
+    createHash("sha256").update("XNAS|" + symbol + "|USD").digest("hex"),
+    { attemptedAt: new Date(instant - (3 + i) * 3_600_000).toISOString(), status: "STALE_OR_FUTURE_TRADE" },
+  ])),
+  records: Object.fromEntries(fairnessMics.map(mic => [mic, {
+    lastQuoteAttemptAt: new Date(instant - (mic === "XNAS" ? 1 : 2) * 3_600_000).toISOString(),
+  }])),
+};
+const discoveryBeforeRecovery = fairnessHistory.records.XNAS.lastQuoteAttemptAt;
+for (let cycle = 0; cycle < 10; cycle++) {
+  const calls = [];
+  fairnessHistory = await run((kind, params) => {
+    if (kind === "market_state") return fairnessMics.map(code => ({ code, is_market_open: true }));
+    const mic = params.get("mic_code");
+    const symbol = params.get("symbol");
+    calls.push(symbol);
+    if (mic === "XNAS" && confirmed.includes(symbol)) {
+      return { symbol, currency: "USD", mic_code: mic, timestamp: now() / 1000 - 7200, close: 100 };
+    }
+    return { code: 404 };
+  }, fairnessHistory, fairnessBook);
+  assert.equal(fairnessHistory.quoteRequests, 4);
+  assert(fairnessHistory.recoveryRequests <= 1);
+  assert.equal(new Set(calls).size, calls.length);
+  assert.equal(fairnessHistory.paperEligible, false);
+  assert.equal(fairnessHistory.liveTradingAllowed, false);
+  if (cycle === 0) {
+    assert(!calls.includes("UNSEEN"), "the last-ranked discovery may yield one turn");
+    assert.equal(fairnessHistory.records.XNAS.lastDiscoveryAttemptAt, discoveryBeforeRecovery,
+      "recovery must not advance discovery time");
+  }
+  if (cycle === 1) {
+    assert(calls.includes("UNSEEN"), "the skipped discovery gets priority on the next cycle");
+    assert.equal(fairnessHistory.records.XNAS.lastDiscoveryAttemptAt, new Date(instant).toISOString());
+  }
+  instant += 3_600_000;
+}
+
 console.log("World market collection: venue fairness, bounded recovery, provider error classification and PAPER/LIVE lock PASS");
