@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-30T08:45:50.685Z",
+  "generatedAt": "2026-11-30T17:28:48.028Z",
   "engine": "Fenice Investment Committee v1",
   "capitalEuro": 10000,
   "goal": {
@@ -10,7 +10,7 @@
     "warning": "Target ambizioso, non garantito. Non aumenta automaticamente la tolleranza al rischio."
   },
   "marketRegime": "ATTENDERE",
-  "dataQuality": 97,
+  "dataQuality": 99,
   "sourceGate": "GREEN",
   "calibrationPolicy": {
     "horizon": "30d",
@@ -31,7 +31,6 @@
     "researchRulesMetCount": 0,
     "reasonCounts": {
       "COMMITTEE_SCORE_BELOW_78": 34,
-      "CONFIDENCE_BELOW_72": 9,
       "DCF_DEEP_OVERVALUATION": 5,
       "RISK_ABOVE_58": 19,
       "TERMINAL_NOT_ACCUMULA": 34,
@@ -55,6 +54,116 @@
   "topDecisions": [
     {
       "rank": 1,
+      "buyGapEvidence": {
+        "scope": "RESEARCH_RULES_ONLY",
+        "status": "NOT_QUALIFIED",
+        "gaps": [
+          {
+            "code": "COMMITTEE_SCORE_BELOW_78",
+            "actual": 63,
+            "requiredMin": 78
+          },
+          {
+            "code": "VALUATION_BELOW_55",
+            "actual": 40,
+            "requiredMin": 55
+          },
+          {
+            "code": "TERMINAL_NOT_ACCUMULA",
+            "actual": "ATTENDI",
+            "required": "ACCUMULA"
+          }
+        ],
+        "paperExecutionEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "strategyResearch": null,
+      "etfEconomics": null,
+      "symbol": "NESN",
+      "name": "Nestle SA",
+      "assetClass": "Azioni",
+      "sector": "Azioni",
+      "positionType": "GROWTH",
+      "currentPrice": 86.82,
+      "priceEvidence": {
+        "observedAt": null,
+        "source": null,
+        "price": null,
+        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "executionEligible": false,
+        "paperCertificationEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "currency": "CHF",
+      "decision": "ATTENDI",
+      "committeeScore": 63,
+      "confidence": 80,
+      "rawConfidenceBeforeCalibration": 89,
+      "calibration": {
+        "horizon": "30d",
+        "state": "INSUFFICIENT",
+        "multiplier": 0.9,
+        "evidenceMature": false
+      },
+      "riskScore": 45,
+      "terminalDecision": "ATTENDI",
+      "maxWeightPercent": 6,
+      "scorecard": {
+        "fundamental": 72,
+        "quality": 72,
+        "valuation": 40,
+        "technical": 75,
+        "riskAdjusted": 55,
+        "catalysts": 48,
+        "dataConfidence": 80,
+        "rawDataConfidence": 89
+      },
+      "valuation": {
+        "status": "dati insufficienti",
+        "fairValueLow": null,
+        "fairValueBase": null,
+        "fairValueHigh": null,
+        "upsideBasePercent": null,
+        "confidence": null
+      },
+      "catalyst": {
+        "score": 48,
+        "matchedEvents": 0,
+        "recentEvents": 0,
+        "evidence": [],
+        "sourceUrls": [],
+        "researchMentions": 0,
+        "unverifiedMentions": 0,
+        "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
+        "executionEligible": false
+      },
+      "entryPlan": {
+        "orderMode": "NESSUN ORDINE",
+        "maxEntryPrice": null,
+        "firstTranchePercent": 0,
+        "firstTrancheEuro": 0,
+        "fairValueBase": null,
+        "fairValueHigh": null
+      },
+      "bullCase": [],
+      "bearCase": [
+        "Nessun BUY automatico da quotazioni mondiali prive di fondamentali primari."
+      ],
+      "invalidation": [
+        "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
+        "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
+        "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
+      ],
+      "reviewTriggers": [
+        "Trimestrale, guidance o filing societario rilevante.",
+        "Shock macro/geopolitico che modifica tassi, energia o premio per il rischio.",
+        "Movimento prezzo >8% o variazione Fenice Score >8 punti."
+      ]
+    },
+    {
+      "rank": 2,
       "buyGapEvidence": {
         "scope": "RESEARCH_RULES_ONLY",
         "status": "NOT_QUALIFIED",
@@ -110,10 +219,12 @@
       "positionType": "GROWTH",
       "currentPrice": 1325.82,
       "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "price": 1336,
+        "observedAt": "2026-11-30T17:28:38.000Z",
+        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
+        "evidenceType": "YAHOO_REGULAR_TRADE_META_RESEARCH_ONLY",
+        "feedCount": 1,
+        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
@@ -122,8 +233,8 @@
       "currency": "USD",
       "decision": "EVITA",
       "committeeScore": 61,
-      "confidence": 83,
-      "rawConfidenceBeforeCalibration": 92,
+      "confidence": 82,
+      "rawConfidenceBeforeCalibration": 91,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -140,8 +251,8 @@
         "technical": 26,
         "riskAdjusted": 20,
         "catalysts": 48,
-        "dataConfidence": 83,
-        "rawDataConfidence": 92
+        "dataConfidence": 82,
+        "rawDataConfidence": 91
       },
       "valuation": {
         "status": "non confrontabile",
@@ -192,14 +303,14 @@
       ]
     },
     {
-      "rank": 2,
+      "rank": 3,
       "buyGapEvidence": {
         "scope": "RESEARCH_RULES_ONLY",
         "status": "NOT_QUALIFIED",
         "gaps": [
           {
             "code": "COMMITTEE_SCORE_BELOW_78",
-            "actual": 61,
+            "actual": 60,
             "requiredMin": 78
           },
           {
@@ -224,7 +335,7 @@
       "assetClass": "Azioni",
       "sector": "Azioni",
       "positionType": "GROWTH",
-      "currentPrice": 1465.5,
+      "currentPrice": 1472.36,
       "priceEvidence": {
         "observedAt": null,
         "source": null,
@@ -237,147 +348,27 @@
       },
       "currency": "CNY",
       "decision": "ATTENDI",
-      "committeeScore": 61,
-      "confidence": 78,
-      "rawConfidenceBeforeCalibration": 87,
+      "committeeScore": 60,
+      "confidence": 73,
+      "rawConfidenceBeforeCalibration": 81,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
         "multiplier": 0.9,
         "evidenceMature": false
       },
-      "riskScore": 52,
-      "terminalDecision": "ATTENDI",
-      "maxWeightPercent": 6,
-      "scorecard": {
-        "fundamental": 69,
-        "quality": 69,
-        "valuation": 40,
-        "technical": 75,
-        "riskAdjusted": 48,
-        "catalysts": 48,
-        "dataConfidence": 78,
-        "rawDataConfidence": 87
-      },
-      "valuation": {
-        "status": "dati insufficienti",
-        "fairValueLow": null,
-        "fairValueBase": null,
-        "fairValueHigh": null,
-        "upsideBasePercent": null,
-        "confidence": null
-      },
-      "catalyst": {
-        "score": 48,
-        "matchedEvents": 0,
-        "recentEvents": 0,
-        "evidence": [],
-        "sourceUrls": [],
-        "researchMentions": 0,
-        "unverifiedMentions": 0,
-        "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
-        "executionEligible": false
-      },
-      "entryPlan": {
-        "orderMode": "NESSUN ORDINE",
-        "maxEntryPrice": null,
-        "firstTranchePercent": 0,
-        "firstTrancheEuro": 0,
-        "fairValueBase": null,
-        "fairValueHigh": null
-      },
-      "bullCase": [],
-      "bearCase": [
-        "Nessun BUY automatico da quotazioni mondiali prive di fondamentali primari."
-      ],
-      "invalidation": [
-        "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
-        "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
-        "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
-      ],
-      "reviewTriggers": [
-        "Trimestrale, guidance o filing societario rilevante.",
-        "Shock macro/geopolitico che modifica tassi, energia o premio per il rischio.",
-        "Movimento prezzo >8% o variazione Fenice Score >8 punti."
-      ]
-    },
-    {
-      "rank": 3,
-      "buyGapEvidence": {
-        "scope": "RESEARCH_RULES_ONLY",
-        "status": "NOT_QUALIFIED",
-        "gaps": [
-          {
-            "code": "COMMITTEE_SCORE_BELOW_78",
-            "actual": 61,
-            "requiredMin": 78
-          },
-          {
-            "code": "CONFIDENCE_BELOW_72",
-            "actual": 71,
-            "requiredMin": 72
-          },
-          {
-            "code": "VALUATION_BELOW_55",
-            "actual": 40,
-            "requiredMin": 55
-          },
-          {
-            "code": "TERMINAL_NOT_ACCUMULA",
-            "actual": "ATTENDI",
-            "required": "ACCUMULA"
-          }
-        ],
-        "paperExecutionEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "strategyResearch": null,
-      "etfEconomics": null,
-      "symbol": "NESN",
-      "name": "Nestle SA",
-      "assetClass": "Azioni",
-      "sector": "Azioni",
-      "positionType": "GROWTH",
-      "currentPrice": 87.34,
-      "priceEvidence": {
-        "price": 87.2,
-        "observedAt": "2026-11-30T08:30:30.000Z",
-        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
-        "evidenceType": "YAHOO_WORLD_REGULAR_TRADE_RESEARCH_ONLY",
-        "feedCount": 1,
-        "exchangeMic": "XSWX",
-        "currency": "CHF",
-        "exactMicExecutionVerified": false,
-        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
-        "executionEligible": false,
-        "paperCertificationEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "currency": "CHF",
-      "decision": "ATTENDI",
-      "committeeScore": 61,
-      "confidence": 71,
-      "rawConfidenceBeforeCalibration": 79,
-      "calibration": {
-        "horizon": "30d",
-        "state": "INSUFFICIENT",
-        "multiplier": 0.9,
-        "evidenceMature": false
-      },
-      "riskScore": 45,
+      "riskScore": 53,
       "terminalDecision": "ATTENDI",
       "maxWeightPercent": 5,
       "scorecard": {
-        "fundamental": 69,
-        "quality": 69,
+        "fundamental": 68,
+        "quality": 68,
         "valuation": 40,
-        "technical": 76,
-        "riskAdjusted": 55,
+        "technical": 75,
+        "riskAdjusted": 47,
         "catalysts": 48,
-        "dataConfidence": 71,
-        "rawDataConfidence": 79
+        "dataConfidence": 73,
+        "rawDataConfidence": 81
       },
       "valuation": {
         "status": "dati insufficienti",
@@ -429,6 +420,116 @@
         "gaps": [
           {
             "code": "COMMITTEE_SCORE_BELOW_78",
+            "actual": 59,
+            "requiredMin": 78
+          },
+          {
+            "code": "VALUATION_BELOW_55",
+            "actual": 40,
+            "requiredMin": 55
+          },
+          {
+            "code": "TERMINAL_NOT_ACCUMULA",
+            "actual": "ATTENDI",
+            "required": "ACCUMULA"
+          }
+        ],
+        "paperExecutionEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "strategyResearch": null,
+      "etfEconomics": null,
+      "symbol": "ENEL",
+      "name": "Enel S.p.A.",
+      "assetClass": "Azioni",
+      "sector": "Azioni",
+      "positionType": "GROWTH",
+      "currentPrice": 9.67,
+      "priceEvidence": {
+        "observedAt": null,
+        "source": null,
+        "price": null,
+        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "executionEligible": false,
+        "paperCertificationEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "currency": "EUR",
+      "decision": "ATTENDI",
+      "committeeScore": 59,
+      "confidence": 80,
+      "rawConfidenceBeforeCalibration": 89,
+      "calibration": {
+        "horizon": "30d",
+        "state": "INSUFFICIENT",
+        "multiplier": 0.9,
+        "evidenceMature": false
+      },
+      "riskScore": 46,
+      "terminalDecision": "ATTENDI",
+      "maxWeightPercent": 6,
+      "scorecard": {
+        "fundamental": 65,
+        "quality": 65,
+        "valuation": 40,
+        "technical": 64,
+        "riskAdjusted": 54,
+        "catalysts": 48,
+        "dataConfidence": 80,
+        "rawDataConfidence": 89
+      },
+      "valuation": {
+        "status": "dati insufficienti",
+        "fairValueLow": null,
+        "fairValueBase": null,
+        "fairValueHigh": null,
+        "upsideBasePercent": null,
+        "confidence": null
+      },
+      "catalyst": {
+        "score": 48,
+        "matchedEvents": 0,
+        "recentEvents": 0,
+        "evidence": [],
+        "sourceUrls": [],
+        "researchMentions": 0,
+        "unverifiedMentions": 0,
+        "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
+        "executionEligible": false
+      },
+      "entryPlan": {
+        "orderMode": "NESSUN ORDINE",
+        "maxEntryPrice": null,
+        "firstTranchePercent": 0,
+        "firstTrancheEuro": 0,
+        "fairValueBase": null,
+        "fairValueHigh": null
+      },
+      "bullCase": [],
+      "bearCase": [
+        "Nessun BUY automatico da quotazioni mondiali prive di fondamentali primari."
+      ],
+      "invalidation": [
+        "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
+        "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
+        "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
+      ],
+      "reviewTriggers": [
+        "Trimestrale, guidance o filing societario rilevante.",
+        "Shock macro/geopolitico che modifica tassi, energia o premio per il rischio.",
+        "Movimento prezzo >8% o variazione Fenice Score >8 punti."
+      ]
+    },
+    {
+      "rank": 5,
+      "buyGapEvidence": {
+        "scope": "RESEARCH_RULES_ONLY",
+        "status": "NOT_QUALIFIED",
+        "gaps": [
+          {
+            "code": "COMMITTEE_SCORE_BELOW_78",
             "actual": 58,
             "requiredMin": 78
           },
@@ -456,10 +557,12 @@
       "positionType": "CORE",
       "currentPrice": 81.27,
       "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "price": 81.145,
+        "observedAt": "2026-11-30T17:28:41.000Z",
+        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
+        "evidenceType": "YAHOO_REGULAR_TRADE_META_RESEARCH_ONLY",
+        "feedCount": 1,
+        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
@@ -468,8 +571,8 @@
       "currency": "USD",
       "decision": "ATTENDI",
       "committeeScore": 58,
-      "confidence": 83,
-      "rawConfidenceBeforeCalibration": 92,
+      "confidence": 82,
+      "rawConfidenceBeforeCalibration": 91,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -480,14 +583,14 @@
       "terminalDecision": "ATTENDI",
       "maxWeightPercent": 10,
       "scorecard": {
-        "fundamental": 55,
-        "quality": 55,
+        "fundamental": 57,
+        "quality": 57,
         "valuation": 50,
         "technical": 49,
         "riskAdjusted": 70,
         "catalysts": 48,
-        "dataConfidence": 83,
-        "rawDataConfidence": 92
+        "dataConfidence": 82,
+        "rawDataConfidence": 91
       },
       "valuation": {
         "status": "non applicabile",
@@ -530,7 +633,117 @@
       ]
     },
     {
-      "rank": 5,
+      "rank": 6,
+      "buyGapEvidence": {
+        "scope": "RESEARCH_RULES_ONLY",
+        "status": "NOT_QUALIFIED",
+        "gaps": [
+          {
+            "code": "COMMITTEE_SCORE_BELOW_78",
+            "actual": 58,
+            "requiredMin": 78
+          },
+          {
+            "code": "VALUATION_BELOW_55",
+            "actual": 40,
+            "requiredMin": 55
+          },
+          {
+            "code": "TERMINAL_NOT_ACCUMULA",
+            "actual": "ATTENDI",
+            "required": "ACCUMULA"
+          }
+        ],
+        "paperExecutionEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "strategyResearch": null,
+      "etfEconomics": null,
+      "symbol": "CBA",
+      "name": "Commonwealth Bank of Australia",
+      "assetClass": "Azioni",
+      "sector": "Azioni",
+      "positionType": "GROWTH",
+      "currentPrice": 170.2,
+      "priceEvidence": {
+        "observedAt": null,
+        "source": null,
+        "price": null,
+        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "executionEligible": false,
+        "paperCertificationEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "currency": "AUD",
+      "decision": "ATTENDI",
+      "committeeScore": 58,
+      "confidence": 80,
+      "rawConfidenceBeforeCalibration": 89,
+      "calibration": {
+        "horizon": "30d",
+        "state": "INSUFFICIENT",
+        "multiplier": 0.9,
+        "evidenceMature": false
+      },
+      "riskScore": 47,
+      "terminalDecision": "ATTENDI",
+      "maxWeightPercent": 6,
+      "scorecard": {
+        "fundamental": 64,
+        "quality": 64,
+        "valuation": 40,
+        "technical": 63,
+        "riskAdjusted": 53,
+        "catalysts": 48,
+        "dataConfidence": 80,
+        "rawDataConfidence": 89
+      },
+      "valuation": {
+        "status": "dati insufficienti",
+        "fairValueLow": null,
+        "fairValueBase": null,
+        "fairValueHigh": null,
+        "upsideBasePercent": null,
+        "confidence": null
+      },
+      "catalyst": {
+        "score": 48,
+        "matchedEvents": 0,
+        "recentEvents": 0,
+        "evidence": [],
+        "sourceUrls": [],
+        "researchMentions": 0,
+        "unverifiedMentions": 0,
+        "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
+        "executionEligible": false
+      },
+      "entryPlan": {
+        "orderMode": "NESSUN ORDINE",
+        "maxEntryPrice": null,
+        "firstTranchePercent": 0,
+        "firstTrancheEuro": 0,
+        "fairValueBase": null,
+        "fairValueHigh": null
+      },
+      "bullCase": [],
+      "bearCase": [
+        "Nessun BUY automatico da quotazioni mondiali prive di fondamentali primari."
+      ],
+      "invalidation": [
+        "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
+        "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
+        "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
+      ],
+      "reviewTriggers": [
+        "Trimestrale, guidance o filing societario rilevante.",
+        "Shock macro/geopolitico che modifica tassi, energia o premio per il rischio.",
+        "Movimento prezzo >8% o variazione Fenice Score >8 punti."
+      ]
+    },
+    {
+      "rank": 7,
       "buyGapEvidence": {
         "scope": "RESEARCH_RULES_ONLY",
         "status": "NOT_QUALIFIED",
@@ -581,8 +794,8 @@
       "currency": "USD",
       "decision": "ATTENDI",
       "committeeScore": 57,
-      "confidence": 83,
-      "rawConfidenceBeforeCalibration": 92,
+      "confidence": 82,
+      "rawConfidenceBeforeCalibration": 91,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -599,8 +812,8 @@
         "technical": 52,
         "riskAdjusted": 38,
         "catalysts": 48,
-        "dataConfidence": 83,
-        "rawDataConfidence": 92
+        "dataConfidence": 82,
+        "rawDataConfidence": 91
       },
       "valuation": {
         "status": "dati insufficienti",
@@ -651,117 +864,7 @@
       ]
     },
     {
-      "rank": 6,
-      "buyGapEvidence": {
-        "scope": "RESEARCH_RULES_ONLY",
-        "status": "NOT_QUALIFIED",
-        "gaps": [
-          {
-            "code": "COMMITTEE_SCORE_BELOW_78",
-            "actual": 57,
-            "requiredMin": 78
-          },
-          {
-            "code": "VALUATION_BELOW_55",
-            "actual": 40,
-            "requiredMin": 55
-          },
-          {
-            "code": "TERMINAL_NOT_ACCUMULA",
-            "actual": "ATTENDI",
-            "required": "ACCUMULA"
-          }
-        ],
-        "paperExecutionEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "strategyResearch": null,
-      "etfEconomics": null,
-      "symbol": "CBA",
-      "name": "Commonwealth Bank of Australia",
-      "assetClass": "Azioni",
-      "sector": "Azioni",
-      "positionType": "GROWTH",
-      "currentPrice": 170.2,
-      "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
-        "executionEligible": false,
-        "paperCertificationEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "currency": "AUD",
-      "decision": "ATTENDI",
-      "committeeScore": 57,
-      "confidence": 78,
-      "rawConfidenceBeforeCalibration": 87,
-      "calibration": {
-        "horizon": "30d",
-        "state": "INSUFFICIENT",
-        "multiplier": 0.9,
-        "evidenceMature": false
-      },
-      "riskScore": 47,
-      "terminalDecision": "ATTENDI",
-      "maxWeightPercent": 6,
-      "scorecard": {
-        "fundamental": 62,
-        "quality": 62,
-        "valuation": 40,
-        "technical": 63,
-        "riskAdjusted": 53,
-        "catalysts": 48,
-        "dataConfidence": 78,
-        "rawDataConfidence": 87
-      },
-      "valuation": {
-        "status": "dati insufficienti",
-        "fairValueLow": null,
-        "fairValueBase": null,
-        "fairValueHigh": null,
-        "upsideBasePercent": null,
-        "confidence": null
-      },
-      "catalyst": {
-        "score": 48,
-        "matchedEvents": 0,
-        "recentEvents": 0,
-        "evidence": [],
-        "sourceUrls": [],
-        "researchMentions": 0,
-        "unverifiedMentions": 0,
-        "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
-        "executionEligible": false
-      },
-      "entryPlan": {
-        "orderMode": "NESSUN ORDINE",
-        "maxEntryPrice": null,
-        "firstTranchePercent": 0,
-        "firstTrancheEuro": 0,
-        "fairValueBase": null,
-        "fairValueHigh": null
-      },
-      "bullCase": [],
-      "bearCase": [
-        "Nessun BUY automatico da quotazioni mondiali prive di fondamentali primari."
-      ],
-      "invalidation": [
-        "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
-        "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
-        "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
-      ],
-      "reviewTriggers": [
-        "Trimestrale, guidance o filing societario rilevante.",
-        "Shock macro/geopolitico che modifica tassi, energia o premio per il rischio.",
-        "Movimento prezzo >8% o variazione Fenice Score >8 punti."
-      ]
-    },
-    {
-      "rank": 7,
+      "rank": 8,
       "buyGapEvidence": {
         "scope": "RESEARCH_RULES_ONLY",
         "status": "NOT_QUALIFIED",
@@ -817,10 +920,12 @@
       "positionType": "GROWTH",
       "currentPrice": 353.34,
       "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "price": 367.74,
+        "observedAt": "2026-11-30T17:28:40.000Z",
+        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
+        "evidenceType": "YAHOO_REGULAR_TRADE_META_RESEARCH_ONLY",
+        "feedCount": 1,
+        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
@@ -829,8 +934,8 @@
       "currency": "USD",
       "decision": "EVITA",
       "committeeScore": 56,
-      "confidence": 78,
-      "rawConfidenceBeforeCalibration": 87,
+      "confidence": 77,
+      "rawConfidenceBeforeCalibration": 86,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -847,8 +952,8 @@
         "technical": 26,
         "riskAdjusted": 13,
         "catalysts": 48,
-        "dataConfidence": 78,
-        "rawDataConfidence": 87
+        "dataConfidence": 77,
+        "rawDataConfidence": 86
       },
       "valuation": {
         "status": "dati insufficienti",
@@ -899,20 +1004,20 @@
       ]
     },
     {
-      "rank": 8,
+      "rank": 9,
       "buyGapEvidence": {
         "scope": "RESEARCH_RULES_ONLY",
         "status": "NOT_QUALIFIED",
         "gaps": [
           {
             "code": "COMMITTEE_SCORE_BELOW_78",
-            "actual": 56,
+            "actual": 55,
             "requiredMin": 78
           },
           {
-            "code": "CONFIDENCE_BELOW_72",
-            "actual": 71,
-            "requiredMin": 72
+            "code": "RISK_ABOVE_58",
+            "actual": 59,
+            "requiredMax": 58
           },
           {
             "code": "VALUATION_BELOW_55",
@@ -931,50 +1036,45 @@
       },
       "strategyResearch": null,
       "etfEconomics": null,
-      "symbol": "ENEL",
-      "name": "Enel S.p.A.",
+      "symbol": "RELIANCE",
+      "name": "Reliance Industries Limited",
       "assetClass": "Azioni",
       "sector": "Azioni",
       "positionType": "GROWTH",
-      "currentPrice": 9.66,
+      "currentPrice": 1383.4,
       "priceEvidence": {
-        "price": 9.648,
-        "observedAt": "2026-11-30T08:30:30.000Z",
-        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
-        "evidenceType": "YAHOO_WORLD_REGULAR_TRADE_RESEARCH_ONLY",
-        "feedCount": 1,
-        "exchangeMic": "XMIL",
-        "currency": "EUR",
-        "exactMicExecutionVerified": false,
-        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
+        "observedAt": null,
+        "source": null,
+        "price": null,
+        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
         "liveTradingAllowed": false
       },
-      "currency": "EUR",
+      "currency": "INR",
       "decision": "ATTENDI",
-      "committeeScore": 56,
-      "confidence": 71,
-      "rawConfidenceBeforeCalibration": 79,
+      "committeeScore": 55,
+      "confidence": 80,
+      "rawConfidenceBeforeCalibration": 89,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
         "multiplier": 0.9,
         "evidenceMature": false
       },
-      "riskScore": 46,
+      "riskScore": 59,
       "terminalDecision": "ATTENDI",
-      "maxWeightPercent": 5,
+      "maxWeightPercent": 6,
       "scorecard": {
         "fundamental": 61,
         "quality": 61,
         "valuation": 40,
-        "technical": 63,
-        "riskAdjusted": 54,
+        "technical": 64,
+        "riskAdjusted": 41,
         "catalysts": 48,
-        "dataConfidence": 71,
-        "rawDataConfidence": 79
+        "dataConfidence": 80,
+        "rawDataConfidence": 89
       },
       "valuation": {
         "status": "dati insufficienti",
@@ -1019,14 +1119,14 @@
       ]
     },
     {
-      "rank": 9,
+      "rank": 10,
       "buyGapEvidence": {
         "scope": "RESEARCH_RULES_ONLY",
         "status": "NOT_QUALIFIED",
         "gaps": [
           {
             "code": "COMMITTEE_SCORE_BELOW_78",
-            "actual": 55,
+            "actual": 54,
             "requiredMin": 78
           },
           {
@@ -1056,7 +1156,7 @@
       "assetClass": "Azioni",
       "sector": "Azioni",
       "positionType": "GROWTH",
-      "currentPrice": 3409,
+      "currentPrice": 3384,
       "priceEvidence": {
         "observedAt": null,
         "source": null,
@@ -1069,9 +1169,9 @@
       },
       "currency": "JPY",
       "decision": "ATTENDI",
-      "committeeScore": 55,
-      "confidence": 78,
-      "rawConfidenceBeforeCalibration": 87,
+      "committeeScore": 54,
+      "confidence": 73,
+      "rawConfidenceBeforeCalibration": 81,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -1080,16 +1180,16 @@
       },
       "riskScore": 70,
       "terminalDecision": "ATTENDI",
-      "maxWeightPercent": 4.5,
+      "maxWeightPercent": 3.5,
       "scorecard": {
-        "fundamental": 62,
-        "quality": 62,
+        "fundamental": 61,
+        "quality": 61,
         "valuation": 40,
-        "technical": 73,
+        "technical": 72,
         "riskAdjusted": 30,
         "catalysts": 48,
-        "dataConfidence": 78,
-        "rawDataConfidence": 87
+        "dataConfidence": 73,
+        "rawDataConfidence": 81
       },
       "valuation": {
         "status": "dati insufficienti",
@@ -1135,7 +1235,7 @@
       ]
     },
     {
-      "rank": 10,
+      "rank": 11,
       "buyGapEvidence": {
         "scope": "RESEARCH_RULES_ONLY",
         "status": "NOT_QUALIFIED",
@@ -1169,10 +1269,15 @@
       "positionType": "GROWTH",
       "currentPrice": 267.95,
       "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "price": 268.88,
+        "observedAt": "2026-11-30T17:28:02.000Z",
+        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
+        "evidenceType": "YAHOO_WORLD_REGULAR_TRADE_RESEARCH_ONLY",
+        "feedCount": 1,
+        "exchangeMic": "XTSE",
+        "currency": "CAD",
+        "exactMicExecutionVerified": false,
+        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
@@ -1181,8 +1286,8 @@
       "currency": "CAD",
       "decision": "ATTENDI",
       "committeeScore": 53,
-      "confidence": 75,
-      "rawConfidenceBeforeCalibration": 83,
+      "confidence": 73,
+      "rawConfidenceBeforeCalibration": 81,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -1191,136 +1296,16 @@
       },
       "riskScore": 48,
       "terminalDecision": "ATTENDI",
-      "maxWeightPercent": 6,
+      "maxWeightPercent": 5,
       "scorecard": {
-        "fundamental": 54,
-        "quality": 54,
+        "fundamental": 56,
+        "quality": 56,
         "valuation": 40,
         "technical": 54,
         "riskAdjusted": 52,
         "catalysts": 48,
-        "dataConfidence": 75,
-        "rawDataConfidence": 83
-      },
-      "valuation": {
-        "status": "dati insufficienti",
-        "fairValueLow": null,
-        "fairValueBase": null,
-        "fairValueHigh": null,
-        "upsideBasePercent": null,
-        "confidence": null
-      },
-      "catalyst": {
-        "score": 48,
-        "matchedEvents": 0,
-        "recentEvents": 0,
-        "evidence": [],
-        "sourceUrls": [],
-        "researchMentions": 0,
-        "unverifiedMentions": 0,
-        "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
-        "executionEligible": false
-      },
-      "entryPlan": {
-        "orderMode": "NESSUN ORDINE",
-        "maxEntryPrice": null,
-        "firstTranchePercent": 0,
-        "firstTrancheEuro": 0,
-        "fairValueBase": null,
-        "fairValueHigh": null
-      },
-      "bullCase": [],
-      "bearCase": [
-        "Nessun BUY automatico da quotazioni mondiali prive di fondamentali primari."
-      ],
-      "invalidation": [
-        "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
-        "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
-        "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
-      ],
-      "reviewTriggers": [
-        "Trimestrale, guidance o filing societario rilevante.",
-        "Shock macro/geopolitico che modifica tassi, energia o premio per il rischio.",
-        "Movimento prezzo >8% o variazione Fenice Score >8 punti."
-      ]
-    },
-    {
-      "rank": 11,
-      "buyGapEvidence": {
-        "scope": "RESEARCH_RULES_ONLY",
-        "status": "NOT_QUALIFIED",
-        "gaps": [
-          {
-            "code": "COMMITTEE_SCORE_BELOW_78",
-            "actual": 53,
-            "requiredMin": 78
-          },
-          {
-            "code": "CONFIDENCE_BELOW_72",
-            "actual": 71,
-            "requiredMin": 72
-          },
-          {
-            "code": "RISK_ABOVE_58",
-            "actual": 59,
-            "requiredMax": 58
-          },
-          {
-            "code": "VALUATION_BELOW_55",
-            "actual": 40,
-            "requiredMin": 55
-          },
-          {
-            "code": "TERMINAL_NOT_ACCUMULA",
-            "actual": "ATTENDI",
-            "required": "ACCUMULA"
-          }
-        ],
-        "paperExecutionEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "strategyResearch": null,
-      "etfEconomics": null,
-      "symbol": "RELIANCE",
-      "name": "Reliance Industries Limited",
-      "assetClass": "Azioni",
-      "sector": "Azioni",
-      "positionType": "GROWTH",
-      "currentPrice": 1382.6,
-      "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
-        "executionEligible": false,
-        "paperCertificationEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "currency": "INR",
-      "decision": "ATTENDI",
-      "committeeScore": 53,
-      "confidence": 71,
-      "rawConfidenceBeforeCalibration": 79,
-      "calibration": {
-        "horizon": "30d",
-        "state": "INSUFFICIENT",
-        "multiplier": 0.9,
-        "evidenceMature": false
-      },
-      "riskScore": 59,
-      "terminalDecision": "ATTENDI",
-      "maxWeightPercent": 5,
-      "scorecard": {
-        "fundamental": 57,
-        "quality": 57,
-        "valuation": 40,
-        "technical": 63,
-        "riskAdjusted": 41,
-        "catalysts": 48,
-        "dataConfidence": 71,
-        "rawDataConfidence": 79
+        "dataConfidence": 73,
+        "rawDataConfidence": 81
       },
       "valuation": {
         "status": "dati insufficienti",
@@ -1382,7 +1367,7 @@
           },
           {
             "code": "TERMINAL_NOT_ACCUMULA",
-            "actual": "EVITA",
+            "actual": "ATTENDI",
             "required": "ACCUMULA"
           }
         ],
@@ -1413,12 +1398,12 @@
         "historicalComparison": {
           "state": "HISTORICAL_INDICATIVE_ONLY",
           "asOf": "2026-11-27T14:30:00.000Z",
-          "observationCount": 499,
+          "observationCount": 498,
           "referenceStrategy": "buy-hold",
-          "referenceAnnualizedReturnPercent": 11.3,
+          "referenceAnnualizedReturnPercent": 11.2,
           "bestAlternativeStrategy": "trend-50-200",
-          "bestAlternativeAnnualizedReturnPercent": 2.3,
-          "alternativeMinusBuyHoldAnnualizedPoints": -9,
+          "bestAlternativeAnnualizedReturnPercent": 2.1,
+          "alternativeMinusBuyHoldAnnualizedPoints": -9.1,
           "modeledTransactionCostPercent": 0.1,
           "identicalActualDateWindowVerified": false,
           "actualDirectaCostsIncluded": false,
@@ -1438,10 +1423,12 @@
       "positionType": "CORE",
       "currentPrice": 728.32,
       "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "price": 732.41,
+        "observedAt": "2026-11-30T17:28:42.000Z",
+        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
+        "evidenceType": "YAHOO_REGULAR_TRADE_META_RESEARCH_ONLY",
+        "feedCount": 1,
+        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
@@ -1450,8 +1437,8 @@
       "currency": "USD",
       "decision": "ATTENDI",
       "committeeScore": 52,
-      "confidence": 83,
-      "rawConfidenceBeforeCalibration": 92,
+      "confidence": 82,
+      "rawConfidenceBeforeCalibration": 91,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -1459,17 +1446,17 @@
         "evidenceMature": false
       },
       "riskScore": 42,
-      "terminalDecision": "EVITA",
+      "terminalDecision": "ATTENDI",
       "maxWeightPercent": 10,
       "scorecard": {
-        "fundamental": 47,
-        "quality": 47,
+        "fundamental": 48,
+        "quality": 48,
         "valuation": 50,
         "technical": 40,
         "riskAdjusted": 58,
         "catalysts": 48,
-        "dataConfidence": 83,
-        "rawDataConfidence": 92
+        "dataConfidence": 82,
+        "rawDataConfidence": 91
       },
       "valuation": {
         "status": "non applicabile",
@@ -1521,6 +1508,116 @@
         "gaps": [
           {
             "code": "COMMITTEE_SCORE_BELOW_78",
+            "actual": 63,
+            "requiredMin": 78
+          },
+          {
+            "code": "VALUATION_BELOW_55",
+            "actual": 40,
+            "requiredMin": 55
+          },
+          {
+            "code": "TERMINAL_NOT_ACCUMULA",
+            "actual": "ATTENDI",
+            "required": "ACCUMULA"
+          }
+        ],
+        "paperExecutionEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "strategyResearch": null,
+      "etfEconomics": null,
+      "symbol": "NESN",
+      "name": "Nestle SA",
+      "assetClass": "Azioni",
+      "sector": "Azioni",
+      "positionType": "GROWTH",
+      "currentPrice": 86.82,
+      "priceEvidence": {
+        "observedAt": null,
+        "source": null,
+        "price": null,
+        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "executionEligible": false,
+        "paperCertificationEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "currency": "CHF",
+      "decision": "ATTENDI",
+      "committeeScore": 63,
+      "confidence": 80,
+      "rawConfidenceBeforeCalibration": 89,
+      "calibration": {
+        "horizon": "30d",
+        "state": "INSUFFICIENT",
+        "multiplier": 0.9,
+        "evidenceMature": false
+      },
+      "riskScore": 45,
+      "terminalDecision": "ATTENDI",
+      "maxWeightPercent": 6,
+      "scorecard": {
+        "fundamental": 72,
+        "quality": 72,
+        "valuation": 40,
+        "technical": 75,
+        "riskAdjusted": 55,
+        "catalysts": 48,
+        "dataConfidence": 80,
+        "rawDataConfidence": 89
+      },
+      "valuation": {
+        "status": "dati insufficienti",
+        "fairValueLow": null,
+        "fairValueBase": null,
+        "fairValueHigh": null,
+        "upsideBasePercent": null,
+        "confidence": null
+      },
+      "catalyst": {
+        "score": 48,
+        "matchedEvents": 0,
+        "recentEvents": 0,
+        "evidence": [],
+        "sourceUrls": [],
+        "researchMentions": 0,
+        "unverifiedMentions": 0,
+        "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
+        "executionEligible": false
+      },
+      "entryPlan": {
+        "orderMode": "NESSUN ORDINE",
+        "maxEntryPrice": null,
+        "firstTranchePercent": 0,
+        "firstTrancheEuro": 0,
+        "fairValueBase": null,
+        "fairValueHigh": null
+      },
+      "bullCase": [],
+      "bearCase": [
+        "Nessun BUY automatico da quotazioni mondiali prive di fondamentali primari."
+      ],
+      "invalidation": [
+        "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
+        "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
+        "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
+      ],
+      "reviewTriggers": [
+        "Trimestrale, guidance o filing societario rilevante.",
+        "Shock macro/geopolitico che modifica tassi, energia o premio per il rischio.",
+        "Movimento prezzo >8% o variazione Fenice Score >8 punti."
+      ]
+    },
+    {
+      "rank": 2,
+      "buyGapEvidence": {
+        "scope": "RESEARCH_RULES_ONLY",
+        "status": "NOT_QUALIFIED",
+        "gaps": [
+          {
+            "code": "COMMITTEE_SCORE_BELOW_78",
             "actual": 61,
             "requiredMin": 78
           },
@@ -1570,10 +1667,12 @@
       "positionType": "GROWTH",
       "currentPrice": 1325.82,
       "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "price": 1336,
+        "observedAt": "2026-11-30T17:28:38.000Z",
+        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
+        "evidenceType": "YAHOO_REGULAR_TRADE_META_RESEARCH_ONLY",
+        "feedCount": 1,
+        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
@@ -1582,8 +1681,8 @@
       "currency": "USD",
       "decision": "EVITA",
       "committeeScore": 61,
-      "confidence": 83,
-      "rawConfidenceBeforeCalibration": 92,
+      "confidence": 82,
+      "rawConfidenceBeforeCalibration": 91,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -1600,8 +1699,8 @@
         "technical": 26,
         "riskAdjusted": 20,
         "catalysts": 48,
-        "dataConfidence": 83,
-        "rawDataConfidence": 92
+        "dataConfidence": 82,
+        "rawDataConfidence": 91
       },
       "valuation": {
         "status": "non confrontabile",
@@ -1652,14 +1751,14 @@
       ]
     },
     {
-      "rank": 2,
+      "rank": 3,
       "buyGapEvidence": {
         "scope": "RESEARCH_RULES_ONLY",
         "status": "NOT_QUALIFIED",
         "gaps": [
           {
             "code": "COMMITTEE_SCORE_BELOW_78",
-            "actual": 61,
+            "actual": 60,
             "requiredMin": 78
           },
           {
@@ -1684,7 +1783,7 @@
       "assetClass": "Azioni",
       "sector": "Azioni",
       "positionType": "GROWTH",
-      "currentPrice": 1465.5,
+      "currentPrice": 1472.36,
       "priceEvidence": {
         "observedAt": null,
         "source": null,
@@ -1697,147 +1796,27 @@
       },
       "currency": "CNY",
       "decision": "ATTENDI",
-      "committeeScore": 61,
-      "confidence": 78,
-      "rawConfidenceBeforeCalibration": 87,
+      "committeeScore": 60,
+      "confidence": 73,
+      "rawConfidenceBeforeCalibration": 81,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
         "multiplier": 0.9,
         "evidenceMature": false
       },
-      "riskScore": 52,
-      "terminalDecision": "ATTENDI",
-      "maxWeightPercent": 6,
-      "scorecard": {
-        "fundamental": 69,
-        "quality": 69,
-        "valuation": 40,
-        "technical": 75,
-        "riskAdjusted": 48,
-        "catalysts": 48,
-        "dataConfidence": 78,
-        "rawDataConfidence": 87
-      },
-      "valuation": {
-        "status": "dati insufficienti",
-        "fairValueLow": null,
-        "fairValueBase": null,
-        "fairValueHigh": null,
-        "upsideBasePercent": null,
-        "confidence": null
-      },
-      "catalyst": {
-        "score": 48,
-        "matchedEvents": 0,
-        "recentEvents": 0,
-        "evidence": [],
-        "sourceUrls": [],
-        "researchMentions": 0,
-        "unverifiedMentions": 0,
-        "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
-        "executionEligible": false
-      },
-      "entryPlan": {
-        "orderMode": "NESSUN ORDINE",
-        "maxEntryPrice": null,
-        "firstTranchePercent": 0,
-        "firstTrancheEuro": 0,
-        "fairValueBase": null,
-        "fairValueHigh": null
-      },
-      "bullCase": [],
-      "bearCase": [
-        "Nessun BUY automatico da quotazioni mondiali prive di fondamentali primari."
-      ],
-      "invalidation": [
-        "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
-        "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
-        "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
-      ],
-      "reviewTriggers": [
-        "Trimestrale, guidance o filing societario rilevante.",
-        "Shock macro/geopolitico che modifica tassi, energia o premio per il rischio.",
-        "Movimento prezzo >8% o variazione Fenice Score >8 punti."
-      ]
-    },
-    {
-      "rank": 3,
-      "buyGapEvidence": {
-        "scope": "RESEARCH_RULES_ONLY",
-        "status": "NOT_QUALIFIED",
-        "gaps": [
-          {
-            "code": "COMMITTEE_SCORE_BELOW_78",
-            "actual": 61,
-            "requiredMin": 78
-          },
-          {
-            "code": "CONFIDENCE_BELOW_72",
-            "actual": 71,
-            "requiredMin": 72
-          },
-          {
-            "code": "VALUATION_BELOW_55",
-            "actual": 40,
-            "requiredMin": 55
-          },
-          {
-            "code": "TERMINAL_NOT_ACCUMULA",
-            "actual": "ATTENDI",
-            "required": "ACCUMULA"
-          }
-        ],
-        "paperExecutionEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "strategyResearch": null,
-      "etfEconomics": null,
-      "symbol": "NESN",
-      "name": "Nestle SA",
-      "assetClass": "Azioni",
-      "sector": "Azioni",
-      "positionType": "GROWTH",
-      "currentPrice": 87.34,
-      "priceEvidence": {
-        "price": 87.2,
-        "observedAt": "2026-11-30T08:30:30.000Z",
-        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
-        "evidenceType": "YAHOO_WORLD_REGULAR_TRADE_RESEARCH_ONLY",
-        "feedCount": 1,
-        "exchangeMic": "XSWX",
-        "currency": "CHF",
-        "exactMicExecutionVerified": false,
-        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
-        "executionEligible": false,
-        "paperCertificationEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "currency": "CHF",
-      "decision": "ATTENDI",
-      "committeeScore": 61,
-      "confidence": 71,
-      "rawConfidenceBeforeCalibration": 79,
-      "calibration": {
-        "horizon": "30d",
-        "state": "INSUFFICIENT",
-        "multiplier": 0.9,
-        "evidenceMature": false
-      },
-      "riskScore": 45,
+      "riskScore": 53,
       "terminalDecision": "ATTENDI",
       "maxWeightPercent": 5,
       "scorecard": {
-        "fundamental": 69,
-        "quality": 69,
+        "fundamental": 68,
+        "quality": 68,
         "valuation": 40,
-        "technical": 76,
-        "riskAdjusted": 55,
+        "technical": 75,
+        "riskAdjusted": 47,
         "catalysts": 48,
-        "dataConfidence": 71,
-        "rawDataConfidence": 79
+        "dataConfidence": 73,
+        "rawDataConfidence": 81
       },
       "valuation": {
         "status": "dati insufficienti",
@@ -1889,6 +1868,116 @@
         "gaps": [
           {
             "code": "COMMITTEE_SCORE_BELOW_78",
+            "actual": 59,
+            "requiredMin": 78
+          },
+          {
+            "code": "VALUATION_BELOW_55",
+            "actual": 40,
+            "requiredMin": 55
+          },
+          {
+            "code": "TERMINAL_NOT_ACCUMULA",
+            "actual": "ATTENDI",
+            "required": "ACCUMULA"
+          }
+        ],
+        "paperExecutionEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "strategyResearch": null,
+      "etfEconomics": null,
+      "symbol": "ENEL",
+      "name": "Enel S.p.A.",
+      "assetClass": "Azioni",
+      "sector": "Azioni",
+      "positionType": "GROWTH",
+      "currentPrice": 9.67,
+      "priceEvidence": {
+        "observedAt": null,
+        "source": null,
+        "price": null,
+        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "executionEligible": false,
+        "paperCertificationEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "currency": "EUR",
+      "decision": "ATTENDI",
+      "committeeScore": 59,
+      "confidence": 80,
+      "rawConfidenceBeforeCalibration": 89,
+      "calibration": {
+        "horizon": "30d",
+        "state": "INSUFFICIENT",
+        "multiplier": 0.9,
+        "evidenceMature": false
+      },
+      "riskScore": 46,
+      "terminalDecision": "ATTENDI",
+      "maxWeightPercent": 6,
+      "scorecard": {
+        "fundamental": 65,
+        "quality": 65,
+        "valuation": 40,
+        "technical": 64,
+        "riskAdjusted": 54,
+        "catalysts": 48,
+        "dataConfidence": 80,
+        "rawDataConfidence": 89
+      },
+      "valuation": {
+        "status": "dati insufficienti",
+        "fairValueLow": null,
+        "fairValueBase": null,
+        "fairValueHigh": null,
+        "upsideBasePercent": null,
+        "confidence": null
+      },
+      "catalyst": {
+        "score": 48,
+        "matchedEvents": 0,
+        "recentEvents": 0,
+        "evidence": [],
+        "sourceUrls": [],
+        "researchMentions": 0,
+        "unverifiedMentions": 0,
+        "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
+        "executionEligible": false
+      },
+      "entryPlan": {
+        "orderMode": "NESSUN ORDINE",
+        "maxEntryPrice": null,
+        "firstTranchePercent": 0,
+        "firstTrancheEuro": 0,
+        "fairValueBase": null,
+        "fairValueHigh": null
+      },
+      "bullCase": [],
+      "bearCase": [
+        "Nessun BUY automatico da quotazioni mondiali prive di fondamentali primari."
+      ],
+      "invalidation": [
+        "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
+        "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
+        "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
+      ],
+      "reviewTriggers": [
+        "Trimestrale, guidance o filing societario rilevante.",
+        "Shock macro/geopolitico che modifica tassi, energia o premio per il rischio.",
+        "Movimento prezzo >8% o variazione Fenice Score >8 punti."
+      ]
+    },
+    {
+      "rank": 5,
+      "buyGapEvidence": {
+        "scope": "RESEARCH_RULES_ONLY",
+        "status": "NOT_QUALIFIED",
+        "gaps": [
+          {
+            "code": "COMMITTEE_SCORE_BELOW_78",
             "actual": 58,
             "requiredMin": 78
           },
@@ -1916,10 +2005,12 @@
       "positionType": "CORE",
       "currentPrice": 81.27,
       "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "price": 81.145,
+        "observedAt": "2026-11-30T17:28:41.000Z",
+        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
+        "evidenceType": "YAHOO_REGULAR_TRADE_META_RESEARCH_ONLY",
+        "feedCount": 1,
+        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
@@ -1928,8 +2019,8 @@
       "currency": "USD",
       "decision": "ATTENDI",
       "committeeScore": 58,
-      "confidence": 83,
-      "rawConfidenceBeforeCalibration": 92,
+      "confidence": 82,
+      "rawConfidenceBeforeCalibration": 91,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -1940,14 +2031,14 @@
       "terminalDecision": "ATTENDI",
       "maxWeightPercent": 10,
       "scorecard": {
-        "fundamental": 55,
-        "quality": 55,
+        "fundamental": 57,
+        "quality": 57,
         "valuation": 50,
         "technical": 49,
         "riskAdjusted": 70,
         "catalysts": 48,
-        "dataConfidence": 83,
-        "rawDataConfidence": 92
+        "dataConfidence": 82,
+        "rawDataConfidence": 91
       },
       "valuation": {
         "status": "non applicabile",
@@ -1990,7 +2081,117 @@
       ]
     },
     {
-      "rank": 5,
+      "rank": 6,
+      "buyGapEvidence": {
+        "scope": "RESEARCH_RULES_ONLY",
+        "status": "NOT_QUALIFIED",
+        "gaps": [
+          {
+            "code": "COMMITTEE_SCORE_BELOW_78",
+            "actual": 58,
+            "requiredMin": 78
+          },
+          {
+            "code": "VALUATION_BELOW_55",
+            "actual": 40,
+            "requiredMin": 55
+          },
+          {
+            "code": "TERMINAL_NOT_ACCUMULA",
+            "actual": "ATTENDI",
+            "required": "ACCUMULA"
+          }
+        ],
+        "paperExecutionEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "strategyResearch": null,
+      "etfEconomics": null,
+      "symbol": "CBA",
+      "name": "Commonwealth Bank of Australia",
+      "assetClass": "Azioni",
+      "sector": "Azioni",
+      "positionType": "GROWTH",
+      "currentPrice": 170.2,
+      "priceEvidence": {
+        "observedAt": null,
+        "source": null,
+        "price": null,
+        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "executionEligible": false,
+        "paperCertificationEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "currency": "AUD",
+      "decision": "ATTENDI",
+      "committeeScore": 58,
+      "confidence": 80,
+      "rawConfidenceBeforeCalibration": 89,
+      "calibration": {
+        "horizon": "30d",
+        "state": "INSUFFICIENT",
+        "multiplier": 0.9,
+        "evidenceMature": false
+      },
+      "riskScore": 47,
+      "terminalDecision": "ATTENDI",
+      "maxWeightPercent": 6,
+      "scorecard": {
+        "fundamental": 64,
+        "quality": 64,
+        "valuation": 40,
+        "technical": 63,
+        "riskAdjusted": 53,
+        "catalysts": 48,
+        "dataConfidence": 80,
+        "rawDataConfidence": 89
+      },
+      "valuation": {
+        "status": "dati insufficienti",
+        "fairValueLow": null,
+        "fairValueBase": null,
+        "fairValueHigh": null,
+        "upsideBasePercent": null,
+        "confidence": null
+      },
+      "catalyst": {
+        "score": 48,
+        "matchedEvents": 0,
+        "recentEvents": 0,
+        "evidence": [],
+        "sourceUrls": [],
+        "researchMentions": 0,
+        "unverifiedMentions": 0,
+        "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
+        "executionEligible": false
+      },
+      "entryPlan": {
+        "orderMode": "NESSUN ORDINE",
+        "maxEntryPrice": null,
+        "firstTranchePercent": 0,
+        "firstTrancheEuro": 0,
+        "fairValueBase": null,
+        "fairValueHigh": null
+      },
+      "bullCase": [],
+      "bearCase": [
+        "Nessun BUY automatico da quotazioni mondiali prive di fondamentali primari."
+      ],
+      "invalidation": [
+        "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
+        "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
+        "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
+      ],
+      "reviewTriggers": [
+        "Trimestrale, guidance o filing societario rilevante.",
+        "Shock macro/geopolitico che modifica tassi, energia o premio per il rischio.",
+        "Movimento prezzo >8% o variazione Fenice Score >8 punti."
+      ]
+    },
+    {
+      "rank": 7,
       "buyGapEvidence": {
         "scope": "RESEARCH_RULES_ONLY",
         "status": "NOT_QUALIFIED",
@@ -2041,8 +2242,8 @@
       "currency": "USD",
       "decision": "ATTENDI",
       "committeeScore": 57,
-      "confidence": 83,
-      "rawConfidenceBeforeCalibration": 92,
+      "confidence": 82,
+      "rawConfidenceBeforeCalibration": 91,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -2059,8 +2260,8 @@
         "technical": 52,
         "riskAdjusted": 38,
         "catalysts": 48,
-        "dataConfidence": 83,
-        "rawDataConfidence": 92
+        "dataConfidence": 82,
+        "rawDataConfidence": 91
       },
       "valuation": {
         "status": "dati insufficienti",
@@ -2111,117 +2312,7 @@
       ]
     },
     {
-      "rank": 6,
-      "buyGapEvidence": {
-        "scope": "RESEARCH_RULES_ONLY",
-        "status": "NOT_QUALIFIED",
-        "gaps": [
-          {
-            "code": "COMMITTEE_SCORE_BELOW_78",
-            "actual": 57,
-            "requiredMin": 78
-          },
-          {
-            "code": "VALUATION_BELOW_55",
-            "actual": 40,
-            "requiredMin": 55
-          },
-          {
-            "code": "TERMINAL_NOT_ACCUMULA",
-            "actual": "ATTENDI",
-            "required": "ACCUMULA"
-          }
-        ],
-        "paperExecutionEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "strategyResearch": null,
-      "etfEconomics": null,
-      "symbol": "CBA",
-      "name": "Commonwealth Bank of Australia",
-      "assetClass": "Azioni",
-      "sector": "Azioni",
-      "positionType": "GROWTH",
-      "currentPrice": 170.2,
-      "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
-        "executionEligible": false,
-        "paperCertificationEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "currency": "AUD",
-      "decision": "ATTENDI",
-      "committeeScore": 57,
-      "confidence": 78,
-      "rawConfidenceBeforeCalibration": 87,
-      "calibration": {
-        "horizon": "30d",
-        "state": "INSUFFICIENT",
-        "multiplier": 0.9,
-        "evidenceMature": false
-      },
-      "riskScore": 47,
-      "terminalDecision": "ATTENDI",
-      "maxWeightPercent": 6,
-      "scorecard": {
-        "fundamental": 62,
-        "quality": 62,
-        "valuation": 40,
-        "technical": 63,
-        "riskAdjusted": 53,
-        "catalysts": 48,
-        "dataConfidence": 78,
-        "rawDataConfidence": 87
-      },
-      "valuation": {
-        "status": "dati insufficienti",
-        "fairValueLow": null,
-        "fairValueBase": null,
-        "fairValueHigh": null,
-        "upsideBasePercent": null,
-        "confidence": null
-      },
-      "catalyst": {
-        "score": 48,
-        "matchedEvents": 0,
-        "recentEvents": 0,
-        "evidence": [],
-        "sourceUrls": [],
-        "researchMentions": 0,
-        "unverifiedMentions": 0,
-        "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
-        "executionEligible": false
-      },
-      "entryPlan": {
-        "orderMode": "NESSUN ORDINE",
-        "maxEntryPrice": null,
-        "firstTranchePercent": 0,
-        "firstTrancheEuro": 0,
-        "fairValueBase": null,
-        "fairValueHigh": null
-      },
-      "bullCase": [],
-      "bearCase": [
-        "Nessun BUY automatico da quotazioni mondiali prive di fondamentali primari."
-      ],
-      "invalidation": [
-        "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
-        "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
-        "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
-      ],
-      "reviewTriggers": [
-        "Trimestrale, guidance o filing societario rilevante.",
-        "Shock macro/geopolitico che modifica tassi, energia o premio per il rischio.",
-        "Movimento prezzo >8% o variazione Fenice Score >8 punti."
-      ]
-    },
-    {
-      "rank": 7,
+      "rank": 8,
       "buyGapEvidence": {
         "scope": "RESEARCH_RULES_ONLY",
         "status": "NOT_QUALIFIED",
@@ -2277,10 +2368,12 @@
       "positionType": "GROWTH",
       "currentPrice": 353.34,
       "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "price": 367.74,
+        "observedAt": "2026-11-30T17:28:40.000Z",
+        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
+        "evidenceType": "YAHOO_REGULAR_TRADE_META_RESEARCH_ONLY",
+        "feedCount": 1,
+        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
@@ -2289,8 +2382,8 @@
       "currency": "USD",
       "decision": "EVITA",
       "committeeScore": 56,
-      "confidence": 78,
-      "rawConfidenceBeforeCalibration": 87,
+      "confidence": 77,
+      "rawConfidenceBeforeCalibration": 86,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -2307,8 +2400,8 @@
         "technical": 26,
         "riskAdjusted": 13,
         "catalysts": 48,
-        "dataConfidence": 78,
-        "rawDataConfidence": 87
+        "dataConfidence": 77,
+        "rawDataConfidence": 86
       },
       "valuation": {
         "status": "dati insufficienti",
@@ -2359,20 +2452,20 @@
       ]
     },
     {
-      "rank": 8,
+      "rank": 9,
       "buyGapEvidence": {
         "scope": "RESEARCH_RULES_ONLY",
         "status": "NOT_QUALIFIED",
         "gaps": [
           {
             "code": "COMMITTEE_SCORE_BELOW_78",
-            "actual": 56,
+            "actual": 55,
             "requiredMin": 78
           },
           {
-            "code": "CONFIDENCE_BELOW_72",
-            "actual": 71,
-            "requiredMin": 72
+            "code": "RISK_ABOVE_58",
+            "actual": 59,
+            "requiredMax": 58
           },
           {
             "code": "VALUATION_BELOW_55",
@@ -2391,50 +2484,45 @@
       },
       "strategyResearch": null,
       "etfEconomics": null,
-      "symbol": "ENEL",
-      "name": "Enel S.p.A.",
+      "symbol": "RELIANCE",
+      "name": "Reliance Industries Limited",
       "assetClass": "Azioni",
       "sector": "Azioni",
       "positionType": "GROWTH",
-      "currentPrice": 9.66,
+      "currentPrice": 1383.4,
       "priceEvidence": {
-        "price": 9.648,
-        "observedAt": "2026-11-30T08:30:30.000Z",
-        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
-        "evidenceType": "YAHOO_WORLD_REGULAR_TRADE_RESEARCH_ONLY",
-        "feedCount": 1,
-        "exchangeMic": "XMIL",
-        "currency": "EUR",
-        "exactMicExecutionVerified": false,
-        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
+        "observedAt": null,
+        "source": null,
+        "price": null,
+        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
         "liveTradingAllowed": false
       },
-      "currency": "EUR",
+      "currency": "INR",
       "decision": "ATTENDI",
-      "committeeScore": 56,
-      "confidence": 71,
-      "rawConfidenceBeforeCalibration": 79,
+      "committeeScore": 55,
+      "confidence": 80,
+      "rawConfidenceBeforeCalibration": 89,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
         "multiplier": 0.9,
         "evidenceMature": false
       },
-      "riskScore": 46,
+      "riskScore": 59,
       "terminalDecision": "ATTENDI",
-      "maxWeightPercent": 5,
+      "maxWeightPercent": 6,
       "scorecard": {
         "fundamental": 61,
         "quality": 61,
         "valuation": 40,
-        "technical": 63,
-        "riskAdjusted": 54,
+        "technical": 64,
+        "riskAdjusted": 41,
         "catalysts": 48,
-        "dataConfidence": 71,
-        "rawDataConfidence": 79
+        "dataConfidence": 80,
+        "rawDataConfidence": 89
       },
       "valuation": {
         "status": "dati insufficienti",
@@ -2479,14 +2567,14 @@
       ]
     },
     {
-      "rank": 9,
+      "rank": 10,
       "buyGapEvidence": {
         "scope": "RESEARCH_RULES_ONLY",
         "status": "NOT_QUALIFIED",
         "gaps": [
           {
             "code": "COMMITTEE_SCORE_BELOW_78",
-            "actual": 55,
+            "actual": 54,
             "requiredMin": 78
           },
           {
@@ -2516,7 +2604,7 @@
       "assetClass": "Azioni",
       "sector": "Azioni",
       "positionType": "GROWTH",
-      "currentPrice": 3409,
+      "currentPrice": 3384,
       "priceEvidence": {
         "observedAt": null,
         "source": null,
@@ -2529,9 +2617,9 @@
       },
       "currency": "JPY",
       "decision": "ATTENDI",
-      "committeeScore": 55,
-      "confidence": 78,
-      "rawConfidenceBeforeCalibration": 87,
+      "committeeScore": 54,
+      "confidence": 73,
+      "rawConfidenceBeforeCalibration": 81,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -2540,16 +2628,16 @@
       },
       "riskScore": 70,
       "terminalDecision": "ATTENDI",
-      "maxWeightPercent": 4.5,
+      "maxWeightPercent": 3.5,
       "scorecard": {
-        "fundamental": 62,
-        "quality": 62,
+        "fundamental": 61,
+        "quality": 61,
         "valuation": 40,
-        "technical": 73,
+        "technical": 72,
         "riskAdjusted": 30,
         "catalysts": 48,
-        "dataConfidence": 78,
-        "rawDataConfidence": 87
+        "dataConfidence": 73,
+        "rawDataConfidence": 81
       },
       "valuation": {
         "status": "dati insufficienti",
@@ -2595,7 +2683,7 @@
       ]
     },
     {
-      "rank": 10,
+      "rank": 11,
       "buyGapEvidence": {
         "scope": "RESEARCH_RULES_ONLY",
         "status": "NOT_QUALIFIED",
@@ -2629,10 +2717,15 @@
       "positionType": "GROWTH",
       "currentPrice": 267.95,
       "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "price": 268.88,
+        "observedAt": "2026-11-30T17:28:02.000Z",
+        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
+        "evidenceType": "YAHOO_WORLD_REGULAR_TRADE_RESEARCH_ONLY",
+        "feedCount": 1,
+        "exchangeMic": "XTSE",
+        "currency": "CAD",
+        "exactMicExecutionVerified": false,
+        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
@@ -2641,8 +2734,8 @@
       "currency": "CAD",
       "decision": "ATTENDI",
       "committeeScore": 53,
-      "confidence": 75,
-      "rawConfidenceBeforeCalibration": 83,
+      "confidence": 73,
+      "rawConfidenceBeforeCalibration": 81,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -2651,136 +2744,16 @@
       },
       "riskScore": 48,
       "terminalDecision": "ATTENDI",
-      "maxWeightPercent": 6,
+      "maxWeightPercent": 5,
       "scorecard": {
-        "fundamental": 54,
-        "quality": 54,
+        "fundamental": 56,
+        "quality": 56,
         "valuation": 40,
         "technical": 54,
         "riskAdjusted": 52,
         "catalysts": 48,
-        "dataConfidence": 75,
-        "rawDataConfidence": 83
-      },
-      "valuation": {
-        "status": "dati insufficienti",
-        "fairValueLow": null,
-        "fairValueBase": null,
-        "fairValueHigh": null,
-        "upsideBasePercent": null,
-        "confidence": null
-      },
-      "catalyst": {
-        "score": 48,
-        "matchedEvents": 0,
-        "recentEvents": 0,
-        "evidence": [],
-        "sourceUrls": [],
-        "researchMentions": 0,
-        "unverifiedMentions": 0,
-        "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
-        "executionEligible": false
-      },
-      "entryPlan": {
-        "orderMode": "NESSUN ORDINE",
-        "maxEntryPrice": null,
-        "firstTranchePercent": 0,
-        "firstTrancheEuro": 0,
-        "fairValueBase": null,
-        "fairValueHigh": null
-      },
-      "bullCase": [],
-      "bearCase": [
-        "Nessun BUY automatico da quotazioni mondiali prive di fondamentali primari."
-      ],
-      "invalidation": [
-        "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
-        "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
-        "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
-      ],
-      "reviewTriggers": [
-        "Trimestrale, guidance o filing societario rilevante.",
-        "Shock macro/geopolitico che modifica tassi, energia o premio per il rischio.",
-        "Movimento prezzo >8% o variazione Fenice Score >8 punti."
-      ]
-    },
-    {
-      "rank": 11,
-      "buyGapEvidence": {
-        "scope": "RESEARCH_RULES_ONLY",
-        "status": "NOT_QUALIFIED",
-        "gaps": [
-          {
-            "code": "COMMITTEE_SCORE_BELOW_78",
-            "actual": 53,
-            "requiredMin": 78
-          },
-          {
-            "code": "CONFIDENCE_BELOW_72",
-            "actual": 71,
-            "requiredMin": 72
-          },
-          {
-            "code": "RISK_ABOVE_58",
-            "actual": 59,
-            "requiredMax": 58
-          },
-          {
-            "code": "VALUATION_BELOW_55",
-            "actual": 40,
-            "requiredMin": 55
-          },
-          {
-            "code": "TERMINAL_NOT_ACCUMULA",
-            "actual": "ATTENDI",
-            "required": "ACCUMULA"
-          }
-        ],
-        "paperExecutionEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "strategyResearch": null,
-      "etfEconomics": null,
-      "symbol": "RELIANCE",
-      "name": "Reliance Industries Limited",
-      "assetClass": "Azioni",
-      "sector": "Azioni",
-      "positionType": "GROWTH",
-      "currentPrice": 1382.6,
-      "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
-        "executionEligible": false,
-        "paperCertificationEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "currency": "INR",
-      "decision": "ATTENDI",
-      "committeeScore": 53,
-      "confidence": 71,
-      "rawConfidenceBeforeCalibration": 79,
-      "calibration": {
-        "horizon": "30d",
-        "state": "INSUFFICIENT",
-        "multiplier": 0.9,
-        "evidenceMature": false
-      },
-      "riskScore": 59,
-      "terminalDecision": "ATTENDI",
-      "maxWeightPercent": 5,
-      "scorecard": {
-        "fundamental": 57,
-        "quality": 57,
-        "valuation": 40,
-        "technical": 63,
-        "riskAdjusted": 41,
-        "catalysts": 48,
-        "dataConfidence": 71,
-        "rawDataConfidence": 79
+        "dataConfidence": 73,
+        "rawDataConfidence": 81
       },
       "valuation": {
         "status": "dati insufficienti",
@@ -2842,7 +2815,7 @@
           },
           {
             "code": "TERMINAL_NOT_ACCUMULA",
-            "actual": "EVITA",
+            "actual": "ATTENDI",
             "required": "ACCUMULA"
           }
         ],
@@ -2873,12 +2846,12 @@
         "historicalComparison": {
           "state": "HISTORICAL_INDICATIVE_ONLY",
           "asOf": "2026-11-27T14:30:00.000Z",
-          "observationCount": 499,
+          "observationCount": 498,
           "referenceStrategy": "buy-hold",
-          "referenceAnnualizedReturnPercent": 11.3,
+          "referenceAnnualizedReturnPercent": 11.2,
           "bestAlternativeStrategy": "trend-50-200",
-          "bestAlternativeAnnualizedReturnPercent": 2.3,
-          "alternativeMinusBuyHoldAnnualizedPoints": -9,
+          "bestAlternativeAnnualizedReturnPercent": 2.1,
+          "alternativeMinusBuyHoldAnnualizedPoints": -9.1,
           "modeledTransactionCostPercent": 0.1,
           "identicalActualDateWindowVerified": false,
           "actualDirectaCostsIncluded": false,
@@ -2898,10 +2871,12 @@
       "positionType": "CORE",
       "currentPrice": 728.32,
       "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "price": 732.41,
+        "observedAt": "2026-11-30T17:28:42.000Z",
+        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
+        "evidenceType": "YAHOO_REGULAR_TRADE_META_RESEARCH_ONLY",
+        "feedCount": 1,
+        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
@@ -2910,8 +2885,8 @@
       "currency": "USD",
       "decision": "ATTENDI",
       "committeeScore": 52,
-      "confidence": 83,
-      "rawConfidenceBeforeCalibration": 92,
+      "confidence": 82,
+      "rawConfidenceBeforeCalibration": 91,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -2919,17 +2894,17 @@
         "evidenceMature": false
       },
       "riskScore": 42,
-      "terminalDecision": "EVITA",
+      "terminalDecision": "ATTENDI",
       "maxWeightPercent": 10,
       "scorecard": {
-        "fundamental": 47,
-        "quality": 47,
+        "fundamental": 48,
+        "quality": 48,
         "valuation": 50,
         "technical": 40,
         "riskAdjusted": 58,
         "catalysts": 48,
-        "dataConfidence": 83,
-        "rawDataConfidence": 92
+        "dataConfidence": 82,
+        "rawDataConfidence": 91
       },
       "valuation": {
         "status": "non applicabile",
@@ -2983,16 +2958,6 @@
             "requiredMin": 78
           },
           {
-            "code": "CONFIDENCE_BELOW_72",
-            "actual": 71,
-            "requiredMin": 72
-          },
-          {
-            "code": "RISK_ABOVE_58",
-            "actual": 65,
-            "requiredMax": 58
-          },
-          {
             "code": "VALUATION_BELOW_55",
             "actual": 40,
             "requiredMin": 55
@@ -3009,22 +2974,17 @@
       },
       "strategyResearch": null,
       "etfEconomics": null,
-      "symbol": "BAMI",
-      "name": "Banco BPM",
+      "symbol": "DTE",
+      "name": "Deutsche Telekom",
       "assetClass": "Azioni",
       "sector": "Azioni",
       "positionType": "GROWTH",
-      "currentPrice": 13.85,
+      "currentPrice": 27.07,
       "priceEvidence": {
-        "price": 14.01,
-        "observedAt": "2026-11-30T08:30:46.000Z",
-        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
-        "evidenceType": "YAHOO_WORLD_REGULAR_TRADE_RESEARCH_ONLY",
-        "feedCount": 1,
-        "exchangeMic": "XMIL",
-        "currency": "EUR",
-        "exactMicExecutionVerified": false,
-        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
+        "observedAt": null,
+        "source": null,
+        "price": null,
+        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
@@ -3033,26 +2993,26 @@
       "currency": "EUR",
       "decision": "ATTENDI",
       "committeeScore": 50,
-      "confidence": 71,
-      "rawConfidenceBeforeCalibration": 79,
+      "confidence": 80,
+      "rawConfidenceBeforeCalibration": 89,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
         "multiplier": 0.9,
         "evidenceMature": false
       },
-      "riskScore": 65,
+      "riskScore": 52,
       "terminalDecision": "ATTENDI",
-      "maxWeightPercent": 3.5,
+      "maxWeightPercent": 6,
       "scorecard": {
-        "fundamental": 53,
-        "quality": 53,
+        "fundamental": 51,
+        "quality": 51,
         "valuation": 40,
-        "technical": 59,
-        "riskAdjusted": 35,
+        "technical": 45,
+        "riskAdjusted": 48,
         "catalysts": 48,
-        "dataConfidence": 71,
-        "rawDataConfidence": 79
+        "dataConfidence": 80,
+        "rawDataConfidence": 89
       },
       "valuation": {
         "status": "dati insufficienti",
@@ -3083,12 +3043,11 @@
       },
       "bullCase": [],
       "bearCase": [
-        "Rischio quantitativo elevato (65/100).",
         "Nessun BUY automatico da quotazioni mondiali prive di fondamentali primari."
       ],
       "invalidation": [
         "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
-        "Aumento ulteriore di volatilità/drawdown oltre i guardrail Fenice.",
+        "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
         "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
       ],
       "reviewTriggers": [
@@ -3099,6 +3058,270 @@
     },
     {
       "rank": 14,
+      "buyGapEvidence": {
+        "scope": "RESEARCH_RULES_ONLY",
+        "status": "NOT_QUALIFIED",
+        "gaps": [
+          {
+            "code": "COMMITTEE_SCORE_BELOW_78",
+            "actual": 50,
+            "requiredMin": 78
+          },
+          {
+            "code": "RISK_ABOVE_58",
+            "actual": 64,
+            "requiredMax": 58
+          },
+          {
+            "code": "VALUATION_BELOW_55",
+            "actual": 40,
+            "requiredMin": 55
+          },
+          {
+            "code": "TERMINAL_NOT_ACCUMULA",
+            "actual": "ATTENDI",
+            "required": "ACCUMULA"
+          }
+        ],
+        "paperExecutionEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "strategyResearch": null,
+      "etfEconomics": null,
+      "symbol": "BAMI",
+      "name": "Banco BPM",
+      "assetClass": "Azioni",
+      "sector": "Azioni",
+      "positionType": "GROWTH",
+      "currentPrice": 13.77,
+      "priceEvidence": {
+        "observedAt": null,
+        "source": null,
+        "price": null,
+        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "executionEligible": false,
+        "paperCertificationEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "currency": "EUR",
+      "decision": "ATTENDI",
+      "committeeScore": 50,
+      "confidence": 80,
+      "rawConfidenceBeforeCalibration": 89,
+      "calibration": {
+        "horizon": "30d",
+        "state": "INSUFFICIENT",
+        "multiplier": 0.9,
+        "evidenceMature": false
+      },
+      "riskScore": 64,
+      "terminalDecision": "ATTENDI",
+      "maxWeightPercent": 6,
+      "scorecard": {
+        "fundamental": 53,
+        "quality": 53,
+        "valuation": 40,
+        "technical": 53,
+        "riskAdjusted": 36,
+        "catalysts": 48,
+        "dataConfidence": 80,
+        "rawDataConfidence": 89
+      },
+      "valuation": {
+        "status": "dati insufficienti",
+        "fairValueLow": null,
+        "fairValueBase": null,
+        "fairValueHigh": null,
+        "upsideBasePercent": null,
+        "confidence": null
+      },
+      "catalyst": {
+        "score": 48,
+        "matchedEvents": 0,
+        "recentEvents": 0,
+        "evidence": [],
+        "sourceUrls": [],
+        "researchMentions": 0,
+        "unverifiedMentions": 0,
+        "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
+        "executionEligible": false
+      },
+      "entryPlan": {
+        "orderMode": "NESSUN ORDINE",
+        "maxEntryPrice": null,
+        "firstTranchePercent": 0,
+        "firstTrancheEuro": 0,
+        "fairValueBase": null,
+        "fairValueHigh": null
+      },
+      "bullCase": [],
+      "bearCase": [
+        "Nessun BUY automatico da quotazioni mondiali prive di fondamentali primari."
+      ],
+      "invalidation": [
+        "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
+        "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
+        "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
+      ],
+      "reviewTriggers": [
+        "Trimestrale, guidance o filing societario rilevante.",
+        "Shock macro/geopolitico che modifica tassi, energia o premio per il rischio.",
+        "Movimento prezzo >8% o variazione Fenice Score >8 punti."
+      ]
+    },
+    {
+      "rank": 15,
+      "buyGapEvidence": {
+        "scope": "RESEARCH_RULES_ONLY",
+        "status": "NOT_QUALIFIED",
+        "gaps": [
+          {
+            "code": "COMMITTEE_SCORE_BELOW_78",
+            "actual": 48,
+            "requiredMin": 78
+          },
+          {
+            "code": "VALUATION_BELOW_55",
+            "actual": 50,
+            "requiredMin": 55
+          },
+          {
+            "code": "TERMINAL_NOT_ACCUMULA",
+            "actual": "EVITA",
+            "required": "ACCUMULA"
+          }
+        ],
+        "paperExecutionEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "strategyResearch": null,
+      "etfEconomics": {
+        "status": "ECONOMIC_VALUATION_NOT_ESTABLISHED",
+        "benchmarkIndex": "Russell 2000 Index",
+        "issuerExpenseRatioPercent": 0.19,
+        "issuerExpenseRatioKind": "EXPENSE_RATIO_AS_IN_PROSPECTUS",
+        "issuer": "iShares / BlackRock",
+        "issuerSourceUrl": "https://www.ishares.com/us/products/239710/ishares-russell-2000-etf",
+        "issuerSourceCheckedOn": "2026-10-26",
+        "issuerEvidenceState": "PRIMARY_ISSUER_PAGE_CHECKED",
+        "trackingDifferenceAnnualPercent": null,
+        "instrumentLookthroughValuation": null,
+        "costsVerifiedAgainstIssuer": true,
+        "missingEvidence": [
+          "TRACKING_DIFFERENCE",
+          "INDEX_OR_UNDERLYING_VALUATION",
+          "FORWARD_NET_ALPHA_VS_BENCHMARK",
+          "ACTUAL_BROKER_FEES_AND_FX"
+        ],
+        "legacyCommitteeValuationScoreIsNeutralFallback": true,
+        "historicalComparison": {
+          "state": "HISTORICAL_INDICATIVE_ONLY",
+          "asOf": "2026-11-27T14:30:00.000Z",
+          "observationCount": 498,
+          "referenceStrategy": "buy-hold",
+          "referenceAnnualizedReturnPercent": 7.6,
+          "bestAlternativeStrategy": "tactical-20-50",
+          "bestAlternativeAnnualizedReturnPercent": 5.6,
+          "alternativeMinusBuyHoldAnnualizedPoints": -2,
+          "modeledTransactionCostPercent": 0.1,
+          "identicalActualDateWindowVerified": false,
+          "actualDirectaCostsIncluded": false,
+          "independentlyForwardValidated": false,
+          "observedMarketPriceIsNotExecutableQuote": true
+        },
+        "changesCommitteeScore": false,
+        "unlocksResearchBuy": false,
+        "paperCertificationEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "symbol": "IWM",
+      "name": "Russell 2000 ETF",
+      "assetClass": "ETF",
+      "sector": "ETF",
+      "positionType": "CORE",
+      "currentPrice": 273.79,
+      "priceEvidence": {
+        "price": 273.69,
+        "observedAt": "2026-11-30T17:28:41.000Z",
+        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
+        "evidenceType": "YAHOO_REGULAR_TRADE_META_RESEARCH_ONLY",
+        "feedCount": 1,
+        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
+        "executionEligible": false,
+        "paperCertificationEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "currency": "USD",
+      "decision": "ATTENDI",
+      "committeeScore": 48,
+      "confidence": 82,
+      "rawConfidenceBeforeCalibration": 91,
+      "calibration": {
+        "horizon": "30d",
+        "state": "INSUFFICIENT",
+        "multiplier": 0.9,
+        "evidenceMature": false
+      },
+      "riskScore": 43,
+      "terminalDecision": "EVITA",
+      "maxWeightPercent": 10,
+      "scorecard": {
+        "fundamental": 41,
+        "quality": 41,
+        "valuation": 50,
+        "technical": 29,
+        "riskAdjusted": 57,
+        "catalysts": 48,
+        "dataConfidence": 82,
+        "rawDataConfidence": 91
+      },
+      "valuation": {
+        "status": "non applicabile",
+        "fairValueLow": null,
+        "fairValueBase": null,
+        "fairValueHigh": null,
+        "upsideBasePercent": null,
+        "confidence": null
+      },
+      "catalyst": {
+        "score": 48,
+        "matchedEvents": 0,
+        "recentEvents": 0,
+        "evidence": [],
+        "sourceUrls": [],
+        "researchMentions": 0,
+        "unverifiedMentions": 0,
+        "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
+        "executionEligible": false
+      },
+      "entryPlan": {
+        "orderMode": "NESSUN ORDINE",
+        "maxEntryPrice": null,
+        "firstTranchePercent": 0,
+        "firstTrancheEuro": 0,
+        "fairValueBase": null,
+        "fairValueHigh": null
+      },
+      "bullCase": [],
+      "bearCase": [],
+      "invalidation": [
+        "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
+        "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
+        "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
+      ],
+      "reviewTriggers": [
+        "Trimestrale, guidance o filing societario rilevante.",
+        "Shock macro/geopolitico che modifica tassi, energia o premio per il rischio.",
+        "Movimento prezzo >8% o variazione Fenice Score >8 punti."
+      ]
+    },
+    {
+      "rank": 16,
       "buyGapEvidence": {
         "scope": "RESEARCH_RULES_ONLY",
         "status": "NOT_QUALIFIED",
@@ -3146,12 +3369,12 @@
         "historicalComparison": {
           "state": "HISTORICAL_INDICATIVE_ONLY",
           "asOf": "2026-11-27T14:30:00.000Z",
-          "observationCount": 499,
+          "observationCount": 498,
           "referenceStrategy": "buy-hold",
-          "referenceAnnualizedReturnPercent": 13.7,
+          "referenceAnnualizedReturnPercent": 13.1,
           "bestAlternativeStrategy": "trend-50-200",
-          "bestAlternativeAnnualizedReturnPercent": 1.3,
-          "alternativeMinusBuyHoldAnnualizedPoints": -12.4,
+          "bestAlternativeAnnualizedReturnPercent": 1,
+          "alternativeMinusBuyHoldAnnualizedPoints": -12.1,
           "modeledTransactionCostPercent": 0.1,
           "identicalActualDateWindowVerified": false,
           "actualDirectaCostsIncluded": false,
@@ -3171,138 +3394,22 @@
       "positionType": "CORE",
       "currentPrice": 650.99,
       "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
-        "executionEligible": false,
-        "paperCertificationEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "currency": "USD",
-      "decision": "ATTENDI",
-      "committeeScore": 48,
-      "confidence": 83,
-      "rawConfidenceBeforeCalibration": 92,
-      "calibration": {
-        "horizon": "30d",
-        "state": "INSUFFICIENT",
-        "multiplier": 0.9,
-        "evidenceMature": false
-      },
-      "riskScore": 52,
-      "terminalDecision": "EVITA",
-      "maxWeightPercent": 10,
-      "scorecard": {
-        "fundamental": 41,
-        "quality": 41,
-        "valuation": 50,
-        "technical": 35,
-        "riskAdjusted": 48,
-        "catalysts": 48,
-        "dataConfidence": 83,
-        "rawDataConfidence": 92
-      },
-      "valuation": {
-        "status": "non applicabile",
-        "fairValueLow": null,
-        "fairValueBase": null,
-        "fairValueHigh": null,
-        "upsideBasePercent": null,
-        "confidence": null
-      },
-      "catalyst": {
-        "score": 48,
-        "matchedEvents": 0,
-        "recentEvents": 0,
-        "evidence": [],
-        "sourceUrls": [],
-        "researchMentions": 0,
-        "unverifiedMentions": 0,
-        "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
-        "executionEligible": false
-      },
-      "entryPlan": {
-        "orderMode": "NESSUN ORDINE",
-        "maxEntryPrice": null,
-        "firstTranchePercent": 0,
-        "firstTrancheEuro": 0,
-        "fairValueBase": null,
-        "fairValueHigh": null
-      },
-      "bullCase": [],
-      "bearCase": [],
-      "invalidation": [
-        "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
-        "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
-        "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
-      ],
-      "reviewTriggers": [
-        "Trimestrale, guidance o filing societario rilevante.",
-        "Shock macro/geopolitico che modifica tassi, energia o premio per il rischio.",
-        "Movimento prezzo >8% o variazione Fenice Score >8 punti."
-      ]
-    },
-    {
-      "rank": 15,
-      "buyGapEvidence": {
-        "scope": "RESEARCH_RULES_ONLY",
-        "status": "NOT_QUALIFIED",
-        "gaps": [
-          {
-            "code": "COMMITTEE_SCORE_BELOW_78",
-            "actual": 48,
-            "requiredMin": 78
-          },
-          {
-            "code": "CONFIDENCE_BELOW_72",
-            "actual": 71,
-            "requiredMin": 72
-          },
-          {
-            "code": "VALUATION_BELOW_55",
-            "actual": 40,
-            "requiredMin": 55
-          },
-          {
-            "code": "TERMINAL_NOT_ACCUMULA",
-            "actual": "ATTENDI",
-            "required": "ACCUMULA"
-          }
-        ],
-        "paperExecutionEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "strategyResearch": null,
-      "etfEconomics": null,
-      "symbol": "DTE",
-      "name": "Deutsche Telekom",
-      "assetClass": "Azioni",
-      "sector": "Azioni",
-      "positionType": "GROWTH",
-      "currentPrice": 27.32,
-      "priceEvidence": {
-        "price": 27.35,
-        "observedAt": "2026-11-30T08:30:06.000Z",
+        "price": 658.61,
+        "observedAt": "2026-11-30T17:28:41.000Z",
         "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
-        "evidenceType": "YAHOO_WORLD_REGULAR_TRADE_RESEARCH_ONLY",
+        "evidenceType": "YAHOO_REGULAR_TRADE_META_RESEARCH_ONLY",
         "feedCount": 1,
-        "exchangeMic": "XETR",
-        "currency": "EUR",
-        "exactMicExecutionVerified": false,
         "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
         "liveTradingAllowed": false
       },
-      "currency": "EUR",
+      "currency": "USD",
       "decision": "ATTENDI",
       "committeeScore": 48,
-      "confidence": 71,
-      "rawConfidenceBeforeCalibration": 79,
+      "confidence": 82,
+      "rawConfidenceBeforeCalibration": 91,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -3310,166 +3417,17 @@
         "evidenceMature": false
       },
       "riskScore": 52,
-      "terminalDecision": "ATTENDI",
-      "maxWeightPercent": 5,
-      "scorecard": {
-        "fundamental": 48,
-        "quality": 48,
-        "valuation": 40,
-        "technical": 46,
-        "riskAdjusted": 48,
-        "catalysts": 48,
-        "dataConfidence": 71,
-        "rawDataConfidence": 79
-      },
-      "valuation": {
-        "status": "dati insufficienti",
-        "fairValueLow": null,
-        "fairValueBase": null,
-        "fairValueHigh": null,
-        "upsideBasePercent": null,
-        "confidence": null
-      },
-      "catalyst": {
-        "score": 48,
-        "matchedEvents": 0,
-        "recentEvents": 0,
-        "evidence": [],
-        "sourceUrls": [],
-        "researchMentions": 0,
-        "unverifiedMentions": 0,
-        "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
-        "executionEligible": false
-      },
-      "entryPlan": {
-        "orderMode": "NESSUN ORDINE",
-        "maxEntryPrice": null,
-        "firstTranchePercent": 0,
-        "firstTrancheEuro": 0,
-        "fairValueBase": null,
-        "fairValueHigh": null
-      },
-      "bullCase": [],
-      "bearCase": [
-        "Nessun BUY automatico da quotazioni mondiali prive di fondamentali primari."
-      ],
-      "invalidation": [
-        "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
-        "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
-        "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
-      ],
-      "reviewTriggers": [
-        "Trimestrale, guidance o filing societario rilevante.",
-        "Shock macro/geopolitico che modifica tassi, energia o premio per il rischio.",
-        "Movimento prezzo >8% o variazione Fenice Score >8 punti."
-      ]
-    },
-    {
-      "rank": 16,
-      "buyGapEvidence": {
-        "scope": "RESEARCH_RULES_ONLY",
-        "status": "NOT_QUALIFIED",
-        "gaps": [
-          {
-            "code": "COMMITTEE_SCORE_BELOW_78",
-            "actual": 47,
-            "requiredMin": 78
-          },
-          {
-            "code": "VALUATION_BELOW_55",
-            "actual": 50,
-            "requiredMin": 55
-          },
-          {
-            "code": "TERMINAL_NOT_ACCUMULA",
-            "actual": "EVITA",
-            "required": "ACCUMULA"
-          }
-        ],
-        "paperExecutionEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "strategyResearch": null,
-      "etfEconomics": {
-        "status": "ECONOMIC_VALUATION_NOT_ESTABLISHED",
-        "benchmarkIndex": "Russell 2000 Index",
-        "issuerExpenseRatioPercent": 0.19,
-        "issuerExpenseRatioKind": "EXPENSE_RATIO_AS_IN_PROSPECTUS",
-        "issuer": "iShares / BlackRock",
-        "issuerSourceUrl": "https://www.ishares.com/us/products/239710/ishares-russell-2000-etf",
-        "issuerSourceCheckedOn": "2026-10-26",
-        "issuerEvidenceState": "PRIMARY_ISSUER_PAGE_CHECKED",
-        "trackingDifferenceAnnualPercent": null,
-        "instrumentLookthroughValuation": null,
-        "costsVerifiedAgainstIssuer": true,
-        "missingEvidence": [
-          "TRACKING_DIFFERENCE",
-          "INDEX_OR_UNDERLYING_VALUATION",
-          "FORWARD_NET_ALPHA_VS_BENCHMARK",
-          "ACTUAL_BROKER_FEES_AND_FX"
-        ],
-        "legacyCommitteeValuationScoreIsNeutralFallback": true,
-        "historicalComparison": {
-          "state": "HISTORICAL_INDICATIVE_ONLY",
-          "asOf": "2026-11-27T14:30:00.000Z",
-          "observationCount": 499,
-          "referenceStrategy": "buy-hold",
-          "referenceAnnualizedReturnPercent": 7.5,
-          "bestAlternativeStrategy": "tactical-20-50",
-          "bestAlternativeAnnualizedReturnPercent": 5.5,
-          "alternativeMinusBuyHoldAnnualizedPoints": -2,
-          "modeledTransactionCostPercent": 0.1,
-          "identicalActualDateWindowVerified": false,
-          "actualDirectaCostsIncluded": false,
-          "independentlyForwardValidated": false,
-          "observedMarketPriceIsNotExecutableQuote": true
-        },
-        "changesCommitteeScore": false,
-        "unlocksResearchBuy": false,
-        "paperCertificationEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "symbol": "IWM",
-      "name": "Russell 2000 ETF",
-      "assetClass": "ETF",
-      "sector": "ETF",
-      "positionType": "CORE",
-      "currentPrice": 273.79,
-      "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
-        "executionEligible": false,
-        "paperCertificationEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "currency": "USD",
-      "decision": "ATTENDI",
-      "committeeScore": 47,
-      "confidence": 83,
-      "rawConfidenceBeforeCalibration": 92,
-      "calibration": {
-        "horizon": "30d",
-        "state": "INSUFFICIENT",
-        "multiplier": 0.9,
-        "evidenceMature": false
-      },
-      "riskScore": 43,
       "terminalDecision": "EVITA",
       "maxWeightPercent": 10,
       "scorecard": {
-        "fundamental": 39,
-        "quality": 39,
+        "fundamental": 42,
+        "quality": 42,
         "valuation": 50,
-        "technical": 29,
-        "riskAdjusted": 57,
+        "technical": 35,
+        "riskAdjusted": 48,
         "catalysts": 48,
-        "dataConfidence": 83,
-        "rawDataConfidence": 92
+        "dataConfidence": 82,
+        "rawDataConfidence": 91
       },
       "valuation": {
         "status": "non applicabile",
@@ -3568,8 +3526,8 @@
       "currency": "USD",
       "decision": "ATTENDI",
       "committeeScore": 47,
-      "confidence": 83,
-      "rawConfidenceBeforeCalibration": 92,
+      "confidence": 82,
+      "rawConfidenceBeforeCalibration": 91,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -3586,8 +3544,8 @@
         "technical": 60,
         "riskAdjusted": 34,
         "catalysts": 48,
-        "dataConfidence": 83,
-        "rawDataConfidence": 92
+        "dataConfidence": 82,
+        "rawDataConfidence": 91
       },
       "valuation": {
         "status": "disponibile",
@@ -3679,10 +3637,12 @@
       "positionType": "SPECULATIVA",
       "currentPrice": 2.71,
       "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "price": 2.91,
+        "observedAt": "2026-11-30T17:28:35.000Z",
+        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
+        "evidenceType": "YAHOO_REGULAR_TRADE_META_RESEARCH_ONLY",
+        "feedCount": 1,
+        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
@@ -3691,8 +3651,8 @@
       "currency": "USD",
       "decision": "EVITA",
       "committeeScore": 45,
-      "confidence": 83,
-      "rawConfidenceBeforeCalibration": 92,
+      "confidence": 82,
+      "rawConfidenceBeforeCalibration": 91,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -3709,8 +3669,8 @@
         "technical": 20,
         "riskAdjusted": 0,
         "catalysts": 48,
-        "dataConfidence": 83,
-        "rawDataConfidence": 92
+        "dataConfidence": 82,
+        "rawDataConfidence": 91
       },
       "valuation": {
         "status": "non applicabile",
@@ -3775,11 +3735,6 @@
             "requiredMin": 78
           },
           {
-            "code": "CONFIDENCE_BELOW_72",
-            "actual": 71,
-            "requiredMin": 72
-          },
-          {
             "code": "VALUATION_BELOW_55",
             "actual": 40,
             "requiredMin": 55
@@ -3796,22 +3751,17 @@
       },
       "strategyResearch": null,
       "etfEconomics": null,
-      "symbol": "MC",
-      "name": "LVMH Moet Hennessy Louis Vuitton SE",
+      "symbol": "SIE",
+      "name": "Siemens AG",
       "assetClass": "Azioni",
       "sector": "Azioni",
       "positionType": "GROWTH",
-      "currentPrice": 400.95,
+      "currentPrice": 252.9,
       "priceEvidence": {
-        "price": 397.4,
-        "observedAt": "2026-11-30T08:30:46.000Z",
-        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
-        "evidenceType": "YAHOO_WORLD_REGULAR_TRADE_RESEARCH_ONLY",
-        "feedCount": 1,
-        "exchangeMic": "XPAR",
-        "currency": "EUR",
-        "exactMicExecutionVerified": false,
-        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
+        "observedAt": null,
+        "source": null,
+        "price": null,
+        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
@@ -3820,8 +3770,8 @@
       "currency": "EUR",
       "decision": "ATTENDI",
       "committeeScore": 45,
-      "confidence": 71,
-      "rawConfidenceBeforeCalibration": 79,
+      "confidence": 80,
+      "rawConfidenceBeforeCalibration": 89,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -3830,16 +3780,16 @@
       },
       "riskScore": 58,
       "terminalDecision": "ATTENDI",
-      "maxWeightPercent": 5,
+      "maxWeightPercent": 6,
       "scorecard": {
         "fundamental": 43,
         "quality": 43,
         "valuation": 40,
-        "technical": 41,
+        "technical": 36,
         "riskAdjusted": 42,
         "catalysts": 48,
-        "dataConfidence": 71,
-        "rawDataConfidence": 79
+        "dataConfidence": 80,
+        "rawDataConfidence": 89
       },
       "valuation": {
         "status": "dati insufficienti",
@@ -3885,6 +3835,116 @@
     },
     {
       "rank": 20,
+      "buyGapEvidence": {
+        "scope": "RESEARCH_RULES_ONLY",
+        "status": "NOT_QUALIFIED",
+        "gaps": [
+          {
+            "code": "COMMITTEE_SCORE_BELOW_78",
+            "actual": 45,
+            "requiredMin": 78
+          },
+          {
+            "code": "VALUATION_BELOW_55",
+            "actual": 40,
+            "requiredMin": 55
+          },
+          {
+            "code": "TERMINAL_NOT_ACCUMULA",
+            "actual": "ATTENDI",
+            "required": "ACCUMULA"
+          }
+        ],
+        "paperExecutionEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "strategyResearch": null,
+      "etfEconomics": null,
+      "symbol": "MC",
+      "name": "LVMH Moet Hennessy Louis Vuitton SE",
+      "assetClass": "Azioni",
+      "sector": "Azioni",
+      "positionType": "GROWTH",
+      "currentPrice": 395.75,
+      "priceEvidence": {
+        "observedAt": null,
+        "source": null,
+        "price": null,
+        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "executionEligible": false,
+        "paperCertificationEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "currency": "EUR",
+      "decision": "ATTENDI",
+      "committeeScore": 45,
+      "confidence": 80,
+      "rawConfidenceBeforeCalibration": 89,
+      "calibration": {
+        "horizon": "30d",
+        "state": "INSUFFICIENT",
+        "multiplier": 0.9,
+        "evidenceMature": false
+      },
+      "riskScore": 58,
+      "terminalDecision": "ATTENDI",
+      "maxWeightPercent": 6,
+      "scorecard": {
+        "fundamental": 42,
+        "quality": 42,
+        "valuation": 40,
+        "technical": 34,
+        "riskAdjusted": 42,
+        "catalysts": 48,
+        "dataConfidence": 80,
+        "rawDataConfidence": 89
+      },
+      "valuation": {
+        "status": "dati insufficienti",
+        "fairValueLow": null,
+        "fairValueBase": null,
+        "fairValueHigh": null,
+        "upsideBasePercent": null,
+        "confidence": null
+      },
+      "catalyst": {
+        "score": 48,
+        "matchedEvents": 0,
+        "recentEvents": 0,
+        "evidence": [],
+        "sourceUrls": [],
+        "researchMentions": 0,
+        "unverifiedMentions": 0,
+        "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
+        "executionEligible": false
+      },
+      "entryPlan": {
+        "orderMode": "NESSUN ORDINE",
+        "maxEntryPrice": null,
+        "firstTranchePercent": 0,
+        "firstTrancheEuro": 0,
+        "fairValueBase": null,
+        "fairValueHigh": null
+      },
+      "bullCase": [],
+      "bearCase": [
+        "Nessun BUY automatico da quotazioni mondiali prive di fondamentali primari."
+      ],
+      "invalidation": [
+        "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
+        "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
+        "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
+      ],
+      "reviewTriggers": [
+        "Trimestrale, guidance o filing societario rilevante.",
+        "Shock macro/geopolitico che modifica tassi, energia o premio per il rischio.",
+        "Movimento prezzo >8% o variazione Fenice Score >8 punti."
+      ]
+    },
+    {
+      "rank": 21,
       "buyGapEvidence": {
         "scope": "RESEARCH_RULES_ONLY",
         "status": "NOT_QUALIFIED",
@@ -3940,10 +4000,12 @@
       "positionType": "CORE",
       "currentPrice": 358.54,
       "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "price": 353.205,
+        "observedAt": "2026-11-30T17:28:42.000Z",
+        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
+        "evidenceType": "YAHOO_REGULAR_TRADE_META_RESEARCH_ONLY",
+        "feedCount": 1,
+        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
@@ -3952,8 +4014,8 @@
       "currency": "USD",
       "decision": "ATTENDI",
       "committeeScore": 44,
-      "confidence": 83,
-      "rawConfidenceBeforeCalibration": 92,
+      "confidence": 82,
+      "rawConfidenceBeforeCalibration": 91,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -3970,8 +4032,8 @@
         "technical": 76,
         "riskAdjusted": 50,
         "catalysts": 48,
-        "dataConfidence": 83,
-        "rawDataConfidence": 92
+        "dataConfidence": 82,
+        "rawDataConfidence": 91
       },
       "valuation": {
         "status": "disponibile",
@@ -4015,126 +4077,6 @@
         "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
         "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
         "Nessun ingresso finché il margine di sicurezza di valutazione non migliora."
-      ],
-      "reviewTriggers": [
-        "Trimestrale, guidance o filing societario rilevante.",
-        "Shock macro/geopolitico che modifica tassi, energia o premio per il rischio.",
-        "Movimento prezzo >8% o variazione Fenice Score >8 punti."
-      ]
-    },
-    {
-      "rank": 21,
-      "buyGapEvidence": {
-        "scope": "RESEARCH_RULES_ONLY",
-        "status": "NOT_QUALIFIED",
-        "gaps": [
-          {
-            "code": "COMMITTEE_SCORE_BELOW_78",
-            "actual": 43,
-            "requiredMin": 78
-          },
-          {
-            "code": "CONFIDENCE_BELOW_72",
-            "actual": 71,
-            "requiredMin": 72
-          },
-          {
-            "code": "VALUATION_BELOW_55",
-            "actual": 40,
-            "requiredMin": 55
-          },
-          {
-            "code": "TERMINAL_NOT_ACCUMULA",
-            "actual": "ATTENDI",
-            "required": "ACCUMULA"
-          }
-        ],
-        "paperExecutionEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "strategyResearch": null,
-      "etfEconomics": null,
-      "symbol": "SIE",
-      "name": "Siemens AG",
-      "assetClass": "Azioni",
-      "sector": "Azioni",
-      "positionType": "GROWTH",
-      "currentPrice": 252.6,
-      "priceEvidence": {
-        "price": 255.25,
-        "observedAt": "2026-11-30T08:30:47.000Z",
-        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
-        "evidenceType": "YAHOO_WORLD_REGULAR_TRADE_RESEARCH_ONLY",
-        "feedCount": 1,
-        "exchangeMic": "XETR",
-        "currency": "EUR",
-        "exactMicExecutionVerified": false,
-        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
-        "executionEligible": false,
-        "paperCertificationEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "currency": "EUR",
-      "decision": "ATTENDI",
-      "committeeScore": 43,
-      "confidence": 71,
-      "rawConfidenceBeforeCalibration": 79,
-      "calibration": {
-        "horizon": "30d",
-        "state": "INSUFFICIENT",
-        "multiplier": 0.9,
-        "evidenceMature": false
-      },
-      "riskScore": 58,
-      "terminalDecision": "ATTENDI",
-      "maxWeightPercent": 5,
-      "scorecard": {
-        "fundamental": 39,
-        "quality": 39,
-        "valuation": 40,
-        "technical": 35,
-        "riskAdjusted": 42,
-        "catalysts": 48,
-        "dataConfidence": 71,
-        "rawDataConfidence": 79
-      },
-      "valuation": {
-        "status": "dati insufficienti",
-        "fairValueLow": null,
-        "fairValueBase": null,
-        "fairValueHigh": null,
-        "upsideBasePercent": null,
-        "confidence": null
-      },
-      "catalyst": {
-        "score": 48,
-        "matchedEvents": 0,
-        "recentEvents": 0,
-        "evidence": [],
-        "sourceUrls": [],
-        "researchMentions": 0,
-        "unverifiedMentions": 0,
-        "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
-        "executionEligible": false
-      },
-      "entryPlan": {
-        "orderMode": "NESSUN ORDINE",
-        "maxEntryPrice": null,
-        "firstTranchePercent": 0,
-        "firstTrancheEuro": 0,
-        "fairValueBase": null,
-        "fairValueHigh": null
-      },
-      "bullCase": [],
-      "bearCase": [
-        "Nessun BUY automatico da quotazioni mondiali prive di fondamentali primari."
-      ],
-      "invalidation": [
-        "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
-        "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
-        "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
       ],
       "reviewTriggers": [
         "Trimestrale, guidance o filing societario rilevante.",
@@ -4194,10 +4136,12 @@
       "positionType": "GROWTH",
       "currentPrice": 334.4,
       "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "price": 332.826,
+        "observedAt": "2026-11-30T17:28:41.000Z",
+        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
+        "evidenceType": "YAHOO_REGULAR_TRADE_META_RESEARCH_ONLY",
+        "feedCount": 1,
+        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
@@ -4206,8 +4150,8 @@
       "currency": "USD",
       "decision": "ATTENDI",
       "committeeScore": 42,
-      "confidence": 83,
-      "rawConfidenceBeforeCalibration": 92,
+      "confidence": 82,
+      "rawConfidenceBeforeCalibration": 91,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -4218,14 +4162,14 @@
       "terminalDecision": "EVITA",
       "maxWeightPercent": 6,
       "scorecard": {
-        "fundamental": 31,
-        "quality": 31,
+        "fundamental": 32,
+        "quality": 32,
         "valuation": 50,
         "technical": 21,
         "riskAdjusted": 44,
         "catalysts": 48,
-        "dataConfidence": 83,
-        "rawDataConfidence": 92
+        "dataConfidence": 82,
+        "rawDataConfidence": 91
       },
       "valuation": {
         "status": "non applicabile",
@@ -4279,11 +4223,6 @@
             "requiredMin": 78
           },
           {
-            "code": "RISK_ABOVE_58",
-            "actual": 63,
-            "requiredMax": 58
-          },
-          {
             "code": "VALUATION_BELOW_55",
             "actual": 40,
             "requiredMin": 55
@@ -4300,12 +4239,12 @@
       },
       "strategyResearch": null,
       "etfEconomics": null,
-      "symbol": "PETR4",
-      "name": "Petroleo Brasileiro S.A. Petrobras",
+      "symbol": "HSBA",
+      "name": "HSBC Holdings",
       "assetClass": "Azioni",
       "sector": "Azioni",
       "positionType": "GROWTH",
-      "currentPrice": 42.14,
+      "currentPrice": 12.59,
       "priceEvidence": {
         "observedAt": null,
         "source": null,
@@ -4316,29 +4255,29 @@
         "brokerSubmissionAllowed": false,
         "liveTradingAllowed": false
       },
-      "currency": "BRL",
+      "currency": "GBP",
       "decision": "ATTENDI",
       "committeeScore": 42,
-      "confidence": 75,
-      "rawConfidenceBeforeCalibration": 83,
+      "confidence": 80,
+      "rawConfidenceBeforeCalibration": 89,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
         "multiplier": 0.9,
         "evidenceMature": false
       },
-      "riskScore": 63,
+      "riskScore": 56,
       "terminalDecision": "ATTENDI",
       "maxWeightPercent": 6,
       "scorecard": {
         "fundamental": 37,
         "quality": 37,
         "valuation": 40,
-        "technical": 34,
-        "riskAdjusted": 37,
+        "technical": 25,
+        "riskAdjusted": 44,
         "catalysts": 48,
-        "dataConfidence": 75,
-        "rawDataConfidence": 83
+        "dataConfidence": 80,
+        "rawDataConfidence": 89
       },
       "valuation": {
         "status": "dati insufficienti",
@@ -4390,6 +4329,126 @@
         "gaps": [
           {
             "code": "COMMITTEE_SCORE_BELOW_78",
+            "actual": 42,
+            "requiredMin": 78
+          },
+          {
+            "code": "RISK_ABOVE_58",
+            "actual": 63,
+            "requiredMax": 58
+          },
+          {
+            "code": "VALUATION_BELOW_55",
+            "actual": 40,
+            "requiredMin": 55
+          },
+          {
+            "code": "TERMINAL_NOT_ACCUMULA",
+            "actual": "ATTENDI",
+            "required": "ACCUMULA"
+          }
+        ],
+        "paperExecutionEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "strategyResearch": null,
+      "etfEconomics": null,
+      "symbol": "PETR4",
+      "name": "Petroleo Brasileiro S.A. Petrobras",
+      "assetClass": "Azioni",
+      "sector": "Azioni",
+      "positionType": "GROWTH",
+      "currentPrice": 42.14,
+      "priceEvidence": {
+        "price": 41.54,
+        "observedAt": "2026-11-30T17:13:40.000Z",
+        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
+        "evidenceType": "YAHOO_WORLD_REGULAR_TRADE_RESEARCH_ONLY",
+        "feedCount": 1,
+        "exchangeMic": "BVMF",
+        "currency": "BRL",
+        "exactMicExecutionVerified": false,
+        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
+        "executionEligible": false,
+        "paperCertificationEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "currency": "BRL",
+      "decision": "ATTENDI",
+      "committeeScore": 42,
+      "confidence": 73,
+      "rawConfidenceBeforeCalibration": 81,
+      "calibration": {
+        "horizon": "30d",
+        "state": "INSUFFICIENT",
+        "multiplier": 0.9,
+        "evidenceMature": false
+      },
+      "riskScore": 63,
+      "terminalDecision": "ATTENDI",
+      "maxWeightPercent": 5,
+      "scorecard": {
+        "fundamental": 39,
+        "quality": 39,
+        "valuation": 40,
+        "technical": 34,
+        "riskAdjusted": 37,
+        "catalysts": 48,
+        "dataConfidence": 73,
+        "rawDataConfidence": 81
+      },
+      "valuation": {
+        "status": "dati insufficienti",
+        "fairValueLow": null,
+        "fairValueBase": null,
+        "fairValueHigh": null,
+        "upsideBasePercent": null,
+        "confidence": null
+      },
+      "catalyst": {
+        "score": 48,
+        "matchedEvents": 0,
+        "recentEvents": 0,
+        "evidence": [],
+        "sourceUrls": [],
+        "researchMentions": 0,
+        "unverifiedMentions": 0,
+        "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
+        "executionEligible": false
+      },
+      "entryPlan": {
+        "orderMode": "NESSUN ORDINE",
+        "maxEntryPrice": null,
+        "firstTranchePercent": 0,
+        "firstTrancheEuro": 0,
+        "fairValueBase": null,
+        "fairValueHigh": null
+      },
+      "bullCase": [],
+      "bearCase": [
+        "Nessun BUY automatico da quotazioni mondiali prive di fondamentali primari."
+      ],
+      "invalidation": [
+        "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
+        "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
+        "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
+      ],
+      "reviewTriggers": [
+        "Trimestrale, guidance o filing societario rilevante.",
+        "Shock macro/geopolitico che modifica tassi, energia o premio per il rischio.",
+        "Movimento prezzo >8% o variazione Fenice Score >8 punti."
+      ]
+    },
+    {
+      "rank": 25,
+      "buyGapEvidence": {
+        "scope": "RESEARCH_RULES_ONLY",
+        "status": "NOT_QUALIFIED",
+        "gaps": [
+          {
+            "code": "COMMITTEE_SCORE_BELOW_78",
             "actual": 41,
             "requiredMin": 78
           },
@@ -4422,10 +4481,12 @@
       "positionType": "SPECULATIVA",
       "currentPrice": 42.37,
       "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "price": 42.69,
+        "observedAt": "2026-11-30T17:28:28.000Z",
+        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
+        "evidenceType": "YAHOO_REGULAR_TRADE_META_RESEARCH_ONLY",
+        "feedCount": 1,
+        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
@@ -4434,8 +4495,8 @@
       "currency": "USD",
       "decision": "EVITA",
       "committeeScore": 41,
-      "confidence": 81,
-      "rawConfidenceBeforeCalibration": 90,
+      "confidence": 79,
+      "rawConfidenceBeforeCalibration": 88,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -4452,8 +4513,8 @@
         "technical": 10,
         "riskAdjusted": 4,
         "catalysts": 48,
-        "dataConfidence": 81,
-        "rawDataConfidence": 90
+        "dataConfidence": 79,
+        "rawDataConfidence": 88
       },
       "valuation": {
         "status": "non applicabile",
@@ -4469,8 +4530,8 @@
         "recentEvents": 0,
         "evidence": [],
         "sourceUrls": [],
-        "researchMentions": 0,
-        "unverifiedMentions": 0,
+        "researchMentions": 2,
+        "unverifiedMentions": 2,
         "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
         "executionEligible": false
       },
@@ -4505,7 +4566,7 @@
       ]
     },
     {
-      "rank": 25,
+      "rank": 26,
       "buyGapEvidence": {
         "scope": "RESEARCH_RULES_ONLY",
         "status": "NOT_QUALIFIED",
@@ -4544,10 +4605,12 @@
       "positionType": "GROWTH",
       "currentPrice": 0.178,
       "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "price": 0.1724,
+        "observedAt": "2026-11-30T17:24:31.000Z",
+        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
+        "evidenceType": "YAHOO_REGULAR_TRADE_META_RESEARCH_ONLY",
+        "feedCount": 1,
+        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
@@ -4556,8 +4619,8 @@
       "currency": "USD",
       "decision": "EVITA",
       "committeeScore": 40,
-      "confidence": 81,
-      "rawConfidenceBeforeCalibration": 90,
+      "confidence": 79,
+      "rawConfidenceBeforeCalibration": 88,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -4574,8 +4637,8 @@
         "technical": 3,
         "riskAdjusted": 0,
         "catalysts": 48,
-        "dataConfidence": 81,
-        "rawDataConfidence": 90
+        "dataConfidence": 79,
+        "rawDataConfidence": 88
       },
       "valuation": {
         "status": "dati insufficienti",
@@ -4616,126 +4679,6 @@
       "invalidation": [
         "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
         "Aumento ulteriore di volatilità/drawdown oltre i guardrail Fenice.",
-        "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
-      ],
-      "reviewTriggers": [
-        "Trimestrale, guidance o filing societario rilevante.",
-        "Shock macro/geopolitico che modifica tassi, energia o premio per il rischio.",
-        "Movimento prezzo >8% o variazione Fenice Score >8 punti."
-      ]
-    },
-    {
-      "rank": 26,
-      "buyGapEvidence": {
-        "scope": "RESEARCH_RULES_ONLY",
-        "status": "NOT_QUALIFIED",
-        "gaps": [
-          {
-            "code": "COMMITTEE_SCORE_BELOW_78",
-            "actual": 40,
-            "requiredMin": 78
-          },
-          {
-            "code": "CONFIDENCE_BELOW_72",
-            "actual": 71,
-            "requiredMin": 72
-          },
-          {
-            "code": "VALUATION_BELOW_55",
-            "actual": 40,
-            "requiredMin": 55
-          },
-          {
-            "code": "TERMINAL_NOT_ACCUMULA",
-            "actual": "ATTENDI",
-            "required": "ACCUMULA"
-          }
-        ],
-        "paperExecutionEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "strategyResearch": null,
-      "etfEconomics": null,
-      "symbol": "HSBA",
-      "name": "HSBC Holdings",
-      "assetClass": "Azioni",
-      "sector": "Azioni",
-      "positionType": "GROWTH",
-      "currentPrice": 12.69,
-      "priceEvidence": {
-        "price": 12.713,
-        "observedAt": "2026-11-30T08:30:42.000Z",
-        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
-        "evidenceType": "YAHOO_WORLD_REGULAR_TRADE_RESEARCH_ONLY",
-        "feedCount": 1,
-        "exchangeMic": "XLON",
-        "currency": "GBP",
-        "exactMicExecutionVerified": false,
-        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
-        "executionEligible": false,
-        "paperCertificationEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "currency": "GBP",
-      "decision": "ATTENDI",
-      "committeeScore": 40,
-      "confidence": 71,
-      "rawConfidenceBeforeCalibration": 79,
-      "calibration": {
-        "horizon": "30d",
-        "state": "INSUFFICIENT",
-        "multiplier": 0.9,
-        "evidenceMature": false
-      },
-      "riskScore": 56,
-      "terminalDecision": "ATTENDI",
-      "maxWeightPercent": 5,
-      "scorecard": {
-        "fundamental": 33,
-        "quality": 33,
-        "valuation": 40,
-        "technical": 25,
-        "riskAdjusted": 44,
-        "catalysts": 48,
-        "dataConfidence": 71,
-        "rawDataConfidence": 79
-      },
-      "valuation": {
-        "status": "dati insufficienti",
-        "fairValueLow": null,
-        "fairValueBase": null,
-        "fairValueHigh": null,
-        "upsideBasePercent": null,
-        "confidence": null
-      },
-      "catalyst": {
-        "score": 48,
-        "matchedEvents": 0,
-        "recentEvents": 0,
-        "evidence": [],
-        "sourceUrls": [],
-        "researchMentions": 0,
-        "unverifiedMentions": 0,
-        "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
-        "executionEligible": false
-      },
-      "entryPlan": {
-        "orderMode": "NESSUN ORDINE",
-        "maxEntryPrice": null,
-        "firstTranchePercent": 0,
-        "firstTrancheEuro": 0,
-        "fairValueBase": null,
-        "fairValueHigh": null
-      },
-      "bullCase": [],
-      "bearCase": [
-        "Nessun BUY automatico da quotazioni mondiali prive di fondamentali primari."
-      ],
-      "invalidation": [
-        "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
-        "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
         "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
       ],
       "reviewTriggers": [
@@ -4789,10 +4732,12 @@
       "positionType": "GROWTH",
       "currentPrice": 492.85,
       "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "price": 490.95,
+        "observedAt": "2026-11-30T17:28:41.000Z",
+        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
+        "evidenceType": "YAHOO_REGULAR_TRADE_META_RESEARCH_ONLY",
+        "feedCount": 1,
+        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
@@ -4801,8 +4746,8 @@
       "currency": "USD",
       "decision": "ATTENDI",
       "committeeScore": 39,
-      "confidence": 83,
-      "rawConfidenceBeforeCalibration": 92,
+      "confidence": 82,
+      "rawConfidenceBeforeCalibration": 91,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -4819,8 +4764,8 @@
         "technical": 52,
         "riskAdjusted": 40,
         "catalysts": 48,
-        "dataConfidence": 83,
-        "rawDataConfidence": 92
+        "dataConfidence": 82,
+        "rawDataConfidence": 91
       },
       "valuation": {
         "status": "disponibile",
@@ -4916,10 +4861,12 @@
       "positionType": "GROWTH",
       "currentPrice": 150.49,
       "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "price": 151.89,
+        "observedAt": "2026-11-30T17:28:41.000Z",
+        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
+        "evidenceType": "YAHOO_REGULAR_TRADE_META_RESEARCH_ONLY",
+        "feedCount": 1,
+        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
@@ -4928,8 +4875,8 @@
       "currency": "USD",
       "decision": "EVITA",
       "committeeScore": 39,
-      "confidence": 83,
-      "rawConfidenceBeforeCalibration": 92,
+      "confidence": 82,
+      "rawConfidenceBeforeCalibration": 91,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -4946,8 +4893,8 @@
         "technical": 8,
         "riskAdjusted": 0,
         "catalysts": 48,
-        "dataConfidence": 83,
-        "rawDataConfidence": 92
+        "dataConfidence": 82,
+        "rawDataConfidence": 91
       },
       "valuation": {
         "status": "disponibile",
@@ -4963,8 +4910,8 @@
         "recentEvents": 0,
         "evidence": [],
         "sourceUrls": [],
-        "researchMentions": 2,
-        "unverifiedMentions": 2,
+        "researchMentions": 1,
+        "unverifiedMentions": 1,
         "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
         "executionEligible": false
       },
@@ -5040,10 +4987,12 @@
       "positionType": "SPECULATIVA",
       "currentPrice": 10.32,
       "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "price": 10.225,
+        "observedAt": "2026-11-30T17:28:31.000Z",
+        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
+        "evidenceType": "YAHOO_REGULAR_TRADE_META_RESEARCH_ONLY",
+        "feedCount": 1,
+        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
@@ -5052,8 +5001,8 @@
       "currency": "USD",
       "decision": "EVITA",
       "committeeScore": 38,
-      "confidence": 81,
-      "rawConfidenceBeforeCalibration": 90,
+      "confidence": 79,
+      "rawConfidenceBeforeCalibration": 88,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -5070,8 +5019,8 @@
         "technical": 10,
         "riskAdjusted": 0,
         "catalysts": 48,
-        "dataConfidence": 81,
-        "rawDataConfidence": 90
+        "dataConfidence": 79,
+        "rawDataConfidence": 88
       },
       "valuation": {
         "status": "non applicabile",
@@ -5124,122 +5073,6 @@
     },
     {
       "rank": 30,
-      "buyGapEvidence": {
-        "scope": "RESEARCH_RULES_ONLY",
-        "status": "NOT_QUALIFIED",
-        "gaps": [
-          {
-            "code": "COMMITTEE_SCORE_BELOW_78",
-            "actual": 36,
-            "requiredMin": 78
-          },
-          {
-            "code": "RISK_ABOVE_58",
-            "actual": 68,
-            "requiredMax": 58
-          },
-          {
-            "code": "VALUATION_BELOW_55",
-            "actual": 40,
-            "requiredMin": 55
-          },
-          {
-            "code": "TERMINAL_NOT_ACCUMULA",
-            "actual": "ATTENDI",
-            "required": "ACCUMULA"
-          }
-        ],
-        "paperExecutionEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "strategyResearch": null,
-      "etfEconomics": null,
-      "symbol": "0700",
-      "name": "Tencent Holdings",
-      "assetClass": "Azioni",
-      "sector": "Azioni",
-      "positionType": "GROWTH",
-      "currentPrice": 359.2,
-      "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
-        "executionEligible": false,
-        "paperCertificationEligible": false,
-        "brokerSubmissionAllowed": false,
-        "liveTradingAllowed": false
-      },
-      "currency": "HKD",
-      "decision": "ATTENDI",
-      "committeeScore": 36,
-      "confidence": 78,
-      "rawConfidenceBeforeCalibration": 87,
-      "calibration": {
-        "horizon": "30d",
-        "state": "INSUFFICIENT",
-        "multiplier": 0.9,
-        "evidenceMature": false
-      },
-      "riskScore": 68,
-      "terminalDecision": "ATTENDI",
-      "maxWeightPercent": 4.5,
-      "scorecard": {
-        "fundamental": 28,
-        "quality": 28,
-        "valuation": 40,
-        "technical": 19,
-        "riskAdjusted": 32,
-        "catalysts": 48,
-        "dataConfidence": 78,
-        "rawDataConfidence": 87
-      },
-      "valuation": {
-        "status": "dati insufficienti",
-        "fairValueLow": null,
-        "fairValueBase": null,
-        "fairValueHigh": null,
-        "upsideBasePercent": null,
-        "confidence": null
-      },
-      "catalyst": {
-        "score": 48,
-        "matchedEvents": 0,
-        "recentEvents": 0,
-        "evidence": [],
-        "sourceUrls": [],
-        "researchMentions": 0,
-        "unverifiedMentions": 0,
-        "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
-        "executionEligible": false
-      },
-      "entryPlan": {
-        "orderMode": "NESSUN ORDINE",
-        "maxEntryPrice": null,
-        "firstTranchePercent": 0,
-        "firstTrancheEuro": 0,
-        "fairValueBase": null,
-        "fairValueHigh": null
-      },
-      "bullCase": [],
-      "bearCase": [
-        "Rischio quantitativo elevato (68/100).",
-        "Nessun BUY automatico da quotazioni mondiali prive di fondamentali primari."
-      ],
-      "invalidation": [
-        "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
-        "Aumento ulteriore di volatilità/drawdown oltre i guardrail Fenice.",
-        "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
-      ],
-      "reviewTriggers": [
-        "Trimestrale, guidance o filing societario rilevante.",
-        "Shock macro/geopolitico che modifica tassi, energia o premio per il rischio.",
-        "Movimento prezzo >8% o variazione Fenice Score >8 punti."
-      ]
-    },
-    {
-      "rank": 31,
       "buyGapEvidence": {
         "scope": "RESEARCH_RULES_ONLY",
         "status": "NOT_QUALIFIED",
@@ -5300,10 +5133,12 @@
       "positionType": "GROWTH",
       "currentPrice": 274.96,
       "priceEvidence": {
-        "observedAt": null,
-        "source": null,
-        "price": null,
-        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "price": 291.58,
+        "observedAt": "2026-11-30T17:28:42.000Z",
+        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
+        "evidenceType": "YAHOO_REGULAR_TRADE_META_RESEARCH_ONLY",
+        "feedCount": 1,
+        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
@@ -5312,8 +5147,8 @@
       "currency": "USD",
       "decision": "ATTENDI",
       "committeeScore": 35,
-      "confidence": 83,
-      "rawConfidenceBeforeCalibration": 92,
+      "confidence": 82,
+      "rawConfidenceBeforeCalibration": 91,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -5330,8 +5165,8 @@
         "technical": 18,
         "riskAdjusted": 37,
         "catalysts": 48,
-        "dataConfidence": 83,
-        "rawDataConfidence": 92
+        "dataConfidence": 82,
+        "rawDataConfidence": 91
       },
       "valuation": {
         "status": "disponibile",
@@ -5375,6 +5210,122 @@
         "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
         "Rottura persistente del profilo rischio/rendimento rispetto alle alternative globali.",
         "Nessun ingresso finché il margine di sicurezza di valutazione non migliora."
+      ],
+      "reviewTriggers": [
+        "Trimestrale, guidance o filing societario rilevante.",
+        "Shock macro/geopolitico che modifica tassi, energia o premio per il rischio.",
+        "Movimento prezzo >8% o variazione Fenice Score >8 punti."
+      ]
+    },
+    {
+      "rank": 31,
+      "buyGapEvidence": {
+        "scope": "RESEARCH_RULES_ONLY",
+        "status": "NOT_QUALIFIED",
+        "gaps": [
+          {
+            "code": "COMMITTEE_SCORE_BELOW_78",
+            "actual": 35,
+            "requiredMin": 78
+          },
+          {
+            "code": "RISK_ABOVE_58",
+            "actual": 68,
+            "requiredMax": 58
+          },
+          {
+            "code": "VALUATION_BELOW_55",
+            "actual": 40,
+            "requiredMin": 55
+          },
+          {
+            "code": "TERMINAL_NOT_ACCUMULA",
+            "actual": "ATTENDI",
+            "required": "ACCUMULA"
+          }
+        ],
+        "paperExecutionEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "strategyResearch": null,
+      "etfEconomics": null,
+      "symbol": "0700",
+      "name": "Tencent Holdings",
+      "assetClass": "Azioni",
+      "sector": "Azioni",
+      "positionType": "GROWTH",
+      "currentPrice": 352,
+      "priceEvidence": {
+        "observedAt": null,
+        "source": null,
+        "price": null,
+        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
+        "executionEligible": false,
+        "paperCertificationEligible": false,
+        "brokerSubmissionAllowed": false,
+        "liveTradingAllowed": false
+      },
+      "currency": "HKD",
+      "decision": "ATTENDI",
+      "committeeScore": 35,
+      "confidence": 73,
+      "rawConfidenceBeforeCalibration": 81,
+      "calibration": {
+        "horizon": "30d",
+        "state": "INSUFFICIENT",
+        "multiplier": 0.9,
+        "evidenceMature": false
+      },
+      "riskScore": 68,
+      "terminalDecision": "ATTENDI",
+      "maxWeightPercent": 3.5,
+      "scorecard": {
+        "fundamental": 27,
+        "quality": 27,
+        "valuation": 40,
+        "technical": 19,
+        "riskAdjusted": 32,
+        "catalysts": 48,
+        "dataConfidence": 73,
+        "rawDataConfidence": 81
+      },
+      "valuation": {
+        "status": "dati insufficienti",
+        "fairValueLow": null,
+        "fairValueBase": null,
+        "fairValueHigh": null,
+        "upsideBasePercent": null,
+        "confidence": null
+      },
+      "catalyst": {
+        "score": 48,
+        "matchedEvents": 0,
+        "recentEvents": 0,
+        "evidence": [],
+        "sourceUrls": [],
+        "researchMentions": 0,
+        "unverifiedMentions": 0,
+        "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
+        "executionEligible": false
+      },
+      "entryPlan": {
+        "orderMode": "NESSUN ORDINE",
+        "maxEntryPrice": null,
+        "firstTranchePercent": 0,
+        "firstTrancheEuro": 0,
+        "fairValueBase": null,
+        "fairValueHigh": null
+      },
+      "bullCase": [],
+      "bearCase": [
+        "Rischio quantitativo elevato (68/100).",
+        "Nessun BUY automatico da quotazioni mondiali prive di fondamentali primari."
+      ],
+      "invalidation": [
+        "Deterioramento strutturale dei fondamentali o revisione significativa della crescita attesa.",
+        "Aumento ulteriore di volatilità/drawdown oltre i guardrail Fenice.",
+        "Riduzione del vantaggio di valutazione o comparsa di un’alternativa con score nettamente superiore."
       ],
       "reviewTriggers": [
         "Trimestrale, guidance o filing societario rilevante.",
@@ -5434,8 +5385,8 @@
       "currency": "USD",
       "decision": "EVITA",
       "committeeScore": 34,
-      "confidence": 85,
-      "rawConfidenceBeforeCalibration": 94,
+      "confidence": 86,
+      "rawConfidenceBeforeCalibration": 95,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -5452,8 +5403,8 @@
         "technical": 23,
         "riskAdjusted": 11,
         "catalysts": 48,
-        "dataConfidence": 85,
-        "rawDataConfidence": 94
+        "dataConfidence": 86,
+        "rawDataConfidence": 95
       },
       "valuation": {
         "status": "non applicabile",
@@ -5505,13 +5456,8 @@
         "gaps": [
           {
             "code": "COMMITTEE_SCORE_BELOW_78",
-            "actual": 32,
+            "actual": 34,
             "requiredMin": 78
-          },
-          {
-            "code": "CONFIDENCE_BELOW_72",
-            "actual": 71,
-            "requiredMin": 72
           },
           {
             "code": "RISK_ABOVE_58",
@@ -5540,17 +5486,12 @@
       "assetClass": "Azioni",
       "sector": "Azioni",
       "positionType": "GROWTH",
-      "currentPrice": 649.87,
+      "currentPrice": 646.15,
       "priceEvidence": {
-        "price": 656.17,
-        "observedAt": "2026-11-30T08:30:45.000Z",
-        "source": "Yahoo Finance chart META regularMarketPrice/regularMarketTime",
-        "evidenceType": "YAHOO_WORLD_REGULAR_TRADE_RESEARCH_ONLY",
-        "feedCount": 1,
-        "exchangeMic": "XJSE",
-        "currency": "ZAR",
-        "exactMicExecutionVerified": false,
-        "referencePriceSemantics": "DAILY_ADJUSTED_CANDLE_CLOSE",
+        "observedAt": null,
+        "source": null,
+        "price": null,
+        "evidenceType": "NO_VERIFIED_REGULAR_TRADE",
         "executionEligible": false,
         "paperCertificationEligible": false,
         "brokerSubmissionAllowed": false,
@@ -5558,9 +5499,9 @@
       },
       "currency": "ZAR",
       "decision": "ATTENDI",
-      "committeeScore": 32,
-      "confidence": 71,
-      "rawConfidenceBeforeCalibration": 79,
+      "committeeScore": 34,
+      "confidence": 80,
+      "rawConfidenceBeforeCalibration": 89,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -5569,16 +5510,16 @@
       },
       "riskScore": 75,
       "terminalDecision": "ATTENDI",
-      "maxWeightPercent": 3.5,
+      "maxWeightPercent": 4.5,
       "scorecard": {
-        "fundamental": 22,
-        "quality": 22,
+        "fundamental": 26,
+        "quality": 26,
         "valuation": 40,
         "technical": 18,
         "riskAdjusted": 25,
         "catalysts": 48,
-        "dataConfidence": 71,
-        "rawDataConfidence": 79
+        "dataConfidence": 80,
+        "rawDataConfidence": 89
       },
       "valuation": {
         "status": "dati insufficienti",
@@ -5675,8 +5616,8 @@
       "currency": "USD",
       "decision": "EVITA",
       "committeeScore": 30,
-      "confidence": 85,
-      "rawConfidenceBeforeCalibration": 94,
+      "confidence": 86,
+      "rawConfidenceBeforeCalibration": 95,
       "calibration": {
         "horizon": "30d",
         "state": "INSUFFICIENT",
@@ -5687,14 +5628,14 @@
       "terminalDecision": "EVITA",
       "maxWeightPercent": 4.5,
       "scorecard": {
-        "fundamental": 16,
-        "quality": 16,
+        "fundamental": 15,
+        "quality": 15,
         "valuation": 50,
         "technical": 20,
         "riskAdjusted": 2,
         "catalysts": 48,
-        "dataConfidence": 85,
-        "rawDataConfidence": 94
+        "dataConfidence": 86,
+        "rawDataConfidence": 95
       },
       "valuation": {
         "status": "non applicabile",
@@ -5710,8 +5651,8 @@
         "recentEvents": 0,
         "evidence": [],
         "sourceUrls": [],
-        "researchMentions": 2,
-        "unverifiedMentions": 2,
+        "researchMentions": 0,
+        "unverifiedMentions": 0,
         "policy": "Solo eventi primari recenti, associati direttamente al ticker e verificabili da URL ufficiale possono incrementare lo score. Le notizie restano research-only.",
         "executionEligible": false
       },
@@ -5740,12 +5681,11 @@
     }
   ],
   "warnings": [
-    "Regime Fenice: NEUTRALE (stress 49/100).",
+    "Regime Fenice: CAUTO (stress 72/100).",
     "Le società private e i mercati non regolamentati non possono essere coperti integralmente da sole fonti gratuite.",
     "Ogni segnale emergente richiede verifica umana: il motore non esegue compravendite.",
-    "1 strumenti richiedono attenzione per dispersione prezzi o presenza di outlier tra fonti indipendenti.",
+    "2 strumenti richiedono attenzione per dispersione prezzi o presenza di outlier tra fonti indipendenti.",
     "13 osservazioni di mercato stale o senza timestamp escluse dalla validazione.",
-    "GDELT è temporaneamente limitato; notizie e rischi continuano a essere coperti dalle altre fonti operative.",
     "Copertura DCF ancora limitata al 42%.",
     "Calibrazione previsionale non ancora matura: confidenza ridotta in modo conservativo."
   ]
