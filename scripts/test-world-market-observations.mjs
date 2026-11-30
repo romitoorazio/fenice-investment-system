@@ -75,4 +75,42 @@ const duplicate = await run((kind, params) => kind === "market_state"
 assert.equal(duplicate.records.XMIL.state, "UNVERIFIED");
 assert.equal(duplicate.records.XMIL.exactMicState, false);
 assert.equal((await run(request, null, { ...catalogue, generatedAt: "2026-10-01T00:00:00.000Z" })).quoteRequests, 0);
+// The coverage must count exact identities, not request totals or array positions.
+assert.equal(first.coverage.references, 7);
+assert.equal(first.coverage.attempted, 4);
+assert.equal(second.coverage.attempted, 6);
+assert.equal(second.coverage.qualifiedPaper, 0);
+assert.equal(second.coverage.candidates, 0);
+const sample = { ...catalogue,
+  generatedAt: new Date(instant).toISOString(),
+  venues: { XMIL: { country: "IT", operatingMic: "XMIL" } },
+  references: ["AAA", "BBB", "CCC", "AAA"].map(ticker => ({
+    mic: "XMIL", venueCountry: "IT", ticker, currency: "EUR", referenceOnly: true, paperAllowed: false,
+  })),
+};
+const sampled = [];
+const sampleRequest = (kind, params) => {
+  if (kind === "market_state") return [{ code: "XMIL", is_market_open: true }];
+  const symbol = params.get("symbol");
+  sampled.push(symbol);
+  return { symbol, currency: "EUR", mic_code: "XMIL", timestamp: now() / 1000, close: 123.4567 };
+};
+const a = await run(sampleRequest, null, sample);
+instant += 3_600_000;
+const b = await run(sampleRequest, a, { ...sample, references: [...sample.references].reverse() });
+instant += 3_600_000;
+const c = await run(sampleRequest, b, sample);
+assert.deepEqual(new Set(sampled), new Set(["AAA", "BBB", "CCC"]));
+assert.equal(c.coverage.references, 3);
+assert.equal(c.coverage.attempted, 3);
+assert.equal(c.coverage.freshRightsUnverified, 3);
+assert.equal(c.records.XMIL.scanCoverage.attempted, 3);
+assert(Object.values(c.scanHistory).every(item =>
+  Object.keys(item).sort().join(",") === "attemptedAt,status"));
+assert(!JSON.stringify(c).includes("123.4567"));
+const expired = await run(sampleRequest, c, { ...sample, generatedAt: "2026-10-01T00:00:00.000Z" });
+assert.equal(expired.coverage.references, 0);
+assert.equal(expired.coverage.attempted, 0);
+assert.deepEqual(expired.scanHistory, {});
+
 console.log("World market collection: venue fairness, unknown sessions, rate limits and PAPER/LIVE lock PASS");
