@@ -105,10 +105,13 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
   const queue = [...pending.slice(tieStart), ...pending.slice(0, tieStart)]
     .sort((a, b) => (a.lastAttempt || 0) - (b.lastAttempt || 0));
   // Give each open venue a turn before using spare requests on more listings.
-  const probes = Array.from({ length: quoteBudget }, (_, depth) =>
-    queue.filter(venue => venue.listings.length > depth)
-      .map(venue => ({ mic: venue.mic, ...venue.listings[depth] })))
-    .flat().slice(0, quoteBudget);
+  const probes = queue.slice(0, quoteBudget).map(({ mic, listings }) => ({ mic, ...listings[0] }));
+  const spareSlots = quoteBudget - probes.length;
+  if (spareSlots > 0) {
+    const spareListings = queue.flatMap(({ mic, listings }) => listings.slice(1).map(listing => ({ mic, ...listing })))
+      .sort((a, b) => lastListingAttempt(a.target) - lastListingAttempt(b.target));
+    probes.push(...spareListings.slice(0, spareSlots));
+  }
   let quoteRequests = 0;
   for (const { mic, target, index } of probes) {
     if (quoteRequests) await delay(1300);

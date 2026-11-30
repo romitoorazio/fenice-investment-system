@@ -114,6 +114,26 @@ assert.equal(c.records.XMIL.scanCoverage.attempted, 4);
 assert(Object.values(c.scanHistory).every(item =>
   Object.keys(item).sort().join(",") === "attemptedAt,status"));
 assert(!JSON.stringify(c).includes("123.4567"));
+
+const mixedVenues = ["XMIL", "XNAS", "XHKG"];
+const mixed = { ...catalogue,
+  references: [...sample.references, ...catalogue.references.filter(row => row.mic === "XHKG" || row.mic === "XNAS"), {
+    ...catalogue.references.find(row => row.mic === "XNAS"), ticker: "AAPL",
+  }],
+};
+const recentVenueAttempt = { lastQuoteAttemptAt: new Date(instant - 1000).toISOString() };
+const mixedPrior = { ...a, records: { ...a.records, XNAS: recentVenueAttempt, XHKG: recentVenueAttempt } };
+const mixedProbes = [];
+await run((kind, params) => {
+  if (kind === "market_state") return mixedVenues.map(code => ({ code, is_market_open: true }));
+  const mic = params.get("mic_code");
+  mixedProbes.push(mic);
+  return { code: 404 };
+}, mixedPrior, mixed);
+assert.deepEqual(new Set(mixedProbes.slice(0, 3)), new Set(mixedVenues));
+assert.equal(mixedProbes[0], "XMIL", "venue order still follows the oldest venue attempt");
+assert.equal(mixedProbes[3], "XNAS", "the spare slot favors an unobserved listing over a recent probe");
+
 const expired = await run(sampleRequest, c, { ...sample, generatedAt: "2026-10-01T00:00:00.000Z" });
 assert.equal(expired.coverage.references, 0);
 assert.equal(expired.coverage.attempted, 0);
