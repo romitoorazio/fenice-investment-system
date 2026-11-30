@@ -92,10 +92,16 @@ export async function POST(request){
     const storage=pinOneGlobalRecoveredOriginalStore(originalStore);
     if(input.action==='AUDIT_JOURNAL_STATUS_READ_ONLY'){
       originalFailureStage='ORIGINAL_JOURNAL_STATUS';
-      // Fixed, signed main-workflow identity has already passed the original
-      // GitHub OIDC verifier. No market call, write, broker, token or journal
-      // byte/hash disclosure. Never weaken the independent owner GET route.
-      const status=await inspectOneGlobalPrivateEodCloudStatus({storage});
+      // The signed status action replays the pinned original without requiring
+      // a CAS version. The versioned storage remains mandatory for writers.
+      const readOnly=pinOneGlobalRecoveredOriginalStore({
+        privateAccess:originalStore.privateAccess,durable:originalStore.durable,
+        async read(){
+          const snapshot=await originalStore.readStatusSnapshot();
+          return snapshot===null?null:{body:snapshot.body,etag:snapshot.representationEtag};
+        },
+      });
+      const status=await inspectOneGlobalPrivateEodCloudStatus({storage:readOnly});
       return Response.json(publicOneGlobalJournalReadOnlySummary(status),{headers});
     }
     if(input.action==='AUDIT_FIRST_FILL_READ_ONLY'){

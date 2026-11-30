@@ -384,7 +384,7 @@ for(const mode of ['ARCHIVE','CAS']){
   await assert.rejects(runOneGlobalCloudPaperCycle({storage:failed,clock:()=>now,
     collect:async()=>{assert.fail('unexpected research');},onOriginalStage:step=>seen.push(step)}),
     error=>error===originalError);
-  assert.deepEqual(seen,['ORIGINAL_SETTLEMENT']);
+  assert.deepEqual(seen,['ORIGINAL_SETTLEMENT','ORIGINAL_SETTLEMENT_JOURNAL_READ']);
   assert.equal(failed.writes,0);
 }
 const noContext=memory(f,null);let research=0;

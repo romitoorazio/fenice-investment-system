@@ -92,6 +92,18 @@ const badRead=await createVercelPrivateEodBlobStore({
 await assert.rejects(
  badRead.read(),/CLOUD_BLOB_PRIVATE_JOURNAL_TOO_LARGE/
 );
+class TestBlobError extends Error {}
+for(const [error,expected] of [
+ [new TestBlobError('Vercel Blob: Failed to fetch blob: 403 provider private details'),'ACCESS_DENIED'],
+ [new TestBlobError('Vercel Blob: Failed to fetch blob: 429 provider private details'),'RATE_LIMITED'],
+ [new TestBlobError('Vercel Blob: Failed to fetch blob: 503 provider private details'),'UNAVAILABLE'],
+ [new Error('Vercel Blob: Failed to fetch blob: 403 provider private details'),'GET_FAILED'],
+]){
+ const unavailable=await createVercelPrivateEodBlobStore({token:'TEST_ONLY_BLOB_TOKEN',sdk:{
+  ...api,BlobError:TestBlobError,get:async()=>{throw error;},
+ }});
+ await assert.rejects(unavailable.read(),{message:'CLOUD_BLOB_PRIVATE_ORIGIN_'+expected});
+}
 // New Vercel Blob stores attach OIDC + BLOB_STORE_ID and intentionally have
 // NO permanent BLOB_READ_WRITE_TOKEN. A real Vercel Function obtains its
 // short-lived credential internally; tests supply a fake OIDC token only.
