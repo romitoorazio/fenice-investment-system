@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { collectWorldMarketObservations } from "./collect-world-market-observations.mjs";
 
 let instant = Date.parse("2026-11-04T02:23:00.000Z");
@@ -139,4 +140,40 @@ assert.equal(expired.coverage.references, 0);
 assert.equal(expired.coverage.attempted, 0);
 assert.deepEqual(expired.scanHistory, {});
 
-console.log("World market collection: venue fairness, unknown sessions, rate limits and PAPER/LIVE lock PASS");
+// A late quote proves identity and price presence, not freshness. Allow one
+// bounded recheck while preserving three discovery slots and all PAPER locks.
+instant = Date.parse("2026-11-04T08:23:00.000Z");
+const retryBook = { ...catalogue, generatedAt: new Date(instant).toISOString(),
+  venues: Object.fromEntries(venues.filter(([mic]) => mic !== "XTKS").map(([mic,country]) => [mic,{country,operatingMic:mic}])),
+  references: catalogue.references.filter(row => row.mic !== "XTKS") };
+const retryKey = createHash("sha256").update("XNAS|MSFT|USD").digest("hex");
+const retryAt = new Date(instant - 4 * 3_600_000).toISOString();
+const retryHistory = { scanHistory: { [retryKey]: { attemptedAt: retryAt, status: "STALE_OR_FUTURE_TRADE" } },
+  records: { XNAS: { lastQuoteAttemptAt: retryAt } } };
+const retrySymbols = [];
+const retryRequest = (kind, params) => {
+  if (kind === "market_state") return Object.keys(retryBook.venues).map(code => ({ code, is_market_open: true }));
+  retrySymbols.push(params.get("symbol"));
+  return { code: 404 };
+};
+const recovered = await run(retryRequest, retryHistory, retryBook);
+assert.equal(recovered.quoteRequests, 4);
+assert.equal(recovered.recoveryRequests, 1);
+assert.equal(new Set(retrySymbols).size, 4);
+assert(retrySymbols.includes("MSFT"));
+assert.equal(recovered.quoteOutcomes.NOT_FOUND_OR_INVALID_IDENTIFIER, 4);
+assert.equal(recovered.coverage.freshRightsUnverified, 0);
+assert.equal(recovered.coverage.qualifiedPaper, 0);
+assert.equal(recovered.coverage.candidates, 0);
+assert.equal(recovered.paperEligible, false);
+const tooRecent = await run(retryRequest, { ...retryHistory, scanHistory: { [retryKey]: {
+  attemptedAt: new Date(instant - 60_000).toISOString(), status: "STALE_OR_FUTURE_TRADE" } } }, retryBook);
+assert.equal(tooRecent.recoveryRequests, 0);
+const stringRate = await run(kind => kind === "market_state" ? states() : { code: "429" }, null, catalogue);
+assert.equal(stringRate.quoteRequests, 1);
+assert.equal(stringRate.quoteOutcomes.RATE_LIMIT, 1);
+const planDenied = await run(kind => kind === "market_state" ? states() : { code: 403, message: "Upgrade subscription plan" }, null, catalogue);
+assert.equal(planDenied.quoteOutcomes.PLAN_ACCESS_DENIED, 4);
+assert(!JSON.stringify(planDenied).includes("Upgrade subscription plan"));
+
+console.log("World market collection: venue fairness, bounded recovery, provider error classification and PAPER/LIVE lock PASS");

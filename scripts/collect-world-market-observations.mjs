@@ -6,6 +6,8 @@ import { classifyQuote } from "../lib/market/world-v7-provider-probe.mjs";
 const micPattern = /^[A-Z0-9]{4}$/;
 const quoteBudget = 4;
 const day = 86_400_000;
+const quoteRetryCooldown = 3 * 3_600_000;
+const identityConfirmedStatuses = new Set(["FRESH_RESEARCH_QUOTE_RIGHTS_UNVERIFIED", "STALE_OR_FUTURE_TRADE"]);
 const quoteDelay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 // Persist only a digest of the reference identity and diagnostic outcome.
 // Never retain provider prices, timestamps of trades or investment scores here.
@@ -112,8 +114,30 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
       .sort((a, b) => lastListingAttempt(a.target) - lastListingAttempt(b.target));
     probes.push(...spareListings.slice(0, spareSlots));
   }
+  // A price-bearing response with exact identity warrants a bounded
+  // recheck even if its timestamp failed. Preserve three discovery slots;
+  // never reuse the old quote or grant freshness or rights from history.
+  const selectedKeys = new Set(probes.map(probe => probe.target.key));
+  if (probes.length === quoteBudget && !probes.some(probe =>
+    identityConfirmedStatuses.has(scanHistory[probe.target.key]?.status))) {
+    const recovery = queue.flatMap(({ mic, listings }) => listings.map(listing => ({ mic, ...listing })))
+      .filter(({ target }) => {
+        const prior = scanHistory[target.key];
+        const age = started - Date.parse(prior?.attemptedAt);
+        return !selectedKeys.has(target.key) && identityConfirmedStatuses.has(prior?.status)
+          && age >= quoteRetryCooldown && age <= day;
+      })
+      .sort((a, b) => lastListingAttempt(a.target) - lastListingAttempt(b.target))[0];
+    if (recovery) {
+      // Prefer replacing a probe on the same venue to retain venue diversity.
+      const sameVenue = probes.findLastIndex(probe => probe.mic === recovery.mic);
+      probes[sameVenue >= 0 ? sameVenue : probes.length - 1] = { ...recovery, recovery: true };
+    }
+  }
   let quoteRequests = 0;
-  for (const { mic, target, index } of probes) {
+  let recoveryRequests = 0;
+  const quoteOutcomes = {};
+  for (const { mic, target, index, recovery } of probes) {
     if (quoteRequests) await delay(1300);
     const params = new URLSearchParams({ symbol: target.symbol, mic_code: mic, interval: "1min" });
     const raw = await request("quote", params);
@@ -122,6 +146,8 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
     Object.assign(records[mic], { quoteStatus: quote.status, lastQuoteAttemptAt: at, quoteIndex: index });
     scanHistory[target.key] = { attemptedAt: at, status: quote.status };
     quoteRequests++;
+    if (recovery) recoveryRequests++;
+    quoteOutcomes[quote.status] = (quoteOutcomes[quote.status] ?? 0) + 1;
     if (quote.status === "RATE_LIMIT") break;
   }
 
@@ -147,6 +173,8 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
     venuesTracked: venues.size,
     venuesWithExactState: Object.values(records).filter(record => record.exactMicState).length,
     quoteRequests,
+    recoveryRequests,
+    quoteOutcomes,
     coverage,
     scanHistory,
     records,
@@ -179,7 +207,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       });
       if (response.ok) return await response.json();
       const error = { code: response.status, status: "error" };
-      if (response.status === 400 || response.status === 404) {
+      if (response.status === 400 || response.status === 403 || response.status === 404) {
         const payload = await response.json().catch(() => null);
         // The classifier converts provider text into a fixed reason. The text
         // itself is never included in the report or logs.
@@ -193,13 +221,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const [catalogue, previous] = await Promise.all([readOptional(catalogueFile), readOptional(previousFile)]);
   const result = await collectWorldMarketObservations({ catalogue, previous, request, now: Date.now });
   await writeFile(output, JSON.stringify(result, null, 2) + "\n", { mode: 0o600 });
-  const { observedAt, catalogueAvailable, marketStateAvailable, venuesTracked, venuesWithExactState, quoteRequests, coverage } = result;
-  console.log(JSON.stringify({ observedAt, catalogueAvailable, marketStateAvailable, venuesTracked, venuesWithExactState, quoteRequests, coverage }));
+  const { observedAt, catalogueAvailable, marketStateAvailable, venuesTracked, venuesWithExactState, quoteRequests, recoveryRequests, quoteOutcomes, coverage } = result;
+  console.log(JSON.stringify({ observedAt, catalogueAvailable, marketStateAvailable, venuesTracked, venuesWithExactState, quoteRequests, recoveryRequests, quoteOutcomes, coverage }));
   if (process.env.GITHUB_STEP_SUMMARY) {
     await appendFile(process.env.GITHUB_STEP_SUMMARY, [
       "## Raccolta mondiale", "",
       `- Stati esatti riportati dal provider: ${venuesWithExactState}/${venuesTracked} MIC osservati`,
-      `- Controlli di quotazione eseguiti: ${quoteRequests}/${quoteBudget}`,
+      `- Controlli di quotazione eseguiti: ${quoteRequests}/${quoteBudget} (ricontrolli identità: ${recoveryRequests})`,
+      `- Esiti del ciclo: ${Object.entries(quoteOutcomes).map(([status, count]) => `${status}: ${count}`).join(", ") || "nessun controllo"}`,
       `- Riferimenti distinti controllati negli ultimi 10 giorni: ${result.coverage.attempted}/${result.coverage.references}`,
       `- Ultimo controllo con quotazione fresca e diritti non verificati: ${result.coverage.freshRightsUnverified}`,
       "- Candidati finanziari qualificati da questo processo: 0 (solo diagnostica)",
