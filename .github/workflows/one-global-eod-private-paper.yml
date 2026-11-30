@@ -489,6 +489,7 @@ jobs:
         with:
           node-version: "22"
       - name: Verify original private journal, settle admissible PAPER and run bounded research
+        id: original_paper_cycle
         if: always() && !cancelled() && needs.cloud-r2-prospective-paper.outputs.should_invoke == 'true' && inputs.journal_status_read_only != true
         env:
           # A committed FILL always triggers immediate replay. Recheck
@@ -496,6 +497,12 @@ jobs:
           FENICE_R2_PROSPECTIVE_ENABLED: "false"
           FENICE_RECHECK_HISTORICAL_FILLS: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.event.schedule == '15 0 * * 2-6') }}
         run: node scripts/invoke-one-global-cloud-signal-cycle.mjs
+      - name: Inspect the original read-only after a failed post-release cycle
+        if: >-
+          failure() && steps.original_paper_cycle.outcome == 'failure' &&
+          github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Fenice Production Deploy' &&
+          github.event.workflow_run.event == 'push'
+        run: node scripts/invoke-one-global-private-status.mjs
       - name: Inspect original journal from trusted OIDC (strictly read-only)
         if: github.event_name == 'workflow_dispatch' && inputs.journal_status_read_only == true
         run: node scripts/invoke-one-global-private-status.mjs

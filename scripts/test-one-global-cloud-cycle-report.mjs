@@ -17,11 +17,13 @@ for(const invalid of [null,{}, {...blocked,failureStage:'SECRET\nPRIVATE'}, {...
   assert.equal(safeOriginalCycleFailureStage(invalid,409),null);
 assert.equal(safeOriginalCycleFailureStage(blocked,200),null);
 assert.equal(safeOriginalCycleFailureStage(blocked,500),null);
-for(const stage of ['ORIGINAL_SETTLEMENT','ORIGINAL_EU_RESEARCH','ORIGINAL_PROSPECTIVE_RESEARCH','ORIGINAL_SOURCE_ACCESS','ORIGINAL_FINAL_JOURNAL_READ','ORIGINAL_FINAL_JOURNAL_REPLAY','ORIGINAL_FINAL_CONTEXT_READ','ORIGINAL_US_ADMISSION'])
+for(const stage of ['ORIGINAL_SETTLEMENT','ORIGINAL_SETTLEMENT_JOURNAL_READ','ORIGINAL_SETTLEMENT_JOURNAL_REPLAY','ORIGINAL_SETTLEMENT_CONTEXT_READ','ORIGINAL_SETTLEMENT_PENDING_SIGNALS','ORIGINAL_EU_RESEARCH','ORIGINAL_PROSPECTIVE_RESEARCH','ORIGINAL_SOURCE_ACCESS','ORIGINAL_FINAL_JOURNAL_READ','ORIGINAL_FINAL_JOURNAL_REPLAY','ORIGINAL_FINAL_CONTEXT_READ','ORIGINAL_US_ADMISSION'])
   assert.equal(safeOriginalCycleFailureStage({...blocked,failureStage:stage},409),stage);
 const reason=classifyOriginalCycleFailureReason(Error('CLOUD_BLOB_PRIVATE_BLOB_VERSION_METADATA_UNAVAILABLE'));
 assert.equal(reason,'JOURNAL_VERSION_UNAVAILABLE');
 assert.equal(classifyOriginalCycleFailureReason(Error('CLOUD_SIGNAL_CYCLE_RECOVERED_ORIGINAL_PREFIX_MISMATCH')),'ORIGINAL_PREFIX_MISMATCH');
+assert.equal(classifyOriginalCycleFailureReason(Error('CLOUD_BLOB_PRIVATE_ORIGIN_ACCESS_DENIED')),'BLOB_ORIGIN_ACCESS_DENIED');
+assert.equal(classifyOriginalCycleFailureReason(Error('CLOUD_BLOB_PRIVATE_ORIGIN_RATE_LIMITED')),'BLOB_ORIGIN_RATE_LIMITED');
 assert.equal(classifyOriginalCycleFailureReason(Error('CLOUD_BLOB_PRIVATE_BLOB_VERSION_METADATA_UNAVAILABLE SECRET')),'ORIGINAL_UNCLASSIFIED_FAILURE');
 assert.equal(classifyOriginalCycleFailureReason(Error('provider SECRET')),'ORIGINAL_UNCLASSIFIED_FAILURE');
 assert.equal(safeOriginalCycleFailureReason({...blocked,failureReason:reason},409),reason);

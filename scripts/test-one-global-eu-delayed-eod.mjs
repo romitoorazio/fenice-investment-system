@@ -18,6 +18,7 @@ import {
   oneGlobalNextReviewedMilanSession2026,
   parseOneGlobalCboeCeux,
   parseOneGlobalEuronextMilan,
+  scanOneGlobalEuDualVenueReports,
 } from '../lib/market/one-global-eu-delayed-eod.mjs';
 import {newOneGlobalEodPaperLedger,recordOneGlobalEodSignal,replayOneGlobalEodPaperLedger,
   settleOneGlobalEodSignal} from '../lib/trading/one-global-eod-paper.mjs';
@@ -116,6 +117,16 @@ const report=buildOneGlobalEuDualVenueReport({euronextRaw:zip,cboeRaw:cboe,symbo
   observedAt:'2026-11-13T17:00:00.000Z'});
 assert.equal(report.researchIndicator,'UPTREND_RESEARCH_ONLY');assert(report.closeDifferencePct<.5);
 assert.equal(report.paperSettlementEligible,false);assert.equal(report.certifiedVirtualFills,0);
+const bamiIsin=ONE_GLOBAL_MILAN_INSTRUMENTS.BAMI.isin;
+const multiZip=zipCsv(csv+csv.split('\n').slice(2).join('\n').replaceAll(isin,bamiIsin));
+const multiCboe=Buffer.from(cboeCsv()+cboeCsv().replaceAll(isin,bamiIsin));
+const batchInput={euronextRaw:multiZip,cboeRaw:multiCboe,sessionDate,
+  observedAt:'2026-11-13T17:00:00.000Z'};
+assert.deepEqual(scanOneGlobalEuDualVenueReports({...batchInput,symbols:['BAMI','ISP','ENEL']}),
+  ['BAMI','ENEL'].map(symbol=>buildOneGlobalEuDualVenueReport({...batchInput,symbol})),
+  'Reuse only validated file bytes and preserve independent proofs and listing order');
+assert.deepEqual(scanOneGlobalEuDualVenueReports({...batchInput,euronextRaw:Buffer.from('invalid'),
+  symbols:['ENEL','BAMI']}),[]);
 // Regression: additional official Milan identities reuse the SAME unchanged
 // dual-venue parser and never become signals from the radar by themselves.
 // Synthetic observations are not license/owner/session evidence.
