@@ -72,6 +72,7 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
       scanHistory[key] = { attemptedAt: new Date(at).toISOString(), status: prior.status };
     }
   }
+  const lastListingAttempt = target => Date.parse(scanHistory[target.key]?.attemptedAt) || 0;
   for (const [mic, venue] of [...venues].sort(([a], [b]) => a.localeCompare(b))) {
     const exact = states.has(mic);
     const stateMic = exact ? mic : venue.operatingMic;
@@ -80,13 +81,6 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
     const prior = previous?.records?.[mic];
     const attempted = Date.parse(prior?.lastQuoteAttemptAt);
     const lastAttempt = attempted <= started ? attempted : NaN;
-    // Select the least recently attempted exact identity within this venue.
-    // Array positions alone are unsafe when the upstream sample changes order.
-    let nextIndex = 0;
-    for (let i = 1; i < targets.length; i++) {
-      const age = target => Date.parse(scanHistory[target.key]?.attemptedAt) || 0;
-      if (age(targets[i]) < age(targets[nextIndex])) nextIndex = i;
-    }
     records[mic] = {
       country: venue.country,
       stateMic,
@@ -97,7 +91,12 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
       lastQuoteAttemptAt: Number.isFinite(lastAttempt) ? new Date(lastAttempt).toISOString() : null,
       quoteIndex: Number.isFinite(lastAttempt) && Number.isSafeInteger(prior.quoteIndex) ? prior.quoteIndex : null,
     };
-    if (open === true && targets.length) pending.push({ mic, target: targets[nextIndex], nextIndex, lastAttempt });
+    if (open === true && targets.length) {
+      // Use exact identity history even when the catalogue order changes.
+      const listings = targets.map((target, index) => ({ target, index }))
+        .sort((a, b) => lastListingAttempt(a.target) - lastListingAttempt(b.target));
+      pending.push({ mic, listings, lastAttempt });
+    }
   }
 
   // Unobserved or longest-waiting venues go first. Rotate ties by hour so a
@@ -105,14 +104,22 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
   const tieStart = pending.length ? Math.floor(started / 3_600_000) % pending.length : 0;
   const queue = [...pending.slice(tieStart), ...pending.slice(0, tieStart)]
     .sort((a, b) => (a.lastAttempt || 0) - (b.lastAttempt || 0));
+  // Give each open venue a turn before using spare requests on more listings.
+  const probes = queue.slice(0, quoteBudget).map(({ mic, listings }) => ({ mic, ...listings[0] }));
+  const spareSlots = quoteBudget - probes.length;
+  if (spareSlots > 0) {
+    const spareListings = queue.flatMap(({ mic, listings }) => listings.slice(1).map(listing => ({ mic, ...listing })))
+      .sort((a, b) => lastListingAttempt(a.target) - lastListingAttempt(b.target));
+    probes.push(...spareListings.slice(0, spareSlots));
+  }
   let quoteRequests = 0;
-  for (const { mic, target, nextIndex } of queue.slice(0, quoteBudget)) {
+  for (const { mic, target, index } of probes) {
     if (quoteRequests) await delay(1300);
     const params = new URLSearchParams({ symbol: target.symbol, mic_code: mic, interval: "1min" });
     const raw = await request("quote", params);
     const at = new Date(now()).toISOString();
     const quote = classifyQuote(target, raw, at);
-    Object.assign(records[mic], { quoteStatus: quote.status, lastQuoteAttemptAt: at, quoteIndex: nextIndex });
+    Object.assign(records[mic], { quoteStatus: quote.status, lastQuoteAttemptAt: at, quoteIndex: index });
     scanHistory[target.key] = { attemptedAt: at, status: quote.status };
     quoteRequests++;
     if (quote.status === "RATE_LIMIT") break;
@@ -186,8 +193,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const [catalogue, previous] = await Promise.all([readOptional(catalogueFile), readOptional(previousFile)]);
   const result = await collectWorldMarketObservations({ catalogue, previous, request, now: Date.now });
   await writeFile(output, JSON.stringify(result, null, 2) + "\n", { mode: 0o600 });
-  const { observedAt, catalogueAvailable, marketStateAvailable, venuesTracked, venuesWithExactState, quoteRequests } = result;
-  console.log(JSON.stringify({ observedAt, catalogueAvailable, marketStateAvailable, venuesTracked, venuesWithExactState, quoteRequests }));
+  const { observedAt, catalogueAvailable, marketStateAvailable, venuesTracked, venuesWithExactState, quoteRequests, coverage } = result;
+  console.log(JSON.stringify({ observedAt, catalogueAvailable, marketStateAvailable, venuesTracked, venuesWithExactState, quoteRequests, coverage }));
   if (process.env.GITHUB_STEP_SUMMARY) {
     await appendFile(process.env.GITHUB_STEP_SUMMARY, [
       "## Raccolta mondiale", "",

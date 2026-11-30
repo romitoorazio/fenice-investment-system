@@ -84,7 +84,7 @@ assert.equal(second.coverage.candidates, 0);
 const sample = { ...catalogue,
   generatedAt: new Date(instant).toISOString(),
   venues: { XMIL: { country: "IT", operatingMic: "XMIL" } },
-  references: ["AAA", "BBB", "CCC", "AAA"].map(ticker => ({
+  references: ["AAA", "BBB", "CCC", "DDD", "AAA"].map(ticker => ({
     mic: "XMIL", venueCountry: "IT", ticker, currency: "EUR", referenceOnly: true, paperAllowed: false,
   })),
 };
@@ -96,18 +96,44 @@ const sampleRequest = (kind, params) => {
   return { symbol, currency: "EUR", mic_code: "XMIL", timestamp: now() / 1000, close: 123.4567 };
 };
 const a = await run(sampleRequest, null, sample);
+assert.equal(a.quoteRequests, 4, "one open venue can use the full existing budget");
+assert.equal(a.coverage.attempted, 4, "spare requests probe distinct listings");
+assert.deepEqual(sampled, ["AAA", "BBB", "CCC", "DDD"]);
 instant += 3_600_000;
-const b = await run(sampleRequest, a, { ...sample, references: [...sample.references].reverse() });
+const newListing = { ...sample.references[0], ticker: "EEE" };
+const b = await run(sampleRequest, a, { ...sample, references: [...sample.references].reverse().concat(newListing) });
+assert.equal(sampled[4], "EEE", "an unobserved listing leads even after catalogue reordering");
+assert.equal(b.coverage.attempted, 5);
 instant += 3_600_000;
 const c = await run(sampleRequest, b, sample);
-assert.deepEqual(new Set(sampled), new Set(["AAA", "BBB", "CCC"]));
-assert.equal(c.coverage.references, 3);
-assert.equal(c.coverage.attempted, 3);
-assert.equal(c.coverage.freshRightsUnverified, 3);
-assert.equal(c.records.XMIL.scanCoverage.attempted, 3);
+assert.deepEqual(new Set(sampled), new Set(["AAA", "BBB", "CCC", "DDD", "EEE"]));
+assert.equal(c.coverage.references, 4);
+assert.equal(c.coverage.attempted, 4);
+assert.equal(c.coverage.freshRightsUnverified, 4);
+assert.equal(c.records.XMIL.scanCoverage.attempted, 4);
 assert(Object.values(c.scanHistory).every(item =>
   Object.keys(item).sort().join(",") === "attemptedAt,status"));
 assert(!JSON.stringify(c).includes("123.4567"));
+
+const mixedVenues = ["XMIL", "XNAS", "XHKG"];
+const mixed = { ...catalogue,
+  references: [...sample.references, ...catalogue.references.filter(row => row.mic === "XHKG" || row.mic === "XNAS"), {
+    ...catalogue.references.find(row => row.mic === "XNAS"), ticker: "AAPL",
+  }],
+};
+const recentVenueAttempt = { lastQuoteAttemptAt: new Date(instant - 1000).toISOString() };
+const mixedPrior = { ...a, records: { ...a.records, XNAS: recentVenueAttempt, XHKG: recentVenueAttempt } };
+const mixedProbes = [];
+await run((kind, params) => {
+  if (kind === "market_state") return mixedVenues.map(code => ({ code, is_market_open: true }));
+  const mic = params.get("mic_code");
+  mixedProbes.push(mic);
+  return { code: 404 };
+}, mixedPrior, mixed);
+assert.deepEqual(new Set(mixedProbes.slice(0, 3)), new Set(mixedVenues));
+assert.equal(mixedProbes[0], "XMIL", "venue order still follows the oldest venue attempt");
+assert.equal(mixedProbes[3], "XNAS", "the spare slot favors an unobserved listing over a recent probe");
+
 const expired = await run(sampleRequest, c, { ...sample, generatedAt: "2026-10-01T00:00:00.000Z" });
 assert.equal(expired.coverage.references, 0);
 assert.equal(expired.coverage.attempted, 0);
