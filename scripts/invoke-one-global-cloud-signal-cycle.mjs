@@ -1,6 +1,6 @@
 /** Trusted Actions runner sends a short-lived identity, never vendor or owner keys. */
 import {SIGNAL_CYCLE_AUDIENCE} from '../lib/trading/one-global-cloud-workflow-auth.mjs';
-import {oneGlobalActionsCycleSummary,validateOneGlobalWorkflowForensic,safeOriginalCycleFailureStage} from '../lib/trading/one-global-cloud-cycle-report.mjs';
+import {oneGlobalActionsCycleSummary,validateOneGlobalWorkflowForensic,safeOriginalCycleFailureStage,safeOriginalCycleFailureReason} from '../lib/trading/one-global-cloud-cycle-report.mjs';
 import {validateR2PublicCycleSummary,validateR2EuPreflightSummary,validateR2UsPreflightSummary} from '../lib/trading/one-global-r2-paper-control.mjs';
 import {appendFileSync} from 'node:fs';
 // Public Actions logs may contain ONLY a fixed phase plus a bounded HTTP
@@ -46,6 +46,8 @@ try{
     if(!r2&&!backupOnly&&!preflightOnly&&!usPreflightOnly&&!aiResearchOnly&&!aiBudgetPreflight){
       const stage=safeOriginalCycleFailureStage(report,response.status);
       if(stage!==null)console.error('ONE_GLOBAL_ORIGINAL_FAILURE_STAGE='+stage);
+      const reason=safeOriginalCycleFailureReason(report,response.status);
+      if(reason!==null)console.error('ONE_GLOBAL_ORIGINAL_FAILURE_REASON='+reason);
     }
     throw Error('CYCLE_BLOCKED');
   }

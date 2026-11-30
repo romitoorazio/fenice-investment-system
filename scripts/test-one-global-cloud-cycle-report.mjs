@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {publicOneGlobalCloudCycleReport as publicReport,oneGlobalActionsCycleSummary,
   publicOneGlobalFirstFillForensicSummary as forensicSummary,
   publicOneGlobalSecondFillForensicSummary as secondForensicSummary,publicOneGlobalLatestFillForensicSummary as latestSummary,
-  validateOneGlobalWorkflowForensic,safeOriginalCycleFailureStage} from '../lib/trading/one-global-cloud-cycle-report.mjs';
+  validateOneGlobalWorkflowForensic,safeOriginalCycleFailureStage,safeOriginalCycleFailureReason,classifyOriginalCycleFailureReason} from '../lib/trading/one-global-cloud-cycle-report.mjs';
 import {SIGNAL_CYCLE_AUDIENCE} from '../lib/trading/one-global-cloud-workflow-auth.mjs';
 import {ONE_GLOBAL_MILAN_INSTRUMENTS} from '../lib/market/one-global-eu-delayed-eod.mjs';
 assert.equal(Object.keys(ONE_GLOBAL_MILAN_INSTRUMENTS).length,6,
@@ -17,6 +17,17 @@ for(const invalid of [null,{}, {...blocked,failureStage:'SECRET\nPRIVATE'}, {...
   assert.equal(safeOriginalCycleFailureStage(invalid,409),null);
 assert.equal(safeOriginalCycleFailureStage(blocked,200),null);
 assert.equal(safeOriginalCycleFailureStage(blocked,500),null);
+for(const stage of ['ORIGINAL_SETTLEMENT','ORIGINAL_EU_RESEARCH','ORIGINAL_PROSPECTIVE_RESEARCH','ORIGINAL_SOURCE_ACCESS','ORIGINAL_FINAL_JOURNAL_READ','ORIGINAL_FINAL_JOURNAL_REPLAY','ORIGINAL_FINAL_CONTEXT_READ','ORIGINAL_US_ADMISSION'])
+  assert.equal(safeOriginalCycleFailureStage({...blocked,failureStage:stage},409),stage);
+const reason=classifyOriginalCycleFailureReason(Error('CLOUD_BLOB_PRIVATE_BLOB_VERSION_METADATA_UNAVAILABLE'));
+assert.equal(reason,'JOURNAL_VERSION_UNAVAILABLE');
+assert.equal(classifyOriginalCycleFailureReason(Error('CLOUD_SIGNAL_CYCLE_RECOVERED_ORIGINAL_PREFIX_MISMATCH')),'ORIGINAL_PREFIX_MISMATCH');
+assert.equal(classifyOriginalCycleFailureReason(Error('CLOUD_BLOB_PRIVATE_BLOB_VERSION_METADATA_UNAVAILABLE SECRET')),'ORIGINAL_UNCLASSIFIED_FAILURE');
+assert.equal(classifyOriginalCycleFailureReason(Error('provider SECRET')),'ORIGINAL_UNCLASSIFIED_FAILURE');
+assert.equal(safeOriginalCycleFailureReason({...blocked,failureReason:reason},409),reason);
+assert.equal(safeOriginalCycleFailureReason({...blocked,failureReason:'SECRET'},409),null);
+assert.equal(safeOriginalCycleFailureReason({...blocked,failureReason:reason},200),null);
+assert.equal(safeOriginalCycleFailureReason({...blocked,failureReason:reason,state:'R2_PROSPECTIVE_CYCLE_RECHECK_REQUIRED'},409),null);
 const fixture={state:'ORIGINAL_VERIFIED_OUTSIDE_POSTCLOSE_WINDOW',originalJournalVerified:true,originalEventsPreserved:true,
   journalEventCount:3,pendingSignalCount:1,virtualFillCount:0,paperFillsCreated:0,newSignals:0,sourcePairsAttempted:0,
   settlementState:'SETTLEMENT_BLOCKED',settlementSourceRequests:0,

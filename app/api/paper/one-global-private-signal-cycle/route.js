@@ -6,7 +6,7 @@ import {publicOneGlobalJournalReadOnlySummary} from '../../../../lib/trading/one
 import {pinOneGlobalRecoveredOriginalStore} from '../../../../lib/trading/one-global-cloud-prospective-cycle.mjs';
 import {runOneGlobalCloudPaperCycle} from '../../../../lib/trading/one-global-cloud-paper-cycle.mjs';
 import {auditOneGlobalFirstPrivateFill} from '../../../../lib/trading/one-global-private-forensic-audit.mjs';
-import {publicOneGlobalFirstFillForensicSummary,publicOneGlobalSecondFillForensicSummary,publicOneGlobalLatestFillForensicSummary} from '../../../../lib/trading/one-global-cloud-cycle-report.mjs';
+import {publicOneGlobalFirstFillForensicSummary,publicOneGlobalSecondFillForensicSummary,publicOneGlobalLatestFillForensicSummary,classifyOriginalCycleFailureReason} from '../../../../lib/trading/one-global-cloud-cycle-report.mjs';
 import {fetchOneGlobalCloudDualEod} from '../../../../lib/market/one-global-cloud-dual-eod-fetch.mjs';
 import {inspectOneGlobalCloudSourceAccess} from '../../../../lib/trading/one-global-cloud-source-access.mjs';
 import {alpacaSipCredentialsPresent} from '../../../../lib/market/one-global-alpaca-sip-eod.mjs';
@@ -117,7 +117,8 @@ export async function POST(request){
       return Response.json(publicOneGlobalLatestFillForensicSummary(audit),{headers});
     }
     originalFailureStage='ORIGINAL_PAPER_CYCLE';
-    const report=await runOneGlobalCloudPaperCycle({storage,collect:fetchOneGlobalCloudDualEod,checkSourceAccess:inspectOneGlobalCloudSourceAccess});
+    const report=await runOneGlobalCloudPaperCycle({storage,collect:fetchOneGlobalCloudDualEod,checkSourceAccess:inspectOneGlobalCloudSourceAccess,
+      onOriginalStage:stage=>{originalFailureStage=stage;}});
     originalFailureStage='ORIGINAL_REPORT_RESPONSE';
     return Response.json({...report,providerConfiguration:{
       alphaVantageKeyPresent:Boolean(process.env.ALPHA_VANTAGE_API_KEY),
@@ -125,10 +126,11 @@ export async function POST(request){
       eodhdPersonalKeyPresent:Boolean(process.env.EODHD_API_TOKEN),
       twelveDataKeyPresent:Boolean(process.env.TWELVE_DATA_API_KEY||process.env.TWELVEDATA_API_KEY),
     }},{headers});
-  }catch{
+  }catch(error){
     // Error bodies and hashes from providers/Blob never enter response/logs.
     return Response.json({state:'PRIVATE_CYCLE_BLOCKED_RECHECK_ORIGINAL',
-      ...(originalFailureStage===null?{}:{failureStage:originalFailureStage}),paperFillsCreated:null,
+      ...(originalFailureStage===null?{}:{failureStage:originalFailureStage,
+        failureReason:classifyOriginalCycleFailureReason(error)}),paperFillsCreated:null,
       certifiedTrades:0,phase9Credit:0,brokerConnectivityAllowed:false,liveTradingAllowed:false},{status:409,headers});
   }
 }
