@@ -286,7 +286,7 @@ on:
     # All scheduled backups require scheduled origin, main repo and strict EOD preflight.
     # World Market Collection is already hourly; its *scheduled* success only
     # retries the ORIGINAL OIDC/CAS writer inside the same EOD time windows.
-    workflows: ["Fenice Production Deploy", "Fenice World V7 EOD Research", "Fenice Production CI", "Fenice Foundation", "Fenice ONE GLOBAL — Unified PAPER Evidence", "Fenice World Market Collection"]
+    workflows: ["Fenice Production Deploy", "Fenice World V7 EOD Research", "Fenice Production CI", "Fenice Foundation", "Fenice ONE GLOBAL — Unified PAPER Evidence", "Fenice World Market Collection", "Fenice World Terminal"]
     types: [completed]
     branches: [main]
 
@@ -384,6 +384,7 @@ jobs:
         github.event.workflow_run.head_repository.full_name == github.repository &&
         (github.event.workflow_run.name == 'Fenice Production Deploy' ||
          github.event.workflow_run.name == 'Fenice World V7 EOD Research' ||
+         (github.event.workflow_run.name == 'Fenice World Terminal' && github.event.workflow_run.event == 'workflow_run') ||
          ((github.event.workflow_run.name == 'Fenice Production CI' ||
            github.event.workflow_run.name == 'Fenice Foundation' ||
            github.event.workflow_run.name == 'Fenice ONE GLOBAL — Unified PAPER Evidence' ||
@@ -393,6 +394,7 @@ jobs:
       should_invoke: ${{ steps.ci_recovery.outputs.should_invoke }}
     permissions:
       contents: read
+      actions: read
       id-token: write
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -405,6 +407,21 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: "22"
+      - name: Verify scheduled Foundation Terminal publication before R2 recovery
+        id: terminal_provenance
+        if: github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Fenice World Terminal'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TERMINAL_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          [[ "$TERMINAL_RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$TERMINAL_RUN_ID/jobs?filter=latest&per_page=100" | jq -e '
+            [.jobs[] | select(.name == "terminal" and .conclusion == "success") | .steps[] |
+              select(.conclusion == "success") | .name] as $steps |
+            ($steps | index("Commit terminal intelligence without touching PAPER state") != null) and
+            ($steps | index("Confirm scheduled Foundation Terminal publication for PAPER") != null)' >/dev/null
+          echo "verified=true" >> "$GITHUB_OUTPUT"
       - name: Bound scheduled independent recovery to existing exchange-local postclose windows
         id: ci_recovery
         if: github.event_name != 'workflow_dispatch' || inputs.journal_status_read_only != true
@@ -412,6 +429,7 @@ jobs:
           FENICE_WORKFLOW_EVENT: ${{ github.event_name }}
           FENICE_UPSTREAM_WORKFLOW: ${{ github.event.workflow_run.name }}
           FENICE_UPSTREAM_EVENT: ${{ github.event.workflow_run.event }}
+          FENICE_TERMINAL_PUBLICATION_VERIFIED: ${{ steps.terminal_provenance.outputs.verified }}
         run: node scripts/check-one-global-hourly-ci-recovery.mjs
       - name: Run owner-authorized R2 prospective PAPER (separate campaign)
         if: steps.ci_recovery.outputs.should_invoke == 'true' && inputs.journal_status_read_only != true
