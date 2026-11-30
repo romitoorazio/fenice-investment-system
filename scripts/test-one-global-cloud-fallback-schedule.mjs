@@ -17,6 +17,8 @@ assert.match(r2Job,/FENICE_R2_PROSPECTIVE_ENABLED: "true"/);
 assert.match(r2Job,/steps\.ci_recovery\.outputs\.should_invoke == 'true'/);
 assert.match(r2Job,/scripts\/check-one-global-hourly-ci-recovery\.mjs/);
 assert.match(r2Job,/id-token: write/);
+assert(r2Job.includes("Confirm scheduled Foundation Terminal publication for PAPER"));
+assert.doesNotMatch(originalJob,/Fenice World Terminal/);
 assert.match(r2Job,/github\.ref == 'refs\/heads\/main'/);
 for(const trustedGate of [
   "github.event_name == 'schedule'",
@@ -62,7 +64,7 @@ assert.equal(canProbe('2026-07-13T23:00:00.000Z'),false,'19:00 EDT old close mus
 
 const recovery=trigger.split("  workflow_run:\n")[1];
 assert(recovery,"workflow_run fallback trigger must exist");
-assert.match(recovery,/workflows: \["Fenice Production Deploy", "Fenice World V7 EOD Research", "Fenice Production CI", "Fenice Foundation", "Fenice ONE GLOBAL — Unified PAPER Evidence", "Fenice World Market Collection"\]/);
+assert.match(recovery,/workflows: \["Fenice Production Deploy", "Fenice World V7 EOD Research", "Fenice Production CI", "Fenice Foundation", "Fenice ONE GLOBAL — Unified PAPER Evidence", "Fenice World Market Collection", "Fenice World Terminal"\]/);
 assert.match(originalJob,/github\.event\.workflow_run\.name == 'Fenice Foundation'/);
 assert.match(originalJob,/github\.event\.workflow_run\.name == 'Fenice ONE GLOBAL — Unified PAPER Evidence'/);
 assert.match(originalJob,/github\.event\.workflow_run\.name == 'Fenice World Market Collection'/);
