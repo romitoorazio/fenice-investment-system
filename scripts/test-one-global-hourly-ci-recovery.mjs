@@ -68,6 +68,20 @@ assert.equal(gate({nowIso:date,workflowEvent:'pull_request'}).shouldInvoke,false
 for(const nowIso of ['2026-11-20','garbage','2026-11-20T18:51:00Z','2026-11-20T25:51:00.000Z'])
   assert.throws(()=>scheduled(nowIso),/CLOCK_INVALID/);
 
+// A post-Terminal recovery is R2-only and cannot accept an unverified origin.
+const terminal=(nowIso,upstreamEvent='workflow_run',terminalPublicationVerified=true)=>gate({
+  nowIso,workflowEvent:'workflow_run',upstreamName:'Fenice World Terminal',upstreamEvent,terminalPublicationVerified,
+});
+for(const instant of ['2026-11-30T18:01:00.000Z','2026-07-20T16:52:00.000Z']){
+  assert.deepEqual(terminal(instant),{shouldInvoke:true,reason:'EU_TERMINAL_PUBLICATION_RECOVERY',isExchangeProof:false});
+}
+for(const instant of ['2026-11-30T20:01:00.000Z','2026-11-30T21:50:00.000Z','2026-11-29T18:01:00.000Z']){
+  assert.equal(terminal(instant).shouldInvoke,false);
+}
+for(const event of ['push','schedule','workflow_dispatch','pull_request'])
+  assert.equal(terminal(date,event).shouldInvoke,false);
+assert.equal(terminal(date,'workflow_run',false).shouldInvoke,false);
+
 const yaml=readFileSync('.github/workflows/one-global-eod-private-paper.yml','utf8');
 const header=yaml.split('\njobs:\n')[0];
 const writer=yaml.split('\n  cloud-original-private-signal-cycle:\n')[1]
@@ -79,6 +93,18 @@ assert.match(r2Job,/FENICE_R2_PROSPECTIVE_ENABLED: "true"/);
 assert.match(r2Job,/steps\.ci_recovery\.outputs\.should_invoke == 'true'/);
 assert.match(r2Job,/scripts\/check-one-global-hourly-ci-recovery\.mjs/);
 assert.match(r2Job,/id-token: write/);
+assert.match(r2Job,/actions: read/);
+assert(r2Job.includes("github.event.workflow_run.name == 'Fenice World Terminal' && github.event.workflow_run.event == 'workflow_run'"));
+assert(r2Job.includes("if: github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Fenice World Terminal'"));
+assert(r2Job.includes('actions/runs/$TERMINAL_RUN_ID/jobs?filter=latest'));
+assert(r2Job.includes('select(.name == "terminal" and .conclusion == "success")'));
+assert(r2Job.includes('select(.conclusion == "success") | .name'));
+assert(r2Job.includes('($steps | index("Commit terminal intelligence without touching PAPER state") != null) and'));
+assert(r2Job.includes('($steps | index("Confirm scheduled Foundation Terminal publication for PAPER") != null)'));
+assert(r2Job.includes('echo "verified=$verified" >> "$GITHUB_OUTPUT"'));
+assert(r2Job.includes('[[ "$verified" == true || "$verified" == false ]]'));
+assert(r2Job.includes("FENICE_TERMINAL_PUBLICATION_VERIFIED: ${{ steps.terminal_provenance.outputs.verified }}"));
+assert.doesNotMatch(writer,/Fenice World Terminal/);
 assert.match(r2Job,/github\.ref == 'refs\/heads\/main'/);
 for(const trustedGate of [
   "github.event_name == 'schedule'",
@@ -100,7 +126,7 @@ assert.match(writer,/always\(\) && !cancelled\(\)/);
 assert.match(writer,/FENICE_R2_PROSPECTIVE_ENABLED: "false"/);
 assert.doesNotMatch(writer,/FENICE_R2_PROSPECTIVE_ENABLED: "true"|continue-on-error/);
 
-assert.match(header,/workflows: \["Fenice Production Deploy", "Fenice World V7 EOD Research", "Fenice Production CI", "Fenice Foundation", "Fenice ONE GLOBAL — Unified PAPER Evidence", "Fenice World Market Collection"\]/);
+assert.match(header,/workflows: \["Fenice Production Deploy", "Fenice World V7 EOD Research", "Fenice Production CI", "Fenice Foundation", "Fenice ONE GLOBAL — Unified PAPER Evidence", "Fenice World Market Collection", "Fenice World Terminal"\]/);
 const foundation=readFileSync('.github/workflows/autonomy.yml','utf8');
 const unified=readFileSync('.github/workflows/fenice-unica-paper-cycle.yml','utf8');
 const worldCollection=readFileSync('.github/workflows/world-market-collection.yml','utf8');

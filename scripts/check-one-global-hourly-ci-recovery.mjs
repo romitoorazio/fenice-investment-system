@@ -10,6 +10,7 @@ const assessment=assessOneGlobalHourlyCiRecovery({
   workflowEvent:process.env.FENICE_WORKFLOW_EVENT,
   upstreamName:process.env.FENICE_UPSTREAM_WORKFLOW||'',
   upstreamEvent:process.env.FENICE_UPSTREAM_EVENT||'',
+  terminalPublicationVerified:process.env.FENICE_TERMINAL_PUBLICATION_VERIFIED==='true',
 });
 if(assessment.isExchangeProof!==false)throw Error('HOURLY_CI_MUST_NOT_CLAIM_MARKET_PROOF');
 const flag=assessment.shouldInvoke?'true':'false';
