@@ -83,6 +83,10 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
     const prior = previous?.records?.[mic];
     const attempted = Date.parse(prior?.lastQuoteAttemptAt);
     const lastAttempt = attempted <= started ? attempted : NaN;
+    // Legacy records have only the quote timestamp; explicit null means no discovery yet.
+    const discovered = prior && Object.hasOwn(prior, "lastDiscoveryAttemptAt")
+      ? Date.parse(prior.lastDiscoveryAttemptAt) : lastAttempt;
+    const lastDiscovery = discovered <= started ? discovered : NaN;
     records[mic] = {
       country: venue.country,
       stateMic,
@@ -91,13 +95,14 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
       exactMicState: exact && open !== null,
       quoteStatus: open !== true ? "NO_OPEN_SESSION_HINT" : targets.length ? "WAITING_FOR_QUOTE_BUDGET" : "NO_LISTING_REFERENCE",
       lastQuoteAttemptAt: Number.isFinite(lastAttempt) ? new Date(lastAttempt).toISOString() : null,
+      lastDiscoveryAttemptAt: Number.isFinite(lastDiscovery) ? new Date(lastDiscovery).toISOString() : null,
       quoteIndex: Number.isFinite(lastAttempt) && Number.isSafeInteger(prior.quoteIndex) ? prior.quoteIndex : null,
     };
     if (open === true && targets.length) {
       // Use exact identity history even when the catalogue order changes.
       const listings = targets.map((target, index) => ({ target, index }))
         .sort((a, b) => lastListingAttempt(a.target) - lastListingAttempt(b.target));
-      pending.push({ mic, listings, lastAttempt });
+      pending.push({ mic, listings, lastAttempt: lastDiscovery });
     }
   }
 
@@ -133,7 +138,11 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
     if (probes.length < quoteBudget) probes.push({ ...recovery, recovery: true });
     else {
       const sameVenue = probes.findLastIndex(probe => probe.mic === recovery.mic);
-      probes[sameVenue >= 0 ? sameVenue : probes.length - 1] = { ...recovery, recovery: true };
+      // Preserve the first three discovery turns unless the same venue has
+      // another discovery probe. Recovery never advances discovery priority.
+      const sameVenueCount = probes.filter(probe => probe.mic === recovery.mic).length;
+      const replace = sameVenue >= 0 && sameVenueCount > 1 ? sameVenue : probes.length - 1;
+      probes[replace] = { ...recovery, recovery: true };
     }
   }
   let quoteRequests = 0;
@@ -146,6 +155,7 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
     const at = new Date(now()).toISOString();
     const quote = classifyQuote(target, raw, at);
     Object.assign(records[mic], { quoteStatus: quote.status, lastQuoteAttemptAt: at, quoteIndex: index });
+    if (!recovery) records[mic].lastDiscoveryAttemptAt = at;
     scanHistory[target.key] = { attemptedAt: at, status: quote.status };
     quoteRequests++;
     if (recovery) recoveryRequests++;
