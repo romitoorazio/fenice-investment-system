@@ -7,7 +7,7 @@ const micPattern = /^[A-Z0-9]{4}$/;
 const quoteBudget = 4;
 const day = 86_400_000;
 const quoteRetryCooldown = 3 * 3_600_000;
-const identityConfirmedStatuses = new Set(["FRESH_RESEARCH_QUOTE_RIGHTS_UNVERIFIED", "STALE_OR_FUTURE_TRADE"]);
+const identityConfirmedStatuses = new Set(["FRESH_RESEARCH_QUOTE_RIGHTS_UNVERIFIED", "STALE_OR_FUTURE_TRADE", "TIMESTAMP_MISSING"]);
 const quoteDelay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 // Persist only a digest of the reference identity and diagnostic outcome.
 // Never retain provider prices, timestamps of trades or investment scores here.
@@ -106,30 +106,32 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
   const tieStart = pending.length ? Math.floor(started / 3_600_000) % pending.length : 0;
   const queue = [...pending.slice(tieStart), ...pending.slice(0, tieStart)]
     .sort((a, b) => (a.lastAttempt || 0) - (b.lastAttempt || 0));
-  // Give each open venue a turn before using spare requests on more listings.
-  const probes = queue.slice(0, quoteBudget).map(({ mic, listings }) => ({ mic, ...listings[0] }));
+  // Confirmed identities are not ordinary discovery probes while their
+  // diagnostic history is retained. Only the bounded recovery path can
+  // recheck them; an expired history can later be rediscovered.
+  const discoveryQueue = queue.map(({ mic, listings }) => ({ mic,
+    listings: listings.filter(({ target }) => !identityConfirmedStatuses.has(scanHistory[target.key]?.status)),
+  })).filter(({ listings }) => listings.length);
+  // Give each open venue with an unconfirmed listing a turn first.
+  const probes = discoveryQueue.slice(0, quoteBudget).map(({ mic, listings }) => ({ mic, ...listings[0] }));
   const spareSlots = quoteBudget - probes.length;
   if (spareSlots > 0) {
-    const spareListings = queue.flatMap(({ mic, listings }) => listings.slice(1).map(listing => ({ mic, ...listing })))
+    const spareListings = discoveryQueue.flatMap(({ mic, listings }) => listings.slice(1).map(listing => ({ mic, ...listing })))
       .sort((a, b) => lastListingAttempt(a.target) - lastListingAttempt(b.target));
     probes.push(...spareListings.slice(0, spareSlots));
   }
-  // A price-bearing response with exact identity warrants a bounded
-  // recheck even if its timestamp failed. Preserve three discovery slots;
-  // never reuse the old quote or grant freshness or rights from history.
-  const selectedKeys = new Set(probes.map(probe => probe.target.key));
-  if (probes.length === quoteBudget && !probes.some(probe =>
-    identityConfirmedStatuses.has(scanHistory[probe.target.key]?.status))) {
-    const recovery = queue.flatMap(({ mic, listings }) => listings.map(listing => ({ mic, ...listing })))
-      .filter(({ target }) => {
-        const prior = scanHistory[target.key];
-        const age = started - Date.parse(prior?.attemptedAt);
-        return !selectedKeys.has(target.key) && identityConfirmedStatuses.has(prior?.status)
-          && age >= quoteRetryCooldown && age <= day;
-      })
-      .sort((a, b) => lastListingAttempt(a.target) - lastListingAttempt(b.target))[0];
-    if (recovery) {
-      // Prefer replacing a probe on the same venue to retain venue diversity.
+  // At most one recovery, without displacing more than one discovery.
+  // Never reuse an earlier quote or grant freshness or rights from history.
+  const recovery = queue.flatMap(({ mic, listings }) => listings.map(listing => ({ mic, ...listing })))
+    .filter(({ target }) => {
+      const prior = scanHistory[target.key];
+      const age = started - Date.parse(prior?.attemptedAt);
+      return identityConfirmedStatuses.has(prior?.status) && age >= quoteRetryCooldown && age <= day;
+    })
+    .sort((a, b) => lastListingAttempt(a.target) - lastListingAttempt(b.target))[0];
+  if (recovery) {
+    if (probes.length < quoteBudget) probes.push({ ...recovery, recovery: true });
+    else {
       const sameVenue = probes.findLastIndex(probe => probe.mic === recovery.mic);
       probes[sameVenue >= 0 ? sameVenue : probes.length - 1] = { ...recovery, recovery: true };
     }

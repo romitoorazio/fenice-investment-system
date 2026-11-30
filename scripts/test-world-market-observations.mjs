@@ -49,7 +49,8 @@ assert.equal(first.records.XTKS.stateMic, "XJPX");
 
 instant += 3_600_000;
 const second = await run(request, first);
-assert.equal(second.quoteRequests, 4);
+assert.equal(second.quoteRequests, 6 - first.coverage.freshRightsUnverified);
+assert.equal(second.recoveryRequests, 0);
 assert.deepEqual(new Set(seen), new Set(["XTKS", "XHKG", "XMIL", "BVMF", "XJSE", "XSAU"]));
 assert.equal([first, second].find(result => result.records.XTKS.lastQuoteAttemptAt)?.records.XTKS.quoteStatus, "MIC_UNVERIFIED");
 for (const result of [first, second]) {
@@ -105,9 +106,12 @@ const newListing = { ...sample.references[0], ticker: "EEE" };
 const b = await run(sampleRequest, a, { ...sample, references: [...sample.references].reverse().concat(newListing) });
 assert.equal(sampled[4], "EEE", "an unobserved listing leads even after catalogue reordering");
 assert.equal(b.coverage.attempted, 5);
+assert.equal(b.quoteRequests, 1, "recent confirmed listings cannot bypass cooldown");
+assert.equal(b.recoveryRequests, 0);
 instant += 3_600_000;
 const c = await run(sampleRequest, b, sample);
 assert.deepEqual(new Set(sampled), new Set(["AAA", "BBB", "CCC", "DDD", "EEE"]));
+assert.equal(c.quoteRequests, 0, "all confirmed listings remain within cooldown");
 assert.equal(c.coverage.references, 4);
 assert.equal(c.coverage.attempted, 4);
 assert.equal(c.coverage.freshRightsUnverified, 4);
@@ -118,7 +122,7 @@ assert(!JSON.stringify(c).includes("123.4567"));
 
 const mixedVenues = ["XMIL", "XNAS", "XHKG"];
 const mixed = { ...catalogue,
-  references: [...sample.references, ...catalogue.references.filter(row => row.mic === "XHKG" || row.mic === "XNAS"), {
+  references: [...sample.references, newListing, ...catalogue.references.filter(row => row.mic === "XHKG" || row.mic === "XNAS"), {
     ...catalogue.references.find(row => row.mic === "XNAS"), ticker: "AAPL",
   }],
 };
@@ -166,14 +170,37 @@ assert.equal(recovered.coverage.freshRightsUnverified, 0);
 assert.equal(recovered.coverage.qualifiedPaper, 0);
 assert.equal(recovered.coverage.candidates, 0);
 assert.equal(recovered.paperEligible, false);
+retrySymbols.length = 0;
 const tooRecent = await run(retryRequest, { ...retryHistory, scanHistory: { [retryKey]: {
   attemptedAt: new Date(instant - 60_000).toISOString(), status: "STALE_OR_FUTURE_TRADE" } } }, retryBook);
 assert.equal(tooRecent.recoveryRequests, 0);
+assert(!retrySymbols.includes("MSFT"), "cooldown also blocks ordinary discovery");
+retrySymbols.length = 0;
+const tooOld = await run(retryRequest, { ...retryHistory, scanHistory: { [retryKey]: {
+  attemptedAt: new Date(instant - 25 * 3_600_000).toISOString(), status: "STALE_OR_FUTURE_TRADE" } } }, retryBook);
+assert.equal(tooOld.recoveryRequests, 0);
+assert(!retrySymbols.includes("MSFT"));
+const missingTimestamp = { ...retryHistory, scanHistory: { [retryKey]: { attemptedAt: retryAt, status: "TIMESTAMP_MISSING" } } };
+const sparseBook = { ...retryBook, references: retryBook.references.filter(row => row.mic === "XNAS") };
+retrySymbols.length = 0;
+const sparseRecovery = await run(retryRequest, missingTimestamp, sparseBook);
+assert.equal(sparseRecovery.quoteRequests, 1);
+assert.equal(sparseRecovery.recoveryRequests, 1);
+assert.deepEqual(retrySymbols, ["MSFT"]);
+const secondKey = createHash("sha256").update("XMIL|ENEL|EUR").digest("hex");
+const twoConfirmed = { scanHistory: { ...missingTimestamp.scanHistory, [secondKey]: { attemptedAt: retryAt, status: "TIMESTAMP_MISSING" } } };
+const twoBook = { ...retryBook, references: retryBook.references.filter(row => ["XNAS", "XMIL"].includes(row.mic)) };
+const twoRecovery = await run(retryRequest, twoConfirmed, twoBook);
+assert.equal(twoRecovery.quoteRequests, 1);
+assert.equal(twoRecovery.recoveryRequests, 1);
 const stringRate = await run(kind => kind === "market_state" ? states() : { code: "429" }, null, catalogue);
 assert.equal(stringRate.quoteRequests, 1);
 assert.equal(stringRate.quoteOutcomes.RATE_LIMIT, 1);
 const planDenied = await run(kind => kind === "market_state" ? states() : { code: 403, message: "Upgrade subscription plan" }, null, catalogue);
 assert.equal(planDenied.quoteOutcomes.PLAN_ACCESS_DENIED, 4);
+const genericDenied = await run(kind => kind === "market_state" ? states() : { code: 403, message: "Not authorized" }, null, catalogue);
+assert.equal(genericDenied.quoteOutcomes.NO_ACCESS, 4);
+assert.equal(genericDenied.quoteOutcomes.PLAN_ACCESS_DENIED, undefined);
 assert(!JSON.stringify(planDenied).includes("Upgrade subscription plan"));
 
 console.log("World market collection: venue fairness, bounded recovery, provider error classification and PAPER/LIVE lock PASS");
