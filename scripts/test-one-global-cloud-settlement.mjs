@@ -375,6 +375,18 @@ for(const mode of ['ARCHIVE','CAS']){
 }
 
 
+// Stage observer diagnoses a failing original read without changing the error
+// or invoking research or a write; the live path stays fail-closed.
+{
+  const failed=memory(f,null),seen=[];
+  const originalError=Error('CLOUD_BLOB_PRIVATE_BLOB_VERSION_METADATA_UNAVAILABLE');
+  failed.read=async()=>{throw originalError;};
+  await assert.rejects(runOneGlobalCloudPaperCycle({storage:failed,clock:()=>now,
+    collect:async()=>{assert.fail('unexpected research');},onOriginalStage:step=>seen.push(step)}),
+    error=>error===originalError);
+  assert.deepEqual(seen,['ORIGINAL_SETTLEMENT']);
+  assert.equal(failed.writes,0);
+}
 const noContext=memory(f,null);let research=0;
 const combined=await runOneGlobalCloudPaperCycle({storage:noContext,clock:()=>now,
   collect:async()=>{research++;throw Error('unexpected research outside NY window');}});
