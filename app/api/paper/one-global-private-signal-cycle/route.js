@@ -32,6 +32,7 @@ export async function POST(request){
   try{
     await authorizeOneGlobalCloudWorkflow({token:auth?.startsWith('Bearer ')?auth.slice(7):null});
   }catch{return json('TRUSTED_WORKFLOW_AUTH_REQUIRED',401);}
+  let originalFailureStage=null;
   try{
     if(request.headers.get('content-type')?.split(';')[0]!=='application/json'
       ||Number(request.headers.get('content-length')||0)>80)return json('CYCLE_REQUEST_INVALID',400);
@@ -85,8 +86,12 @@ export async function POST(request){
       }catch{return Response.json({state:'R2_PROSPECTIVE_CYCLE_RECHECK_REQUIRED',paperFillsCreated:null,
         certifiedTrades:0,phase9Credit:0,brokerConnectivityAllowed:false,liveTradingAllowed:false},{status:409,headers});}
     }
-    const storage=pinOneGlobalRecoveredOriginalStore(await createVercelPrivateEodBlobStore());
+    originalFailureStage='ORIGINAL_STORE_INIT';
+    const originalStore=await createVercelPrivateEodBlobStore();
+    originalFailureStage='ORIGINAL_STORE_PIN';
+    const storage=pinOneGlobalRecoveredOriginalStore(originalStore);
     if(input.action==='AUDIT_JOURNAL_STATUS_READ_ONLY'){
+      originalFailureStage='ORIGINAL_JOURNAL_STATUS';
       // Fixed, signed main-workflow identity has already passed the original
       // GitHub OIDC verifier. No market call, write, broker, token or journal
       // byte/hash disclosure. Never weaken the independent owner GET route.
@@ -94,21 +99,26 @@ export async function POST(request){
       return Response.json(publicOneGlobalJournalReadOnlySummary(status),{headers});
     }
     if(input.action==='AUDIT_FIRST_FILL_READ_ONLY'){
+      originalFailureStage='ORIGINAL_FORENSIC_AUDIT';
       // Trusted workflow identity already passed the existing OIDC guard.
       // Read private originals; return only a strict, hash-free attestation.
       const audit=await auditOneGlobalFirstPrivateFill({storage});
       return Response.json(publicOneGlobalFirstFillForensicSummary(audit),{headers});
     }
     if(input.action==='AUDIT_SECOND_FILL_READ_ONLY'){
+      originalFailureStage='ORIGINAL_FORENSIC_AUDIT';
       // Static OIDC-scoped read-only action; no user-provided ordinal, inputs or writes.
       const audit=await auditOneGlobalFirstPrivateFill({storage,fillOrdinal:2});
       return Response.json(publicOneGlobalSecondFillForensicSummary(audit),{headers});
     }
     if(input.action==='AUDIT_LATEST_FILL_READ_ONLY'){
+      originalFailureStage='ORIGINAL_FORENSIC_AUDIT';
       const audit=await auditOneGlobalFirstPrivateFill({storage,fillOrdinal:'latest'});
       return Response.json(publicOneGlobalLatestFillForensicSummary(audit),{headers});
     }
+    originalFailureStage='ORIGINAL_PAPER_CYCLE';
     const report=await runOneGlobalCloudPaperCycle({storage,collect:fetchOneGlobalCloudDualEod,checkSourceAccess:inspectOneGlobalCloudSourceAccess});
+    originalFailureStage='ORIGINAL_REPORT_RESPONSE';
     return Response.json({...report,providerConfiguration:{
       alphaVantageKeyPresent:Boolean(process.env.ALPHA_VANTAGE_API_KEY),
       alpacaSipKeyPresent:alpacaSipCredentialsPresent(),
@@ -117,7 +127,8 @@ export async function POST(request){
     }},{headers});
   }catch{
     // Error bodies and hashes from providers/Blob never enter response/logs.
-    return Response.json({state:'PRIVATE_CYCLE_BLOCKED_RECHECK_ORIGINAL',paperFillsCreated:null,
+    return Response.json({state:'PRIVATE_CYCLE_BLOCKED_RECHECK_ORIGINAL',
+      ...(originalFailureStage===null?{}:{failureStage:originalFailureStage}),paperFillsCreated:null,
       certifiedTrades:0,phase9Credit:0,brokerConnectivityAllowed:false,liveTradingAllowed:false},{status:409,headers});
   }
 }
