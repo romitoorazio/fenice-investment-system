@@ -179,3 +179,15 @@ jobs:
 
           echo "Unable to publish Terminal data after 6 attempts"
           exit 1
+
+      # Explicit provenance for the existing R2 recovery workflow. Never mark
+      # push/manual refreshes or a failed Foundation as scheduled market work.
+      - name: Confirm scheduled Foundation Terminal publication for PAPER
+        if: >-
+          github.event_name == 'workflow_run' &&
+          github.event.workflow_run.name == 'Fenice Foundation' &&
+          github.event.workflow_run.event == 'schedule' &&
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.head_branch == 'main' &&
+          github.event.workflow_run.head_repository.full_name == github.repository
+        run: echo "Scheduled Foundation Terminal publication completed; this is not market proof."
