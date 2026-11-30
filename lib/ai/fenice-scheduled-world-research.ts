@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { WORLD_AI_SLOTS, dateInRome, isLegacyWorldAiResearchWindow, isWorldAiResearchWeekday, worldAiResearchSlot } from "./fenice-world-ai-slots.mts";
 import { AI_MONTHLY_LIMIT_CENTS } from "./fenice-monthly-budget.ts";
 import { canGenerateResearch, generateGroundedExplanation, generativeAvailability } from "./fenice-generative-research.ts";
 import { answerFeniceResearch, type AnalystContext } from "../ui/fenice-grounded-analyst.ts";
@@ -6,25 +7,9 @@ import { isWorldResearchOnlyTerminal, worldTacticalResearchRadar } from "../inte
 
 const question = "Sintetizza i temi, i catalizzatori documentati e i rischi dei candidati mondiali. Distingui opportunità emergenti da rialzi già avvenuti.";
 const scope = { researchOnly: true, liveTradingAllowed: false, brokerConnectivityAllowed: false } as const;
-export const WORLD_AI_SLOTS = [
-  { id: "0820", minute: 500, model: "gpt-6.1-terra" },
-  { id: "1230", minute: 750, model: "gpt-6.1-terra" },
-  { id: "1515", minute: 915, model: "gpt-6.1-terra" },
-  { id: "1745", minute: 1065, model: "gpt-6.2-sol" },
-  { id: "2230", minute: 1350, model: "gpt-6.1-terra" },
-] as const;
-export function worldAiResearchSlot(now: number) {
-  if (!Number.isFinite(now)) return null;
-  const parts = new Intl.DateTimeFormat("en-GB", {timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(now));
-  const minute = 60 * Number(parts.find(x=>x.type==="hour")?.value) + Number(parts.find(x=>x.type==="minute")?.value);
-  // Bounded delivery jitter, no catch-up or overlapping windows.
-  return WORLD_AI_SLOTS.find(slot=>minute>=slot.minute && minute<slot.minute+50) ?? null;
-}
+export { WORLD_AI_SLOTS, worldAiResearchSlot };
 const dayKey = (date: string, purpose: "claim" | "report", slot?: string) =>
   createHash("sha256").update(slot ? "fenice-world-ai-research-v2:" + purpose + ":" + date + ":" + slot : "fenice-world-ai-research-v1:" + purpose + ":" + date).digest("hex");
-const dateInRome = (now: number) => new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit",
-}).format(new Date(now));
 type Archive = {
   createResearchObservation: (input: { hash: string; body: string }) => Promise<{ created: boolean; verified: boolean }>;
   readResearchObservation: (hash: string) => Promise<{ body: Buffer } | null>;
@@ -47,14 +32,9 @@ export async function runScheduledWorldResearch(args: {
   if (upgraded && args.env.FENICE_AI_UPGRADED_RATE_CONFIRMED !== "true") return reportState("WORLD_AI_RESEARCH_NOT_CONFIGURED");
   const slot = upgraded ? worldAiResearchSlot(args.now) : null;
   if (upgraded && !slot) return reportState("WORLD_AI_RESEARCH_OUTSIDE_SCHEDULE");
-  if (!upgraded) {
-    const utc = new Date(args.now);
-    const minute = utc.getUTCHours()*60 + utc.getUTCMinutes();
-    if (minute<440 || minute>=490) return reportState("WORLD_AI_RESEARCH_OUTSIDE_SCHEDULE");
-  }
+  if ((!upgraded && !isLegacyWorldAiResearchWindow(args.now)) || !isWorldAiResearchWeekday(args.now))
+    return reportState("WORLD_AI_RESEARCH_OUTSIDE_SCHEDULE");
   const date = dateInRome(args.now);
-  const weekday = new Date(date + "T12:00:00Z").getUTCDay();
-  if (weekday === 0 || weekday === 6) return reportState("WORLD_AI_RESEARCH_OUTSIDE_SCHEDULE");
 
   const [terminal, context] = await Promise.all([args.loadTerminal(), args.loadContext()]);
   if (!isWorldResearchOnlyTerminal(terminal)) return reportState("WORLD_AI_RESEARCH_EVIDENCE_UNAVAILABLE");

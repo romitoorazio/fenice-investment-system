@@ -30,6 +30,7 @@ on:
       - "scripts/test-one-global-private-version-cas.mjs"
       - "scripts/test-one-global-cloud-*"
       - "scripts/test-one-global-cloud-fallback-schedule.mjs"
+      - "lib/ai/fenice-world-ai-slots.mts"
       - "scripts/test-one-global-hourly-ci-recovery.mjs"
       - "scripts/check-one-global-hourly-ci-recovery.mjs"
       - "lib/trading/one-global-hourly-ci-recovery-window.mjs"
@@ -148,6 +149,7 @@ on:
       - "scripts/test-one-global-private-version-cas.mjs"
       - "scripts/test-one-global-cloud-*"
       - "scripts/test-one-global-cloud-fallback-schedule.mjs"
+      - "lib/ai/fenice-world-ai-slots.mts"
       - "scripts/test-one-global-hourly-ci-recovery.mjs"
       - "scripts/check-one-global-hourly-ci-recovery.mjs"
       - "lib/trading/one-global-hourly-ci-recovery-window.mjs"
@@ -312,7 +314,7 @@ jobs:
         with:
           node-version: "22"
       - name: Validate bounded EU recovery and protected OIDC-only settlement
-        run: node scripts/test-one-global-cloud-fallback-schedule.mjs
+        run: node --experimental-strip-types scripts/test-one-global-cloud-fallback-schedule.mjs
       - name: Test prospective EOD signals and private simulation accounting
         run: node scripts/test-one-global-eod-paper.mjs
       - name: Test safe worldwide metadata and private path guards
@@ -365,7 +367,7 @@ jobs:
           node scripts/test-one-global-technical-review.mjs
           node scripts/test-one-global-private-version-cas.mjs
           node scripts/test-one-global-cloud-cycle-report.mjs
-          node scripts/test-one-global-cloud-fallback-schedule.mjs
+          node --experimental-strip-types scripts/test-one-global-cloud-fallback-schedule.mjs
           node scripts/test-one-global-hourly-ci-recovery.mjs
           node scripts/test-one-global-private-input-intake.mjs
           node --experimental-strip-types scripts/test-fenice-owner-session.mjs
@@ -668,7 +670,7 @@ jobs:
           node scripts/test-one-global-technical-review.mjs
           node scripts/test-one-global-private-version-cas.mjs
           node scripts/test-one-global-cloud-cycle-report.mjs
-          node scripts/test-one-global-cloud-fallback-schedule.mjs
+          node --experimental-strip-types scripts/test-one-global-cloud-fallback-schedule.mjs
           node scripts/test-one-global-hourly-ci-recovery.mjs
           node scripts/test-one-global-private-input-intake.mjs
           node --experimental-strip-types scripts/test-fenice-owner-session.mjs
@@ -706,7 +708,17 @@ jobs:
           path: ${{ runner.temp }}/fenice-eod-readiness.json
 
   cloud-world-ai-research:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'schedule' && (github.event.schedule == '20 7 * * 1-5' || contains(fromJSON('["20 6 * * 1-5","30 10-11 * * 1-5","15 13-14 * * 1-5","45 15-16 * * 1-5","30 20-21 * * 1-5"]'), github.event.schedule))
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'schedule' &&
+        (github.event.schedule == '20 7 * * 1-5' ||
+         contains(fromJSON('["20 6 * * 1-5","30 10-11 * * 1-5","15 13-14 * * 1-5","45 15-16 * * 1-5","30 20-21 * * 1-5"]'), github.event.schedule))) ||
+       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.name == 'Fenice Foundation' &&
+        github.event.workflow_run.event == 'schedule' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
     permissions:
       contents: read
       id-token: write
@@ -719,7 +731,21 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: "22"
+      - name: Check existing AI windows for scheduled Foundation recovery
+        id: ai_recovery
+        if: github.event_name == 'workflow_run'
+        run: |
+          node --experimental-strip-types --input-type=module <<'NODE'
+          import { appendFileSync } from 'node:fs';
+          import { isLegacyWorldAiResearchWindow, isWorldAiResearchWeekday, worldAiResearchSlot } from './lib/ai/fenice-world-ai-slots.mts';
+          const now = Date.now();
+          const shouldInvoke = isWorldAiResearchWeekday(now) &&
+            (worldAiResearchSlot(now) !== null || isLegacyWorldAiResearchWindow(now));
+          appendFileSync(process.env.GITHUB_OUTPUT, 'should_invoke=' + shouldInvoke + '\n');
+          console.log(shouldInvoke ? 'WORLD_AI_RECOVERY_WINDOW_OPEN' : 'WORLD_AI_RECOVERY_WINDOW_CLOSED');
+          NODE
       - name: Record a private bounded world AI research memo
+        if: github.event_name == 'schedule' || steps.ai_recovery.outputs.should_invoke == 'true'
         env:
           FENICE_R2_AI_RESEARCH_ONLY: "true"
         run: node scripts/invoke-one-global-cloud-signal-cycle.mjs
