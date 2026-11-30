@@ -20,6 +20,7 @@ for(const trust of [
   "github.event.workflow_run.head_repository.full_name == github.repository",
   "steps.ai_recovery.outputs.should_invoke == 'true'",
 ])assert(aiJob.includes(trust),'Missing AI recovery gate: '+trust);
+assert.match(aiJob,/const shouldInvoke = isWorldAiResearchWeekday\(now\) &&\s*\(worldAiResearchSlot\(now\) !== null \|\| isLegacyWorldAiResearchWindow\(now\)\)/);
 assert.match(aiJob,/FENICE_R2_AI_RESEARCH_ONLY: "true"/);
 assert.doesNotMatch(aiJob,/FENICE_R2_PROSPECTIVE_ENABLED|secrets\.|DIRECTA/);
 
