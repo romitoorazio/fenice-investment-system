@@ -35,6 +35,23 @@ assert.throws(()=>validateR2PublicCycleSummary({...result,closedVirtualRoundTrip
 const sanitized=validateR2PublicCycleSummary({...result,privateContext:'SYNTHETIC PRIVATE BYTES',cashEuro:1000});
 assert.equal(Object.hasOwn(sanitized,'privateContext'),false);
 assert.equal(Object.hasOwn(sanitized,'cashEuro'),false);
+// A US fallback must not mask the separate Italian no-signal/source outcome.
+const euDiagnostic={state:'EU_NO_DUAL_VENUE_UPTREND',sourcePairsAttempted:6,
+ validatedCandidatePairs:6,agreedCandidatePairs:6,uptrendCandidatePairs:0,
+ eligibleBuyCandidates:0,eligibleExitCandidates:0,rejectedCandidatePairs:0};
+const euResult=await runAuthorizedR2PaperCycle({storage,clock,run:async()=>({
+ state:'R2_PROSPECTIVE_VERIFIED_OUTSIDE_POSTCLOSE_WINDOW',originalJournalVerified:false,
+ prospectiveJournalVerified:true,newSignals:0,paperFillsCreated:0,certifiedTrades:0,
+ phase9Credit:0,liveTradingAllowed:false,brokerConnectivityAllowed:false,
+ euSignalCycle:{...euDiagnostic,privateContext:'never expose',reports:[{price:42}]}
+})});
+assert.deepEqual(euResult.euDiagnostic,euDiagnostic);
+assert.deepEqual(validateR2PublicCycleSummary(euResult),euResult);
+assert.equal(Object.hasOwn(euResult.euDiagnostic,'privateContext'),false);
+assert.throws(()=>validateR2PublicCycleSummary({...euResult,euDiagnostic:{state:'UNTRUSTED'}}));
+assert.throws(()=>validateR2PublicCycleSummary({...euResult,euDiagnostic:{...euDiagnostic,sourcePairsAttempted:7}}));
+assert.throws(()=>validateR2PublicCycleSummary({...euResult,euDiagnostic:{...euDiagnostic,agreedCandidatePairs:1,eligibleBuyCandidates:2}}));
+assert.equal(Object.hasOwn(result,'euDiagnostic'),false);
 // A cycle that started with consent may cross expiry during collection.
 const priorTime=t;
 let journalWrites = 0;
