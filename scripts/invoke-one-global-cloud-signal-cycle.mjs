@@ -1,10 +1,10 @@
 /** Trusted Actions runner sends a short-lived identity, never vendor or owner keys. */
 import {SIGNAL_CYCLE_AUDIENCE} from '../lib/trading/one-global-cloud-workflow-auth.mjs';
-import {oneGlobalActionsCycleSummary,validateOneGlobalWorkflowForensic} from '../lib/trading/one-global-cloud-cycle-report.mjs';
+import {oneGlobalActionsCycleSummary,validateOneGlobalWorkflowForensic,safeOriginalCycleFailureStage} from '../lib/trading/one-global-cloud-cycle-report.mjs';
 import {validateR2PublicCycleSummary,validateR2EuPreflightSummary,validateR2UsPreflightSummary} from '../lib/trading/one-global-r2-paper-control.mjs';
 import {appendFileSync} from 'node:fs';
 // Public Actions logs may contain ONLY a fixed phase plus a bounded HTTP
-// status category. No response body, JWT, provider error, private URL or hash.
+// status category and an explicitly allowlisted original-journal stage. No response body, JWT, provider error, private URL or hash.
 let failurePhase='START',failureStatus=0;
 const safeTransportFailure=()=>(
   failurePhase==='OIDC_REQUEST'?'OIDC_REQUEST':
@@ -42,7 +42,13 @@ try{
   failurePhase='CYCLE_RESPONSE';failureStatus=response.status;
   const text=await response.text();if(text.length>10000)throw Error('RESPONSE_SIZE');
   const report=JSON.parse(text);failurePhase='CYCLE_REPORT';
-  if(!response.ok)throw Error('CYCLE_BLOCKED');
+  if(!response.ok){
+    if(!r2&&!backupOnly&&!preflightOnly&&!usPreflightOnly&&!aiResearchOnly&&!aiBudgetPreflight){
+      const stage=safeOriginalCycleFailureStage(report,response.status);
+      if(stage!==null)console.error('ONE_GLOBAL_ORIGINAL_FAILURE_STAGE='+stage);
+    }
+    throw Error('CYCLE_BLOCKED');
+  }
   // Explicit allowlist only: never dump an upstream response to public logs.
   if(aiBudgetPreflight){
     const states=['AI_BUDGET_R2_MONTH_RESERVED','AI_BUDGET_R2_READY'];
