@@ -1,11 +1,23 @@
 import { appendFile, readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
+import { createHash } from "node:crypto";
 import { classifyQuote } from "../lib/market/world-v7-provider-probe.mjs";
 
 const micPattern = /^[A-Z0-9]{4}$/;
 const quoteBudget = 4;
 const day = 86_400_000;
 const quoteDelay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+// Persist only a digest of the reference identity and diagnostic outcome.
+// Never retain provider prices, timestamps of trades or investment scores here.
+const referenceKey = target => createHash("sha256")
+  .update([target.exchangeMic, target.symbol, target.currency].join("|")).digest("hex");
+const knownQuoteStatuses = new Set([
+  "FRESH_RESEARCH_QUOTE_RIGHTS_UNVERIFIED", "RATE_LIMIT", "NO_ACCESS",
+  "PLAN_ACCESS_DENIED", "NOT_FOUND_OR_INVALID_IDENTIFIER", "PROVIDER_ERROR",
+  "SYMBOL_MISMATCH", "MIC_UNVERIFIED", "CURRENCY_MISMATCH", "PRICE_UNAVAILABLE",
+  "TIMESTAMP_MISSING", "STALE_OR_FUTURE_TRADE", "DATA_GAP", "UNVERIFIED",
+  "INVALID_REQUEST_CLOCK",
+]);
 
 export async function collectWorldMarketObservations({ catalogue, previous, request, now, delay = quoteDelay }) {
   const started = now();
@@ -14,6 +26,7 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
     && catalogue?.status === "PRIVATE_RESEARCH_REFERENCES_ONLY" && catalogue?.safety?.researchOnly === true;
   const venues = new Map();
   const references = new Map();
+  const seenReferences = new Set();
   if (catalogueUsable) {
     for (const [mic, venue] of Object.entries(catalogue.venues ?? {})) {
       if (micPattern.test(mic) && micPattern.test(venue?.operatingMic) && /^[A-Z]{2}$/.test(venue.country)) {
@@ -28,7 +41,11 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
       }
       if (!venues.has(row.mic)) continue;
       if (!references.has(row.mic)) references.set(row.mic, []);
-      references.get(row.mic).push({ symbol: row.ticker, currency: row.currency, exchangeMic: row.mic });
+      const target = { symbol: row.ticker, currency: row.currency, exchangeMic: row.mic };
+      const key = referenceKey(target);
+      if (seenReferences.has(key)) continue;
+      seenReferences.add(key);
+      references.get(row.mic).push({ ...target, key });
     }
   }
 
@@ -44,6 +61,17 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
 
   const records = {};
   const pending = [];
+  // Carry forward bounded diagnostics only for references in the current
+  // catalogue. A missing/expired catalogue or history never fabricates coverage.
+  const scanHistory = {};
+  for (const key of seenReferences) {
+    const prior = previous?.scanHistory?.[key];
+    const at = Date.parse(prior?.attemptedAt);
+    if (Number.isFinite(at) && at <= started && at >= started - 10 * day &&
+        knownQuoteStatuses.has(prior?.status)) {
+      scanHistory[key] = { attemptedAt: new Date(at).toISOString(), status: prior.status };
+    }
+  }
   for (const [mic, venue] of [...venues].sort(([a], [b]) => a.localeCompare(b))) {
     const exact = states.has(mic);
     const stateMic = exact ? mic : venue.operatingMic;
@@ -52,8 +80,13 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
     const prior = previous?.records?.[mic];
     const attempted = Date.parse(prior?.lastQuoteAttemptAt);
     const lastAttempt = attempted <= started ? attempted : NaN;
-    const nextIndex = targets.length && Number.isSafeInteger(prior?.quoteIndex) && prior.quoteIndex >= 0 && Number.isFinite(lastAttempt)
-      ? (prior.quoteIndex + 1) % targets.length : 0;
+    // Select the least recently attempted exact identity within this venue.
+    // Array positions alone are unsafe when the upstream sample changes order.
+    let nextIndex = 0;
+    for (let i = 1; i < targets.length; i++) {
+      const age = target => Date.parse(scanHistory[target.key]?.attemptedAt) || 0;
+      if (age(targets[i]) < age(targets[nextIndex])) nextIndex = i;
+    }
     records[mic] = {
       country: venue.country,
       stateMic,
@@ -80,12 +113,26 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
     const at = new Date(now()).toISOString();
     const quote = classifyQuote(target, raw, at);
     Object.assign(records[mic], { quoteStatus: quote.status, lastQuoteAttemptAt: at, quoteIndex: nextIndex });
+    scanHistory[target.key] = { attemptedAt: at, status: quote.status };
     quoteRequests++;
     if (quote.status === "RATE_LIMIT") break;
   }
 
+  // Separate catalogue coverage, attempts and valid single-provider observations.
+  // A fresh quote is still not an investment candidate or executable evidence.
+  const coverage = { references: seenReferences.size, attempted: 0,
+    freshRightsUnverified: 0, qualifiedPaper: 0, candidates: 0 };
+  for (const [mic, record] of Object.entries(records)) {
+    const targets = references.get(mic) ?? [];
+    const attempted = targets.filter(target => scanHistory[target.key]).length;
+    const freshRightsUnverified = targets.filter(target =>
+      scanHistory[target.key]?.status === "FRESH_RESEARCH_QUOTE_RIGHTS_UNVERIFIED").length;
+    record.scanCoverage = { references: targets.length, attempted, freshRightsUnverified };
+    coverage.attempted += attempted;
+    coverage.freshRightsUnverified += freshRightsUnverified;
+  }
   return {
-    version: 1,
+    version: 2,
     mode: "WORLDWIDE_RESEARCH_DIAGNOSTIC",
     observedAt: new Date(observed).toISOString(),
     catalogueAvailable: catalogueUsable,
@@ -93,6 +140,8 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
     venuesTracked: venues.size,
     venuesWithExactState: Object.values(records).filter(record => record.exactMicState).length,
     quoteRequests,
+    coverage,
+    scanHistory,
     records,
     paperEligible: false,
     liveTradingAllowed: false,
@@ -144,6 +193,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       "## Raccolta mondiale", "",
       `- Stati esatti riportati dal provider: ${venuesWithExactState}/${venuesTracked} MIC osservati`,
       `- Controlli di quotazione eseguiti: ${quoteRequests}/${quoteBudget}`,
+      `- Riferimenti distinti controllati negli ultimi 10 giorni: ${result.coverage.attempted}/${result.coverage.references}`,
+      `- Ultimo controllo con quotazione fresca e diritti non verificati: ${result.coverage.freshRightsUnverified}`,
+      "- Candidati finanziari qualificati da questo processo: 0 (solo diagnostica)",
       `- Catalogo di riferimento disponibile: ${catalogueAvailable ? "sì" : "no"}`,
       "- Crediti di certificazione PAPER: 0",
       "- Broker e ordini LIVE: disabilitati", "",
