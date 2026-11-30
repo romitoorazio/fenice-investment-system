@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { collectWorldMarketObservations } from "./collect-world-market-observations.mjs";
 
 let instant = Date.parse("2026-11-04T02:23:00.000Z");
@@ -48,7 +49,8 @@ assert.equal(first.records.XTKS.stateMic, "XJPX");
 
 instant += 3_600_000;
 const second = await run(request, first);
-assert.equal(second.quoteRequests, 4);
+assert.equal(second.quoteRequests, 6 - first.coverage.freshRightsUnverified);
+assert.equal(second.recoveryRequests, 0);
 assert.deepEqual(new Set(seen), new Set(["XTKS", "XHKG", "XMIL", "BVMF", "XJSE", "XSAU"]));
 assert.equal([first, second].find(result => result.records.XTKS.lastQuoteAttemptAt)?.records.XTKS.quoteStatus, "MIC_UNVERIFIED");
 for (const result of [first, second]) {
@@ -104,9 +106,12 @@ const newListing = { ...sample.references[0], ticker: "EEE" };
 const b = await run(sampleRequest, a, { ...sample, references: [...sample.references].reverse().concat(newListing) });
 assert.equal(sampled[4], "EEE", "an unobserved listing leads even after catalogue reordering");
 assert.equal(b.coverage.attempted, 5);
+assert.equal(b.quoteRequests, 1, "recent confirmed listings cannot bypass cooldown");
+assert.equal(b.recoveryRequests, 0);
 instant += 3_600_000;
 const c = await run(sampleRequest, b, sample);
 assert.deepEqual(new Set(sampled), new Set(["AAA", "BBB", "CCC", "DDD", "EEE"]));
+assert.equal(c.quoteRequests, 0, "all confirmed listings remain within cooldown");
 assert.equal(c.coverage.references, 4);
 assert.equal(c.coverage.attempted, 4);
 assert.equal(c.coverage.freshRightsUnverified, 4);
@@ -117,7 +122,7 @@ assert(!JSON.stringify(c).includes("123.4567"));
 
 const mixedVenues = ["XMIL", "XNAS", "XHKG"];
 const mixed = { ...catalogue,
-  references: [...sample.references, ...catalogue.references.filter(row => row.mic === "XHKG" || row.mic === "XNAS"), {
+  references: [...sample.references, newListing, ...catalogue.references.filter(row => row.mic === "XHKG" || row.mic === "XNAS"), {
     ...catalogue.references.find(row => row.mic === "XNAS"), ticker: "AAPL",
   }],
 };
@@ -139,4 +144,113 @@ assert.equal(expired.coverage.references, 0);
 assert.equal(expired.coverage.attempted, 0);
 assert.deepEqual(expired.scanHistory, {});
 
-console.log("World market collection: venue fairness, unknown sessions, rate limits and PAPER/LIVE lock PASS");
+// A late quote proves identity and price presence, not freshness. Allow one
+// bounded recheck while preserving three discovery slots and all PAPER locks.
+instant = Date.parse("2026-11-04T08:23:00.000Z");
+const retryBook = { ...catalogue, generatedAt: new Date(instant).toISOString(),
+  venues: Object.fromEntries(venues.filter(([mic]) => mic !== "XTKS").map(([mic,country]) => [mic,{country,operatingMic:mic}])),
+  references: catalogue.references.filter(row => row.mic !== "XTKS") };
+const retryKey = createHash("sha256").update("XNAS|MSFT|USD").digest("hex");
+const retryAt = new Date(instant - 4 * 3_600_000).toISOString();
+const retryHistory = { scanHistory: { [retryKey]: { attemptedAt: retryAt, status: "STALE_OR_FUTURE_TRADE" } },
+  records: { XNAS: { lastQuoteAttemptAt: retryAt } } };
+const retrySymbols = [];
+const retryRequest = (kind, params) => {
+  if (kind === "market_state") return Object.keys(retryBook.venues).map(code => ({ code, is_market_open: true }));
+  retrySymbols.push(params.get("symbol"));
+  return { code: 404 };
+};
+const recovered = await run(retryRequest, retryHistory, retryBook);
+assert.equal(recovered.quoteRequests, 4);
+assert.equal(recovered.recoveryRequests, 1);
+assert.equal(new Set(retrySymbols).size, 4);
+assert(retrySymbols.includes("MSFT"));
+assert.equal(recovered.quoteOutcomes.NOT_FOUND_OR_INVALID_IDENTIFIER, 4);
+assert.equal(recovered.coverage.freshRightsUnverified, 0);
+assert.equal(recovered.coverage.qualifiedPaper, 0);
+assert.equal(recovered.coverage.candidates, 0);
+assert.equal(recovered.paperEligible, false);
+retrySymbols.length = 0;
+const tooRecent = await run(retryRequest, { ...retryHistory, scanHistory: { [retryKey]: {
+  attemptedAt: new Date(instant - 60_000).toISOString(), status: "STALE_OR_FUTURE_TRADE" } } }, retryBook);
+assert.equal(tooRecent.recoveryRequests, 0);
+assert(!retrySymbols.includes("MSFT"), "cooldown also blocks ordinary discovery");
+retrySymbols.length = 0;
+const tooOld = await run(retryRequest, { ...retryHistory, scanHistory: { [retryKey]: {
+  attemptedAt: new Date(instant - 25 * 3_600_000).toISOString(), status: "STALE_OR_FUTURE_TRADE" } } }, retryBook);
+assert.equal(tooOld.recoveryRequests, 0);
+assert(!retrySymbols.includes("MSFT"));
+const missingTimestamp = { ...retryHistory, scanHistory: { [retryKey]: { attemptedAt: retryAt, status: "TIMESTAMP_MISSING" } } };
+const sparseBook = { ...retryBook, references: retryBook.references.filter(row => row.mic === "XNAS") };
+retrySymbols.length = 0;
+const sparseRecovery = await run(retryRequest, missingTimestamp, sparseBook);
+assert.equal(sparseRecovery.quoteRequests, 1);
+assert.equal(sparseRecovery.recoveryRequests, 1);
+assert.deepEqual(retrySymbols, ["MSFT"]);
+const secondKey = createHash("sha256").update("XMIL|ENEL|EUR").digest("hex");
+const twoConfirmed = { scanHistory: { ...missingTimestamp.scanHistory, [secondKey]: { attemptedAt: retryAt, status: "TIMESTAMP_MISSING" } } };
+const twoBook = { ...retryBook, references: retryBook.references.filter(row => ["XNAS", "XMIL"].includes(row.mic)) };
+const twoRecovery = await run(retryRequest, twoConfirmed, twoBook);
+assert.equal(twoRecovery.quoteRequests, 1);
+assert.equal(twoRecovery.recoveryRequests, 1);
+const stringRate = await run(kind => kind === "market_state" ? states() : { code: "429" }, null, catalogue);
+assert.equal(stringRate.quoteRequests, 1);
+assert.equal(stringRate.quoteOutcomes.RATE_LIMIT, 1);
+const planDenied = await run(kind => kind === "market_state" ? states() : { code: 403, message: "Upgrade subscription plan" }, null, catalogue);
+assert.equal(planDenied.quoteOutcomes.PLAN_ACCESS_DENIED, 4);
+const genericDenied = await run(kind => kind === "market_state" ? states() : { code: 403, message: "Not authorized" }, null, catalogue);
+assert.equal(genericDenied.quoteOutcomes.NO_ACCESS, 4);
+assert.equal(genericDenied.quoteOutcomes.PLAN_ACCESS_DENIED, undefined);
+assert(!JSON.stringify(planDenied).includes("Upgrade subscription plan"));
+
+// Regression: with four open venues and three rotating confirmed identities,
+ // recovery must not consume the same venue's only discovery turn indefinitely.
+const fairnessMics = ["XNAS", "XMIL", "XHKG", "BVMF"];
+const fairnessBook = { ...catalogue, generatedAt: new Date(instant).toISOString(),
+  venues: Object.fromEntries(fairnessMics.map(mic => [mic, catalogue.venues[mic]])),
+  references: [...catalogue.references.filter(row => fairnessMics.includes(row.mic)),
+    ...["AAPL", "NVDA", "UNSEEN"].map(ticker => ({
+      ...catalogue.references.find(row => row.mic === "XNAS"), ticker,
+    }))],
+};
+const confirmed = ["MSFT", "AAPL", "NVDA"];
+let fairnessHistory = {
+  scanHistory: Object.fromEntries(confirmed.map((symbol, i) => [
+    createHash("sha256").update("XNAS|" + symbol + "|USD").digest("hex"),
+    { attemptedAt: new Date(instant - (3 + i) * 3_600_000).toISOString(), status: "STALE_OR_FUTURE_TRADE" },
+  ])),
+  records: Object.fromEntries(fairnessMics.map(mic => [mic, {
+    lastQuoteAttemptAt: new Date(instant - (mic === "XNAS" ? 1 : 2) * 3_600_000).toISOString(),
+  }])),
+};
+const discoveryBeforeRecovery = fairnessHistory.records.XNAS.lastQuoteAttemptAt;
+for (let cycle = 0; cycle < 10; cycle++) {
+  const calls = [];
+  fairnessHistory = await run((kind, params) => {
+    if (kind === "market_state") return fairnessMics.map(code => ({ code, is_market_open: true }));
+    const mic = params.get("mic_code");
+    const symbol = params.get("symbol");
+    calls.push(symbol);
+    if (mic === "XNAS" && confirmed.includes(symbol)) {
+      return { symbol, currency: "USD", mic_code: mic, timestamp: now() / 1000 - 7200, close: 100 };
+    }
+    return { code: 404 };
+  }, fairnessHistory, fairnessBook);
+  assert.equal(fairnessHistory.quoteRequests, 4);
+  assert(fairnessHistory.recoveryRequests <= 1);
+  assert.equal(new Set(calls).size, calls.length);
+  assert.equal(fairnessHistory.paperEligible, false);
+  assert.equal(fairnessHistory.liveTradingAllowed, false);
+  if (cycle === 0) {
+    assert(!calls.includes("UNSEEN"), "the last-ranked discovery may yield one turn");
+    assert.equal(fairnessHistory.records.XNAS.lastDiscoveryAttemptAt, discoveryBeforeRecovery,
+      "recovery must not advance discovery time");
+  }
+  if (cycle === 1) {
+    assert(calls.includes("UNSEEN"), "the skipped discovery gets priority on the next cycle");
+    assert.equal(fairnessHistory.records.XNAS.lastDiscoveryAttemptAt, new Date(instant).toISOString());
+  }
+  instant += 3_600_000;
+}
+
+console.log("World market collection: venue fairness, bounded recovery, provider error classification and PAPER/LIVE lock PASS");

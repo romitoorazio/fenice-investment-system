@@ -6,6 +6,8 @@ import { classifyQuote } from "../lib/market/world-v7-provider-probe.mjs";
 const micPattern = /^[A-Z0-9]{4}$/;
 const quoteBudget = 4;
 const day = 86_400_000;
+const quoteRetryCooldown = 3 * 3_600_000;
+const identityConfirmedStatuses = new Set(["FRESH_RESEARCH_QUOTE_RIGHTS_UNVERIFIED", "STALE_OR_FUTURE_TRADE", "TIMESTAMP_MISSING"]);
 const quoteDelay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 // Persist only a digest of the reference identity and diagnostic outcome.
 // Never retain provider prices, timestamps of trades or investment scores here.
@@ -81,6 +83,10 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
     const prior = previous?.records?.[mic];
     const attempted = Date.parse(prior?.lastQuoteAttemptAt);
     const lastAttempt = attempted <= started ? attempted : NaN;
+    // Legacy records have only the quote timestamp; explicit null means no discovery yet.
+    const discovered = prior && Object.hasOwn(prior, "lastDiscoveryAttemptAt")
+      ? Date.parse(prior.lastDiscoveryAttemptAt) : lastAttempt;
+    const lastDiscovery = discovered <= started ? discovered : NaN;
     records[mic] = {
       country: venue.country,
       stateMic,
@@ -89,13 +95,14 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
       exactMicState: exact && open !== null,
       quoteStatus: open !== true ? "NO_OPEN_SESSION_HINT" : targets.length ? "WAITING_FOR_QUOTE_BUDGET" : "NO_LISTING_REFERENCE",
       lastQuoteAttemptAt: Number.isFinite(lastAttempt) ? new Date(lastAttempt).toISOString() : null,
+      lastDiscoveryAttemptAt: Number.isFinite(lastDiscovery) ? new Date(lastDiscovery).toISOString() : null,
       quoteIndex: Number.isFinite(lastAttempt) && Number.isSafeInteger(prior.quoteIndex) ? prior.quoteIndex : null,
     };
     if (open === true && targets.length) {
       // Use exact identity history even when the catalogue order changes.
       const listings = targets.map((target, index) => ({ target, index }))
         .sort((a, b) => lastListingAttempt(a.target) - lastListingAttempt(b.target));
-      pending.push({ mic, listings, lastAttempt });
+      pending.push({ mic, listings, lastAttempt: lastDiscovery });
     }
   }
 
@@ -104,24 +111,55 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
   const tieStart = pending.length ? Math.floor(started / 3_600_000) % pending.length : 0;
   const queue = [...pending.slice(tieStart), ...pending.slice(0, tieStart)]
     .sort((a, b) => (a.lastAttempt || 0) - (b.lastAttempt || 0));
-  // Give each open venue a turn before using spare requests on more listings.
-  const probes = queue.slice(0, quoteBudget).map(({ mic, listings }) => ({ mic, ...listings[0] }));
+  // Confirmed identities are not ordinary discovery probes while their
+  // diagnostic history is retained. Only the bounded recovery path can
+  // recheck them; an expired history can later be rediscovered.
+  const discoveryQueue = queue.map(({ mic, listings }) => ({ mic,
+    listings: listings.filter(({ target }) => !identityConfirmedStatuses.has(scanHistory[target.key]?.status)),
+  })).filter(({ listings }) => listings.length);
+  // Give each open venue with an unconfirmed listing a turn first.
+  const probes = discoveryQueue.slice(0, quoteBudget).map(({ mic, listings }) => ({ mic, ...listings[0] }));
   const spareSlots = quoteBudget - probes.length;
   if (spareSlots > 0) {
-    const spareListings = queue.flatMap(({ mic, listings }) => listings.slice(1).map(listing => ({ mic, ...listing })))
+    const spareListings = discoveryQueue.flatMap(({ mic, listings }) => listings.slice(1).map(listing => ({ mic, ...listing })))
       .sort((a, b) => lastListingAttempt(a.target) - lastListingAttempt(b.target));
     probes.push(...spareListings.slice(0, spareSlots));
   }
+  // At most one recovery, without displacing more than one discovery.
+  // Never reuse an earlier quote or grant freshness or rights from history.
+  const recovery = queue.flatMap(({ mic, listings }) => listings.map(listing => ({ mic, ...listing })))
+    .filter(({ target }) => {
+      const prior = scanHistory[target.key];
+      const age = started - Date.parse(prior?.attemptedAt);
+      return identityConfirmedStatuses.has(prior?.status) && age >= quoteRetryCooldown && age <= day;
+    })
+    .sort((a, b) => lastListingAttempt(a.target) - lastListingAttempt(b.target))[0];
+  if (recovery) {
+    if (probes.length < quoteBudget) probes.push({ ...recovery, recovery: true });
+    else {
+      const sameVenue = probes.findLastIndex(probe => probe.mic === recovery.mic);
+      // Preserve the first three discovery turns unless the same venue has
+      // another discovery probe. Recovery never advances discovery priority.
+      const sameVenueCount = probes.filter(probe => probe.mic === recovery.mic).length;
+      const replace = sameVenue >= 0 && sameVenueCount > 1 ? sameVenue : probes.length - 1;
+      probes[replace] = { ...recovery, recovery: true };
+    }
+  }
   let quoteRequests = 0;
-  for (const { mic, target, index } of probes) {
+  let recoveryRequests = 0;
+  const quoteOutcomes = {};
+  for (const { mic, target, index, recovery } of probes) {
     if (quoteRequests) await delay(1300);
     const params = new URLSearchParams({ symbol: target.symbol, mic_code: mic, interval: "1min" });
     const raw = await request("quote", params);
     const at = new Date(now()).toISOString();
     const quote = classifyQuote(target, raw, at);
     Object.assign(records[mic], { quoteStatus: quote.status, lastQuoteAttemptAt: at, quoteIndex: index });
+    if (!recovery) records[mic].lastDiscoveryAttemptAt = at;
     scanHistory[target.key] = { attemptedAt: at, status: quote.status };
     quoteRequests++;
+    if (recovery) recoveryRequests++;
+    quoteOutcomes[quote.status] = (quoteOutcomes[quote.status] ?? 0) + 1;
     if (quote.status === "RATE_LIMIT") break;
   }
 
@@ -147,6 +185,8 @@ export async function collectWorldMarketObservations({ catalogue, previous, requ
     venuesTracked: venues.size,
     venuesWithExactState: Object.values(records).filter(record => record.exactMicState).length,
     quoteRequests,
+    recoveryRequests,
+    quoteOutcomes,
     coverage,
     scanHistory,
     records,
@@ -179,7 +219,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       });
       if (response.ok) return await response.json();
       const error = { code: response.status, status: "error" };
-      if (response.status === 400 || response.status === 404) {
+      if (response.status === 400 || response.status === 403 || response.status === 404) {
         const payload = await response.json().catch(() => null);
         // The classifier converts provider text into a fixed reason. The text
         // itself is never included in the report or logs.
@@ -193,13 +233,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const [catalogue, previous] = await Promise.all([readOptional(catalogueFile), readOptional(previousFile)]);
   const result = await collectWorldMarketObservations({ catalogue, previous, request, now: Date.now });
   await writeFile(output, JSON.stringify(result, null, 2) + "\n", { mode: 0o600 });
-  const { observedAt, catalogueAvailable, marketStateAvailable, venuesTracked, venuesWithExactState, quoteRequests, coverage } = result;
-  console.log(JSON.stringify({ observedAt, catalogueAvailable, marketStateAvailable, venuesTracked, venuesWithExactState, quoteRequests, coverage }));
+  const { observedAt, catalogueAvailable, marketStateAvailable, venuesTracked, venuesWithExactState, quoteRequests, recoveryRequests, quoteOutcomes, coverage } = result;
+  console.log(JSON.stringify({ observedAt, catalogueAvailable, marketStateAvailable, venuesTracked, venuesWithExactState, quoteRequests, recoveryRequests, quoteOutcomes, coverage }));
   if (process.env.GITHUB_STEP_SUMMARY) {
     await appendFile(process.env.GITHUB_STEP_SUMMARY, [
       "## Raccolta mondiale", "",
       `- Stati esatti riportati dal provider: ${venuesWithExactState}/${venuesTracked} MIC osservati`,
-      `- Controlli di quotazione eseguiti: ${quoteRequests}/${quoteBudget}`,
+      `- Controlli di quotazione eseguiti: ${quoteRequests}/${quoteBudget} (ricontrolli identità: ${recoveryRequests})`,
+      `- Esiti del ciclo: ${Object.entries(quoteOutcomes).map(([status, count]) => `${status}: ${count}`).join(", ") || "nessun controllo"}`,
       `- Riferimenti distinti controllati negli ultimi 10 giorni: ${result.coverage.attempted}/${result.coverage.references}`,
       `- Ultimo controllo con quotazione fresca e diritti non verificati: ${result.coverage.freshRightsUnverified}`,
       "- Candidati finanziari qualificati da questo processo: 0 (solo diagnostica)",
