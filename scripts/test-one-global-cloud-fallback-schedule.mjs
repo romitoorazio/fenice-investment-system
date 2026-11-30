@@ -1,6 +1,7 @@
 /** Safety contract: retries only via the pre-existing trusted ONE GLOBAL cloud writer. */
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {isLegacyWorldAiResearchWindow,isWorldAiResearchWeekday,worldAiResearchSlot} from '../lib/ai/fenice-world-ai-slots.mts';
 import {newOneGlobalEodPaperLedger} from '../lib/trading/one-global-eod-paper.mjs';
 import {planPrivateEodSignalCycle} from '../lib/trading/one-global-private-eod-autopilot.mjs';
 
@@ -8,6 +9,29 @@ const workflow=readFileSync('.github/workflows/one-global-eod-private-paper.yml'
 const research=readFileSync('.github/workflows/world-v7-eod-research.yml','utf8');
 const worldCollection=readFileSync('.github/workflows/world-market-collection.yml','utf8');
 const trigger=workflow.split('\njobs:\n')[0];
+const aiJob=workflow.split('\n  cloud-world-ai-research:\n')[1]?.split('\n  cloud-ai-budget-preflight:\n')[0];
+assert(aiJob,'scheduled AI job must exist');
+for(const trust of [
+  "github.ref == 'refs/heads/main'",
+  "github.event.workflow_run.name == 'Fenice Foundation'",
+  "github.event.workflow_run.event == 'schedule'",
+  "github.event.workflow_run.conclusion == 'success'",
+  "github.event.workflow_run.head_branch == 'main'",
+  "github.event.workflow_run.head_repository.full_name == github.repository",
+  "steps.ai_recovery.outputs.should_invoke == 'true'",
+])assert(aiJob.includes(trust),'Missing AI recovery gate: '+trust);
+assert.match(aiJob,/FENICE_R2_AI_RESEARCH_ONLY: "true"/);
+assert.doesNotMatch(aiJob,/FENICE_R2_PROSPECTIVE_ENABLED|secrets\.|DIRECTA/);
+
+// Foundation completed at 18:26:59 CET on 30 Nov. The only delivered AI
+// cron started at 20:29:22 CET. Reuse the former without widening AI slots.
+const scheduledFoundationCompletion=Date.parse('2026-11-30T17:26:59Z');
+const delayedAiCron=Date.parse('2026-11-30T19:29:22Z');
+assert.equal(worldAiResearchSlot(scheduledFoundationCompletion)?.id,'1745');
+assert.equal(worldAiResearchSlot(delayedAiCron),null);
+assert.equal(isLegacyWorldAiResearchWindow(delayedAiCron),false);
+assert.equal(isWorldAiResearchWeekday(scheduledFoundationCompletion),true);
+assert.equal(isWorldAiResearchWeekday(Date.parse('2026-11-29T17:26:59Z')),false);
 const originalJob=workflow.split('\n  cloud-original-private-signal-cycle:\n')[1]
   ?.split(/\n  (?:cloud-|safe-)[a-z-]+:\n/)[0];
 assert(originalJob,'trusted original cloud cycle job must exist');
