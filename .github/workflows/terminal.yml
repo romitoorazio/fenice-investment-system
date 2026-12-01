@@ -48,6 +48,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 # The shared fenice-data-writer group can silently replace a pending
 # Terminal refresh when unrelated data bots run in quick succession, even
@@ -67,7 +68,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ (vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true' && github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Fenice Foundation' && github.event.workflow_run.event == 'schedule' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository) && github.sha || 'main' }}
           fetch-depth: 0
 
       - name: Setup Node.js
@@ -112,6 +113,25 @@ jobs:
 
       - name: Persist only NEW worldwide research observations after Terminal validation
         run: node scripts/run-one-global-forward-research.mjs
+
+      # Optional isolated shadow only. The existing publication and PAPER marker
+      # remain authoritative until all consumers and real R2 are verified.
+      - name: Publish terminal research snapshot to isolated R2 shadow
+        id: research_shadow
+        if: ${{ vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true' && github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Fenice Foundation' && github.event.workflow_run.event == 'schedule' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository }}
+        continue-on-error: true
+        env:
+          FENICE_RESEARCH_SHADOW_ENABLED: ${{ vars.FENICE_RESEARCH_SHADOW_ENABLED }}
+          GITHUB_TOKEN: ${{ github.token }}
+          R2_RESEARCH_ENDPOINT: ${{ secrets.R2_RESEARCH_ENDPOINT }}
+          R2_RESEARCH_BUCKET_NAME: ${{ secrets.R2_RESEARCH_BUCKET_NAME }}
+          R2_RESEARCH_ACCESS_KEY_ID: ${{ secrets.R2_RESEARCH_ACCESS_KEY_ID }}
+          R2_RESEARCH_SECRET_ACCESS_KEY: ${{ secrets.R2_RESEARCH_SECRET_ACCESS_KEY }}
+        run: node scripts/run-research-shadow-publication.mjs terminal
+
+      - name: Report unsuccessful research shadow publication
+        if: ${{ always() && steps.research_shadow.outcome == 'failure' }}
+        run: echo "::warning::Research shadow publication unconfirmed; no cutover or PAPER credit"
 
       - name: Commit terminal intelligence without touching PAPER state
         shell: bash

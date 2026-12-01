@@ -1,0 +1,218 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {buildResearchSnapshot,verifyResearchSnapshot,planResearchShadowAdvance} from '../lib/intelligence/research-snapshot-contract.mjs';
+const origin={producer:'foundation',commit:'a'.repeat(40),runId:123,runAttempt:1,generatedAt:'2026-12-01T19:00:00.000Z',event:'schedule'};
+const files={'latest-snapshot.json':'{"a":1}','source-health.json':'{"sources":[]}', 'fundamental-research.json':'{"companies":[]}'};
+const a=buildResearchSnapshot({origin,files});
+assert.deepEqual(verifyResearchSnapshot({...a,files}),a.manifest);
+assert.equal(buildResearchSnapshot({origin,files}).digest,a.digest);
+assert.equal(a.manifest.marketProof,false);
+assert.equal(a.manifest.liveTradingAllowed,false);
+assert.throws(()=>buildResearchSnapshot({origin,files:{...files,'paper-ledger.json':'{}'}}),/FILE_SET/);
+assert.throws(()=>buildResearchSnapshot({origin:{...origin,producer:'__proto__'},files}),/ORIGIN/);
+assert.throws(()=>buildResearchSnapshot({origin:{...origin,runId:0},files}),/ORIGIN/);
+assert.throws(()=>buildResearchSnapshot({origin,files:{...files,'source-health.json':'bad'}}),/JSON/);
+assert.throws(()=>verifyResearchSnapshot({...a,files:{...files,'source-health.json':'{}'}}),/MANIFEST_MISMATCH/);
+const body=JSON.stringify({...a.manifest,marketProof:true})+'\n';
+assert.throws(()=>verifyResearchSnapshot({body,digest:createHash('sha256').update(body).digest('hex'),files}),/MANIFEST_MISMATCH/);
+assert.throws(()=>verifyResearchSnapshot({...a,digest:'0'.repeat(64),files}),/MANIFEST_HASH/);
+const candidate={...a,files};
+const now='2026-12-01T19:10:00.000Z',maxAgeMs=900000;
+const advance=(c,current=null)=>planResearchShadowAdvance({candidate:c,current,now,maxAgeMs});
+assert.equal(advance(candidate).action,'ADVANCE');
+assert.equal(advance(candidate).expectedVersion,null);
+const current={snapshot:candidate,version:'opaque-storage-version'};
+assert.equal(advance(candidate,current).action,'NOOP');
+const newer={...buildResearchSnapshot({origin:{...origin,runId:124,generatedAt:'2026-12-01T19:05:00.000Z'},files}),files};
+assert.equal(advance(newer,current).expectedVersion,current.version);
+assert.throws(()=>advance(candidate,{snapshot:newer,version:'v2'}),/NON_MONOTONIC/);
+const changed={'latest-snapshot.json':'{"a":2}', 'source-health.json':files['source-health.json'],'fundamental-research.json':files['fundamental-research.json']};
+assert.throws(()=>advance({...buildResearchSnapshot({origin,files:changed}),files:changed},current),/RUN_CONFLICT/);
+assert.throws(()=>advance(candidate,{snapshot:candidate,version:''}),/VERSION_INVALID/);
+assert.throws(()=>planResearchShadowAdvance({candidate,now,maxAgeMs:1}),/STALE_OR_FUTURE/);
+assert.throws(()=>planResearchShadowAdvance({candidate,now:'2026-12-01T18:59:00.000Z',maxAgeMs}),/STALE_OR_FUTURE/);
+const terminalFiles=Object.fromEntries(['terminal-intelligence.json','terminal-alerts.json','terminal-state.json','investment-committee.json','calibration-analysis.json'].map(n=>[n,'{}']));
+const upstream={runId:122,runAttempt:1,commit:'b'.repeat(40),event:'schedule',completedAt:'2026-12-01T18:58:00.000Z'};
+const terminalOrigin={...origin,producer:'terminal',event:'workflow_run',runId:125,upstream};
+const terminal={...buildResearchSnapshot({origin:terminalOrigin,files:terminalFiles}),files:terminalFiles};
+assert.throws(()=>buildResearchSnapshot({origin:{...terminalOrigin,upstream:{...upstream,event:'push'}},files:terminalFiles}),/UPSTREAM_INVALID/);
+assert.throws(()=>buildResearchSnapshot({origin:{...terminalOrigin,upstream:undefined},files:terminalFiles}),/UPSTREAM_INVALID/);
+assert.equal(advance(terminal).key,'research-snapshots/v1/shadow/terminal/latest.json');
+assert.throws(()=>advance(terminal,current),/PRODUCER_MISMATCH/);
+console.log('Research-only snapshot contract and shadow transition: PASS');
+
+import {createResearchShadowStore,createResearchR2Transport,createResearchRunAuthenticator} from '../lib/intelligence/research-snapshot-r2-shadow.mjs';
+const storeObjects=new Map(),writes=[];
+let versionCounter=0,conflict=false,failImmutable=false;
+const fakeTransport=async ({method,key,body,condition={}})=>{
+  const prior=storeObjects.get(key);
+  if(method==='GET')return prior?{status:200,etag:prior.etag,body:Buffer.from(prior.body)}:{status:404};
+  writes.push({key,condition});
+  assert.equal(method,'PUT');
+  assert.equal(Object.keys(condition).length,1);
+  assert.match(key,/^research-snapshots\/v1\//);
+  if(conflict&&key.includes('/shadow/'))return {status:412};
+  if(failImmutable&&key.includes('/objects/'))return {status:503};
+  if(condition['if-none-match']==='*'&&prior)return {status:412};
+  if(condition['if-match']&&condition['if-match']!==prior?.etag)return {status:412};
+  storeObjects.set(key,{etag:'"v'+(++versionCounter)+'"',body:Buffer.from(body)});
+  return {status:200};
+};
+assert.throws(()=>createResearchShadowStore({transport:fakeTransport}),/AUTHENTICATOR_REQUIRED/);
+assert.throws(()=>createResearchR2Transport({}),/CONFIG_REQUIRED/);
+assert.throws(()=>createResearchR2Transport({R2_RESEARCH_ENDPOINT:'https://'+ 'a'.repeat(32)+'.r2.cloudflarestorage.com',R2_RESEARCH_BUCKET_NAME:'fenice-private-storage',R2_RESEARCH_ACCESS_KEY_ID:'test',R2_RESEARCH_SECRET_ACCESS_KEY:'test'}),/ISOLATION_REQUIRED/);
+const store=createResearchShadowStore({transport:fakeTransport,authenticateOrigin:async o=>o.commit===origin.commit});
+const publish=(o=origin,f=files)=>store.publish({origin:o,files:f,now,maxAgeMs});
+assert.equal(await store.read('foundation'),null);
+await assert.rejects(()=>store.read('paper'),/PRODUCER_INVALID/);
+await assert.rejects(()=>publish({...origin,event:'push'}),/ORIGIN_NOT_AUTHENTICATED/);
+await assert.rejects(()=>publish({...origin,commit:'b'.repeat(40)}),/ORIGIN_NOT_AUTHENTICATED/);
+assert.equal(writes.length,0);
+failImmutable=true;
+await assert.rejects(()=>publish(),/WRITE_AMBIGUOUS/);
+assert.equal(await store.read('foundation'),null);
+failImmutable=false;
+assert.equal((await publish()).status,'SHADOW_PUBLISHED_VERIFIED');
+const first=await store.read('foundation');
+assert.equal(first.snapshot.digest,a.digest);
+assert.equal(writes.at(-1).condition['if-none-match'],'*');
+const nWrites=writes.length;
+assert.equal((await publish()).status,'NOOP');
+assert.equal(writes.length,nWrites);
+const nextOrigin={...origin,runId:124,generatedAt:'2026-12-01T19:05:00.000Z'};
+conflict=true;
+assert.equal((await publish(nextOrigin)).status,'CAS_CONFLICT_RELOAD_REQUIRED');
+assert.equal((await store.read('foundation')).snapshot.digest,a.digest);
+conflict=false;
+assert.equal((await publish(nextOrigin)).status,'SHADOW_PUBLISHED_VERIFIED');
+assert.equal(writes.at(-1).condition['if-match'],first.version);
+assert.equal((await store.read('foundation')).snapshot.digest,newer.digest);
+await assert.rejects(()=>publish(),/NON_MONOTONIC/);
+assert.equal(await store.read('terminal'),null);
+const object=a.manifest.entries[0].key,oldObject=storeObjects.get(object);
+storeObjects.set(object,{...oldObject,body:Buffer.from('{}')});
+await assert.rejects(()=>store.read('foundation'),/OBJECT_MISSING_OR_CORRUPT/);
+storeObjects.set(object,oldObject);
+assert.equal((await store.read('foundation')).snapshot.digest,newer.digest);
+console.log('Research-only R2 shadow storage, conditional CAS, readback and failure isolation (synthetic transport): PASS');
+
+ // An authenticated downstream event is not a direct schedule or market proof.
+const repo='romitoorazio/fenice-investment-system';
+const record=(o,workflowPath,fields={})=>({id:o.runId,run_attempt:o.runAttempt,head_sha:o.commit,event:o.event,
+  path:workflowPath,head_branch:'main',repository:{full_name:repo},head_repository:{full_name:repo},...fields});
+const foundationPath='.github/workflows/autonomy.yml',terminalPath='.github/workflows/terminal.yml';
+const prior=record(upstream,foundationPath,{status:'completed',conclusion:'success',updated_at:upstream.completedAt});
+const currentRun=record(terminalOrigin,terminalPath,{status:'in_progress',run_started_at:'2026-12-01T18:59:00Z'});
+const env={GITHUB_REPOSITORY:repo,GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'workflow_run',GITHUB_RUN_ID:'125',GITHUB_RUN_ATTEMPT:'1',GITHUB_SHA:terminalOrigin.commit};
+const responses=new Map([[125,currentRun],[122,prior]]);
+const fetchImpl=async(url,options)=>{
+  assert.match(url,/^https:\/\/api\.github\.com\/repos\/romitoorazio\/fenice-investment-system\/actions\/runs\/\d+\/attempts\/1$/);
+  assert.equal(options.redirect,'error');
+  const id=Number(url.split('/').at(-3)),response=responses.get(id);
+  return {ok:Boolean(response),json:async()=>response};
+};
+const eventPayload={action:'completed',workflow_run:prior};
+const args={env,checkoutSha:terminalOrigin.commit,eventPayload,token:'synthetic-fixture-token',fetchImpl,clock:()=>Date.parse(now)};
+const auth=createResearchRunAuthenticator(args);
+assert.equal(await auth(terminalOrigin),true);
+assert.equal(await createResearchRunAuthenticator({...args,checkoutSha:'c'.repeat(40)})(terminalOrigin),false);
+assert.equal(await createResearchRunAuthenticator({...args,eventPayload:{...eventPayload,workflow_run:{...prior,event:'push'}}})(terminalOrigin),false);
+assert.equal(await auth({...terminalOrigin,upstream:{...upstream,runAttempt:2}}),false);
+responses.set(122,{...prior,conclusion:'failure'});
+assert.equal(await auth(terminalOrigin),false);
+responses.set(122,prior);
+responses.set(125,{...currentRun,head_repository:{full_name:'other/repo'}});
+assert.equal(await auth(terminalOrigin),false);
+responses.set(125,currentRun);
+const foundationRun=record(origin,foundationPath,{status:'in_progress',run_started_at:'2026-12-01T18:59:00Z'});
+responses.set(123,foundationRun);
+const foundationAuth=createResearchRunAuthenticator({...args,env:{...env,GITHUB_EVENT_NAME:'schedule',GITHUB_RUN_ID:'123'},checkoutSha:origin.commit});
+assert.equal(await foundationAuth(origin),true);
+assert.equal(await foundationAuth({...origin,event:'push'}),false);
+const authenticatedStore=createResearchShadowStore({transport:fakeTransport,authenticateOrigin:auth});
+await assert.rejects(()=>authenticatedStore.publish({origin:{...origin,producer:'terminal'},files:terminalFiles,now,maxAgeMs}),/ORIGIN_NOT_AUTHENTICATED/);
+assert.equal((await authenticatedStore.publish({origin:terminalOrigin,files:terminalFiles,now,maxAgeMs})).status,'SHADOW_PUBLISHED_VERIFIED');
+assert.deepEqual((await authenticatedStore.read('terminal')).snapshot.digest,terminal.digest);
+console.log('Scheduled Foundation and authenticated downstream Terminal attempt (synthetic GitHub API): PASS');
+
+ // An object with an extra BOM must not pass the stored-byte hash and size.
+const terminalObject=terminal.manifest.entries[0].key, clean=storeObjects.get(terminalObject);
+storeObjects.set(terminalObject,{...clean,body:Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),clean.body])});
+await assert.rejects(()=>authenticatedStore.read('terminal'),/OBJECT_MISSING_OR_CORRUPT/);
+storeObjects.set(terminalObject,clean);
+const mutable={...files},laterOrigin={...origin,runId:126,generatedAt:'2026-12-01T19:07:00.000Z'};
+const expected=buildResearchSnapshot({origin:laterOrigin,files:mutable});
+const raceStore=createResearchShadowStore({transport:fakeTransport,authenticateOrigin:async()=>{mutable['latest-snapshot.json']='{"tampered":true}';return true;}});
+assert.equal((await raceStore.publish({origin:laterOrigin,files:mutable,now,maxAgeMs})).digest,expected.digest);
+assert.equal((await raceStore.read('foundation')).snapshot.files['latest-snapshot.json'],files['latest-snapshot.json']);
+console.log('Byte integrity and asynchronous input mutation regression: PASS');
+
+import {buildScheduledResearchOrigin,publishScheduledResearchSnapshot} from './run-research-shadow-publication.mjs';
+const runnerEnv={...env,FENICE_RESEARCH_SHADOW_ENABLED:'true',GITHUB_TOKEN:'synthetic-fixture-token'};
+const datedData=(body,generatedAt=origin.generatedAt)=>Buffer.from(JSON.stringify({...JSON.parse(body),generatedAt}));
+const runnerArgs={producer:'terminal',env:runnerEnv,checkoutSha:terminalOrigin.commit,eventPayload,clock:()=>Date.parse(now),
+  readData:async name=>datedData(terminalFiles[name]),transport:fakeTransport,fetchImpl};
+assert.deepEqual(buildScheduledResearchOrigin({...runnerArgs,generatedAt:terminalOrigin.generatedAt}),terminalOrigin);
+assert.throws(()=>buildScheduledResearchOrigin({...runnerArgs,generatedAt:now,checkoutSha:'c'.repeat(40)}),/RUNNER_CONTEXT_INVALID/);
+assert.throws(()=>buildScheduledResearchOrigin({...runnerArgs,generatedAt:now,env:{...runnerEnv,GITHUB_EVENT_NAME:'push'}}),/EVENT_NOT_ELIGIBLE/);
+assert.throws(()=>buildScheduledResearchOrigin({...runnerArgs,generatedAt:now,eventPayload:{...eventPayload,workflow_run:{...prior,conclusion:'failure'}}}),/EVENT_NOT_ELIGIBLE/);
+const countBeforeRunner=writes.length;
+await assert.rejects(()=>publishScheduledResearchSnapshot({...runnerArgs,env:{...runnerEnv,FENICE_RESEARCH_SHADOW_ENABLED:'false'}}),/NOT_ENABLED/);
+await assert.rejects(()=>publishScheduledResearchSnapshot({...runnerArgs,readData:async()=>Buffer.from([0xc3,0x28])}),/DATA_UTF8_INVALID/);
+assert.equal(writes.length,countBeforeRunner);
+// Isolated fixture store for the adapter: the same run must not rewrite a different manifest.
+const adapterObjects=new Map();
+const adapterTransport=async({method,key,body,condition={}})=>{
+  const previous=adapterObjects.get(key);
+  if(method==='GET')return previous??{status:404};
+  if(condition['if-none-match']==='*'&&previous)return {status:412};
+  if(condition['if-match']&&condition['if-match']!==previous?.etag)return {status:412};
+  adapterObjects.set(key,{status:200,etag:'"adapter'+adapterObjects.size+'"',body:Buffer.from(body)});
+  return {status:200};
+};
+const adapterArgs={...runnerArgs,transport:adapterTransport};
+await assert.rejects(()=>publishScheduledResearchSnapshot({...adapterArgs,readData:async()=>Buffer.from('{}')}),/DATA_TIMESTAMP_INVALID/);
+await assert.rejects(()=>publishScheduledResearchSnapshot({...adapterArgs,readData:async()=>datedData('{}','2026-12-01T19:11:00.000Z')}),/DATA_TIMESTAMP_INVALID/);
+await assert.rejects(()=>publishScheduledResearchSnapshot({...adapterArgs,readData:async()=>datedData('{}','2026-12-01T18:58:30.000Z')}),/ORIGIN_NOT_AUTHENTICATED/);
+assert.equal(adapterObjects.size,0);
+// A successful upstream Actions run alone does not prove its optional R2 step.
+await assert.rejects(()=>publishScheduledResearchSnapshot(adapterArgs),/UPSTREAM_SHADOW_UNCONFIRMED/);
+assert.equal(adapterObjects.size,0);
+const upstreamStore=createResearchShadowStore({transport:adapterTransport,authenticateOrigin:async()=>true});
+const upstreamOrigin={producer:'foundation',commit:upstream.commit,runId:upstream.runId,
+  runAttempt:upstream.runAttempt,event:'schedule',generatedAt:'2026-12-01T18:57:00.000Z'};
+assert.equal((await upstreamStore.publish({origin:upstreamOrigin,files,now,maxAgeMs})).status,'SHADOW_PUBLISHED_VERIFIED');
+const outcome=await publishScheduledResearchSnapshot(adapterArgs);
+assert.equal(outcome.status,'SHADOW_PUBLISHED_VERIFIED');
+assert.equal(outcome.marketProof,false);
+assert.equal(outcome.certificationCredit,0);
+assert.equal(outcome.liveTradingAllowed,false);
+assert.equal((await publishScheduledResearchSnapshot({...adapterArgs,clock:()=>Date.parse(now)+1000})).status,'NOOP');
+const foundationRunnerArgs={...adapterArgs,producer:'foundation',env:{...runnerEnv,GITHUB_EVENT_NAME:'schedule',GITHUB_RUN_ID:'123'},checkoutSha:origin.commit,eventPayload:undefined,readData:async name=>datedData(files[name])};
+assert.equal((await publishScheduledResearchSnapshot(foundationRunnerArgs)).status,'SHADOW_PUBLISHED_VERIFIED');
+const terminalPointer='research-snapshots/v1/shadow/terminal/latest.json';
+const beforeMismatch=adapterObjects.get(terminalPointer);
+await assert.rejects(()=>publishScheduledResearchSnapshot(adapterArgs),/UPSTREAM_SHADOW_UNCONFIRMED/);
+assert.equal(adapterObjects.get(terminalPointer),beforeMismatch);
+console.log('Scheduled publication adapter, opt-in, exact checkout, strict UTF-8 and isolated provider fixture: PASS');
+
+import {readFileSync as readWorkflow} from 'node:fs';
+for(const [path,producer,legacyMarker] of [
+  ['.github/workflows/autonomy.yml','foundation','Commit data history without touching PAPER state'],
+  ['.github/workflows/terminal.yml','terminal','Commit terminal intelligence without touching PAPER state']
+]){
+  const workflow=readWorkflow(new URL('../'+path,import.meta.url),'utf8');
+  const start=workflow.indexOf('- name: Publish '+producer+' research snapshot to isolated R2 shadow');
+  const end=workflow.indexOf('- name: Report unsuccessful research shadow publication');
+  assert.ok(start>=0&&end>start&&workflow.indexOf('- name: '+legacyMarker)>end);
+  const step=workflow.slice(start,end);
+  assert.ok(step.includes("vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true'"));
+  assert.ok(step.includes(producer==='foundation'?"github.event_name == 'schedule'":"github.event.workflow_run.event == 'schedule'"));
+  assert.ok(step.includes('continue-on-error: true'));
+  assert.ok(step.includes('run: node scripts/run-research-shadow-publication.mjs '+producer));
+  assert.ok(step.includes('R2_RESEARCH_SECRET_ACCESS_KEY:'));
+  assert.doesNotMatch(step,/secrets\.R2_(?:ACCESS_KEY_ID|SECRET_ACCESS_KEY|BACKUP_)/);
+  assert.match(workflow,/ref: .*github\.sha/);
+  assert.match(workflow,/git push origin HEAD:main/);
+}
+console.log('Opt-in scheduled shadow wiring and legacy publication preservation: PASS');
