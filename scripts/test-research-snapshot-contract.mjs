@@ -134,3 +134,15 @@ await assert.rejects(()=>authenticatedStore.publish({origin:{...origin,producer:
 assert.equal((await authenticatedStore.publish({origin:terminalOrigin,files:terminalFiles,now,maxAgeMs})).status,'SHADOW_PUBLISHED_VERIFIED');
 assert.deepEqual((await authenticatedStore.read('terminal')).snapshot.digest,terminal.digest);
 console.log('Scheduled Foundation and authenticated downstream Terminal attempt (synthetic GitHub API): PASS');
+
+ // An object with an extra BOM must not pass the stored-byte hash and size.
+const terminalObject=terminal.manifest.entries[0].key, clean=storeObjects.get(terminalObject);
+storeObjects.set(terminalObject,{...clean,body:Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),clean.body])});
+await assert.rejects(()=>authenticatedStore.read('terminal'),/OBJECT_MISSING_OR_CORRUPT/);
+storeObjects.set(terminalObject,clean);
+const mutable={...files},laterOrigin={...origin,runId:126,generatedAt:'2026-12-01T19:07:00.000Z'};
+const expected=buildResearchSnapshot({origin:laterOrigin,files:mutable});
+const raceStore=createResearchShadowStore({transport:fakeTransport,authenticateOrigin:async()=>{mutable['latest-snapshot.json']='{"tampered":true}';return true;}});
+assert.equal((await raceStore.publish({origin:laterOrigin,files:mutable,now,maxAgeMs})).digest,expected.digest);
+assert.equal((await raceStore.read('foundation')).snapshot.files['latest-snapshot.json'],files['latest-snapshot.json']);
+console.log('Byte integrity and asynchronous input mutation regression: PASS');
