@@ -423,12 +423,12 @@ for(const candidateSymbol of ['A2A','SPM']){
     markets:[{...identity,sources:['euronext-mifir','cboe-eu-mifir'].map((providerId,i)=>({
       providerId,...identity,symbol:newIsin,sourceFamily:i?'cboe-ceux-orderbook':'euronext-mtaa-primary',
       reviewedByOwner:true,reviewedAt:cycleNow,
-      independenceEvidenceSha256:doc('PROVIDER_UPSTREAM_PROVENANCE','SYNTHETIC A2A dual venue proof '+i),
+      independenceEvidenceSha256:doc('PROVIDER_UPSTREAM_PROVENANCE','SYNTHETIC '+candidateSymbol+' dual venue proof '+i),
     })),ownerReviewedRights:syntheticRights.map((right,i)=>({...right,
-      evidenceSha256:doc('ORIGINAL_PROVIDER_USAGE_RIGHTS','SYNTHETIC A2A private right '+i)}))}],
+      evidenceSha256:doc('ORIGINAL_PROVIDER_USAGE_RIGHTS','SYNTHETIC '+candidateSymbol+' private right '+i)}))}],
     sessions:[nextDay,exitDay].map(sessionDate=>({mic:'XMIL',sessionDate,...oneGlobalMilanSession(sessionDate),
       reviewedByOwner:true,reviewedAt:cycleNow,
-      evidenceSha256:doc('ORIGINAL_EXCHANGE_SESSION','SYNTHETIC A2A exact session '+sessionDate)}))};
+      evidenceSha256:doc('ORIGINAL_EXCHANGE_SESSION','SYNTHETIC '+candidateSymbol+' exact session '+sessionDate)}))};
   await r2.writeSettlementContext({expectedEtag:null,body:JSON.stringify(context,null,2)+'\n'});
   const providerFixture=({day,down=false})=>{
     const compact=day.replaceAll('-',''),url=discoveryUrl.replace('20261113',compact);
