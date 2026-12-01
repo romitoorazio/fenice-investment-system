@@ -33,16 +33,26 @@ export function buildScheduledResearchOrigin({producer,env,eventPayload,checkout
 export async function publishScheduledResearchSnapshot({producer,env=process.env,checkoutSha,eventPayload,clock=()=>Date.now(),readData,transport,fetchImpl}={}){
   if(env.FENICE_RESEARCH_SHADOW_ENABLED!=='true')fail('NOT_ENABLED');
   if(typeof env.GITHUB_TOKEN!=='string'||!env.GITHUB_TOKEN.trim())fail('ACTIONS_TOKEN_REQUIRED');
-  const origin=buildScheduledResearchOrigin({producer,env,eventPayload,checkoutSha,generatedAt:new Date(clock()).toISOString()});
+  const startedReading=clock();
+  const origin=buildScheduledResearchOrigin({producer,env,eventPayload,checkoutSha,generatedAt:new Date(startedReading).toISOString()});
   const files=Object.create(null);
+  let earliest=Infinity;
   for(const name of NAMES[producer]){
     const bytes=await readData(name);
     if(!Buffer.isBuffer(bytes)||bytes.length<2||bytes.length>3_000_000)fail('DATA_SIZE_INVALID');
     try{files[name]=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);}catch{fail('DATA_UTF8_INVALID');}
+    let payload;try{payload=JSON.parse(files[name]);}catch{fail('DATA_JSON_INVALID');}
+    const timestamp=payload?.generatedAt;
+    if(typeof timestamp!=='string'||!Number.isFinite(Date.parse(timestamp))||Date.parse(timestamp)>clock())fail('DATA_TIMESTAMP_INVALID');
+    earliest=Math.min(earliest,Date.parse(timestamp));
   }
+  // The oldest produced file is the conservative timestamp for the bundle.
+  // The Actions authenticator rejects it if it predates the current run.
+  // Retrying identical data in the same attempt preserves the manifest digest.
+  origin.generatedAt=new Date(earliest).toISOString();
   const authenticateOrigin=createResearchRunAuthenticator({env,checkoutSha,eventPayload,token:env.GITHUB_TOKEN,fetchImpl,clock});
   const store=createResearchShadowStore({env,transport,authenticateOrigin});
-  const result=await store.publish({origin,files,now:new Date(clock()).toISOString(),maxAgeMs:15*60*1000});
+  const result=await store.publish({origin,files,now:new Date(clock()).toISOString(),maxAgeMs:(producer==='foundation'?45:25)*60*1000});
   if(!['SHADOW_PUBLISHED_VERIFIED','NOOP'].includes(result.status))fail('PUBLICATION_NOT_CONFIRMED');
   return {status:result.status,digest:result.digest,producer,marketProof:false,certificationCredit:0,liveTradingAllowed:false};
 }
