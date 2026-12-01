@@ -154,3 +154,40 @@ test("flags flow-style content write permissions at workflow or job level", () =
     assert.equal(classifyWorkflowText(permissions).contentsWrite, false, permissions);
   }
 });
+
+
+test("detects Git global options in direct and nested push candidates", () => {
+  const row = classifyWorkflowText([
+    "run: git -C repo push origin HEAD:main",
+    "run: git -c credential.helper= push origin HEAD:refs/heads/main",
+    "run: git -C main push origin HEAD:other",
+    "run: git status"
+  ].join("\n"));
+  assert.deepEqual(row.directMainPush.map(p => p.line), [1, 2]);
+  assert.deepEqual(row.otherGitPush.map(p => p.line), [3]);
+  const invoked=inspectInvokedScripts("run: node ./scripts/publish.mjs", {
+    read:()=> "git -C repo push origin HEAD:main"
+  });
+  assert.deepEqual(invoked.scripts[0].writeLines, [1]);
+});
+
+test("normalizes explicit relative script paths and reports missing ones", () => {
+  const invoked=inspectInvokedScripts("node ./scripts/publish.mjs\nnode scripts/publish.mjs\nbash ./.github/scripts/missing.sh", {
+    read:path=>{if(path==="scripts/publish.mjs")return 'writeFile("data/a.json", body)';throw Error("missing");}
+  });
+  assert.deepEqual(invoked.scripts.map(s=>s.path),["scripts/publish.mjs"]);
+  assert.deepEqual(invoked.unresolved,[".github/scripts/missing.sh"]);
+  assert.equal(assessCompatibility([{...classifyWorkflowText(""),invoked}]).staticYamlBlockersAbsent,false);
+});
+
+test("alternate and dynamic refs require manual review even without explicit writes", () => {
+  const alternate=classifyWorkflowText("ref: legacy/research");
+  const dynamic=classifyWorkflowText('ref: ${{ github.event.pull_request.head.sha }}');
+  const canonical=classifyWorkflowText("ref: refs/heads/main");
+  const report=assessCompatibility([alternate,dynamic,canonical]);
+  assert.equal(report.requiresManualReview.length,2);
+  assert.equal(report.staticYamlBlockersAbsent,false);
+  assert.deepEqual(report.requiresManualReview[0].alternateCheckoutRefs,[{line:1,ref:"legacy/research"}]);
+  assert.equal(report.requiresManualReview[1].alternateCheckoutRefs[0].ref,"<dynamic-or-complex>");
+  assert.equal(assessCompatibility([canonical]).staticYamlBlockersAbsent,true);
+});

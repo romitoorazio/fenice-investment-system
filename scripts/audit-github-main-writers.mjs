@@ -7,6 +7,9 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const workflowDir = join(root, ".github", "workflows");
+// Conservative single-line candidate match, including Git global options.
+// Dynamic shell syntax is not interpreted; ambiguous commands remain review candidates.
+const gitPushCandidate = /\bgit(?:[ \t]+-[^\r\n]*?)?[ \t]+push\b/;
 
 export function classifyWorkflowText(text, path = "<fixture>") {
   const lines = String(text).split(/\r?\n/);
@@ -24,9 +27,10 @@ export function classifyWorkflowText(text, path = "<fixture>") {
       const value = refMatch[1].replace(/^['"]|['"]$/g, "");
       checkoutRefCandidates.push({line:i+1, ref:/^[\w./-]+$/.test(value)?value:"<dynamic-or-complex>"});
     }
-    if (/\bgit\s+push\b/.test(command)) {
+    const push = gitPushCandidate.exec(command);
+    if (push) {
       const record = { line: i + 1, command };
-      if (mainRef.test(command)) directMainPush.push(record);
+      if (mainRef.test(command.slice(push.index + push[0].length))) directMainPush.push(record);
       else otherGitPush.push(record);
     }
     if (/\bgh\s+api\b|\bgh\s+pr\s+(?:create|merge)\b|create-pull-request@/i.test(command)) {
@@ -58,7 +62,7 @@ export function inspectInvokedScripts(text, {read, npmScripts = {}}) {
       if (typeof npmScripts[name] === "string") queue.push({path:"npm:" + name, text:npmScripts[name]});
       else missing.add("npm:" + name);
     }
-    for (const match of source.text.matchAll(/(?:^|[\s"'(])((?:scripts|\.github\/scripts)\/[\w./-]+\.(?:mjs|cjs|js|ts|sh|py))(?=$|[\s"')])/gm)) {
+    for (const match of source.text.matchAll(/(?:^|[\s"'(])(?:\.\/)?((?:scripts|\.github\/scripts)\/[\w./-]+\.(?:mjs|cjs|js|ts|sh|py))(?=$|[\s"')])/gm)) {
       const path = match[1];
       if (path.split("/").includes("..") || visited.has(path)) continue;
       visited.add(path);
@@ -69,7 +73,7 @@ export function inspectInvokedScripts(text, {read, npmScripts = {}}) {
       const writeLines = [], dataLines = [];
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
-        if (/\bgit\s+push\b|\bgh\s+(?:api|pr\s+(?:create|merge))\b|\/git\/refs\b|\/contents\/|createOrUpdateFileContents|updateRef|createCommit/i.test(line)) writeLines.push(i+1);
+        if (gitPushCandidate.test(line) || /\bgh\s+(?:api|pr\s+(?:create|merge))\b|\/git\/refs\b|\/contents\/|createOrUpdateFileContents|updateRef|createCommit/i.test(line)) writeLines.push(i+1);
         if (/\b(?:writeFile(?:Sync)?|appendFile(?:Sync)?|rename(?:Sync)?|createWriteStream|putObject)\s*\(/i.test(line)) dataLines.push(i+1);
       }
       const fixtureOrDiagnostic = /(?:^|\/)(?:test-|audit-)/.test(path);
@@ -161,9 +165,11 @@ export function inventoryDataReferences(repositoryRoot=root) {
 
 export function assessCompatibility(rows) {
   const direct = rows.filter(row => row.directMainPush.length > 0);
+  const alternateRefs = row => (row.checkoutRefCandidates || []).filter(r => !["main", "refs/heads/main"].includes(r.ref));
   const unclassified = rows.filter(row =>
     row.otherGitPush.length > 0 || row.privilegedOperations.length > 0 ||
     (row.contentsWrite && row.directMainPush.length === 0) ||
+    alternateRefs(row).length > 0 ||
     row.invoked?.unresolved.length > 0 || row.invoked?.scripts.some(s => s.writeLines.length > 0 || s.dataLines.length > 0));
   return {
     mode: "READ_ONLY_DIAGNOSTIC",
@@ -180,6 +186,7 @@ export function assessCompatibility(rows) {
       contentsWrite: row.contentsWrite,
       otherPushLines: row.otherGitPush.map(p => p.line),
       privilegedOperationLines: row.privilegedOperations.map(p => p.line),
+      alternateCheckoutRefs: alternateRefs(row),
     })),
     staticYamlBlockersAbsent: direct.length === 0 && unclassified.length === 0,
     // Intentionally NEVER infer activation readiness from static YAML alone.
