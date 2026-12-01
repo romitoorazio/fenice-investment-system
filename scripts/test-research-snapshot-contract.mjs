@@ -32,12 +32,16 @@ assert.throws(()=>advance(candidate,{snapshot:candidate,version:''}),/VERSION_IN
 assert.throws(()=>planResearchShadowAdvance({candidate,now,maxAgeMs:1}),/STALE_OR_FUTURE/);
 assert.throws(()=>planResearchShadowAdvance({candidate,now:'2026-12-01T18:59:00.000Z',maxAgeMs}),/STALE_OR_FUTURE/);
 const terminalFiles=Object.fromEntries(['terminal-intelligence.json','terminal-alerts.json','terminal-state.json','investment-committee.json','calibration-analysis.json'].map(n=>[n,'{}']));
-const terminal={...buildResearchSnapshot({origin:{...origin,producer:'terminal'},files:terminalFiles}),files:terminalFiles};
+const upstream={runId:122,runAttempt:1,commit:'b'.repeat(40),event:'schedule',completedAt:'2026-12-01T18:58:00.000Z'};
+const terminalOrigin={...origin,producer:'terminal',event:'workflow_run',runId:125,upstream};
+const terminal={...buildResearchSnapshot({origin:terminalOrigin,files:terminalFiles}),files:terminalFiles};
+assert.throws(()=>buildResearchSnapshot({origin:{...terminalOrigin,upstream:{...upstream,event:'push'}},files:terminalFiles}),/UPSTREAM_INVALID/);
+assert.throws(()=>buildResearchSnapshot({origin:{...terminalOrigin,upstream:undefined},files:terminalFiles}),/UPSTREAM_INVALID/);
 assert.equal(advance(terminal).key,'research-snapshots/v1/shadow/terminal/latest.json');
 assert.throws(()=>advance(terminal,current),/PRODUCER_MISMATCH/);
 console.log('Research-only snapshot contract and shadow transition: PASS');
 
-import {createResearchShadowStore,createResearchR2Transport} from '../lib/intelligence/research-snapshot-r2-shadow.mjs';
+import {createResearchShadowStore,createResearchR2Transport,createResearchRunAuthenticator} from '../lib/intelligence/research-snapshot-r2-shadow.mjs';
 const storeObjects=new Map(),writes=[];
 let versionCounter=0,conflict=false,failImmutable=false;
 const fakeTransport=async ({method,key,body,condition={}})=>{
@@ -91,3 +95,42 @@ await assert.rejects(()=>store.read('foundation'),/OBJECT_MISSING_OR_CORRUPT/);
 storeObjects.set(object,oldObject);
 assert.equal((await store.read('foundation')).snapshot.digest,newer.digest);
 console.log('Research-only R2 shadow storage, conditional CAS, readback and failure isolation (synthetic transport): PASS');
+
+ // An authenticated downstream event is not a direct schedule or market proof.
+const repo='romitoorazio/fenice-investment-system';
+const record=(o,workflowPath,fields={})=>({id:o.runId,run_attempt:o.runAttempt,head_sha:o.commit,event:o.event,
+  path:workflowPath,head_branch:'main',repository:{full_name:repo},head_repository:{full_name:repo},...fields});
+const foundationPath='.github/workflows/autonomy.yml',terminalPath='.github/workflows/terminal.yml';
+const prior=record(upstream,foundationPath,{status:'completed',conclusion:'success',updated_at:upstream.completedAt});
+const currentRun=record(terminalOrigin,terminalPath,{status:'in_progress',run_started_at:'2026-12-01T18:59:00Z'});
+const env={GITHUB_REPOSITORY:repo,GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'workflow_run',GITHUB_RUN_ID:'125',GITHUB_RUN_ATTEMPT:'1',GITHUB_SHA:terminalOrigin.commit};
+const responses=new Map([[125,currentRun],[122,prior]]);
+const fetchImpl=async(url,options)=>{
+  assert.match(url,/^https:\/\/api\.github\.com\/repos\/romitoorazio\/fenice-investment-system\/actions\/runs\/\d+\/attempts\/1$/);
+  assert.equal(options.redirect,'error');
+  const id=Number(url.split('/').at(-3)),response=responses.get(id);
+  return {ok:Boolean(response),json:async()=>response};
+};
+const eventPayload={action:'completed',workflow_run:prior};
+const args={env,checkoutSha:terminalOrigin.commit,eventPayload,token:'synthetic-fixture-token',fetchImpl,clock:()=>Date.parse(now)};
+const auth=createResearchRunAuthenticator(args);
+assert.equal(await auth(terminalOrigin),true);
+assert.equal(await createResearchRunAuthenticator({...args,checkoutSha:'c'.repeat(40)})(terminalOrigin),false);
+assert.equal(await createResearchRunAuthenticator({...args,eventPayload:{...eventPayload,workflow_run:{...prior,event:'push'}}})(terminalOrigin),false);
+assert.equal(await auth({...terminalOrigin,upstream:{...upstream,runAttempt:2}}),false);
+responses.set(122,{...prior,conclusion:'failure'});
+assert.equal(await auth(terminalOrigin),false);
+responses.set(122,prior);
+responses.set(125,{...currentRun,head_repository:{full_name:'other/repo'}});
+assert.equal(await auth(terminalOrigin),false);
+responses.set(125,currentRun);
+const foundationRun=record(origin,foundationPath,{status:'in_progress',run_started_at:'2026-12-01T18:59:00Z'});
+responses.set(123,foundationRun);
+const foundationAuth=createResearchRunAuthenticator({...args,env:{...env,GITHUB_EVENT_NAME:'schedule',GITHUB_RUN_ID:'123'},checkoutSha:origin.commit});
+assert.equal(await foundationAuth(origin),true);
+assert.equal(await foundationAuth({...origin,event:'push'}),false);
+const authenticatedStore=createResearchShadowStore({transport:fakeTransport,authenticateOrigin:auth});
+await assert.rejects(()=>authenticatedStore.publish({origin:{...origin,producer:'terminal'},files:terminalFiles,now,maxAgeMs}),/ORIGIN_NOT_AUTHENTICATED/);
+assert.equal((await authenticatedStore.publish({origin:terminalOrigin,files:terminalFiles,now,maxAgeMs})).status,'SHADOW_PUBLISHED_VERIFIED');
+assert.deepEqual((await authenticatedStore.read('terminal')).snapshot.digest,terminal.digest);
+console.log('Scheduled Foundation and authenticated downstream Terminal attempt (synthetic GitHub API): PASS');
