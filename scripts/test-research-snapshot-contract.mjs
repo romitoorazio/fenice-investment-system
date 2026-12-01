@@ -149,8 +149,9 @@ console.log('Byte integrity and asynchronous input mutation regression: PASS');
 
 import {buildScheduledResearchOrigin,publishScheduledResearchSnapshot} from './run-research-shadow-publication.mjs';
 const runnerEnv={...env,FENICE_RESEARCH_SHADOW_ENABLED:'true',GITHUB_TOKEN:'synthetic-fixture-token'};
+const datedData=(body,generatedAt=origin.generatedAt)=>Buffer.from(JSON.stringify({...JSON.parse(body),generatedAt}));
 const runnerArgs={producer:'terminal',env:runnerEnv,checkoutSha:terminalOrigin.commit,eventPayload,clock:()=>Date.parse(now),
-  readData:async name=>Buffer.from(terminalFiles[name]),transport:fakeTransport,fetchImpl};
+  readData:async name=>datedData(terminalFiles[name]),transport:fakeTransport,fetchImpl};
 assert.deepEqual(buildScheduledResearchOrigin({...runnerArgs,generatedAt:terminalOrigin.generatedAt}),terminalOrigin);
 assert.throws(()=>buildScheduledResearchOrigin({...runnerArgs,generatedAt:now,checkoutSha:'c'.repeat(40)}),/RUNNER_CONTEXT_INVALID/);
 assert.throws(()=>buildScheduledResearchOrigin({...runnerArgs,generatedAt:now,env:{...runnerEnv,GITHUB_EVENT_NAME:'push'}}),/EVENT_NOT_ELIGIBLE/);
@@ -170,12 +171,37 @@ const adapterTransport=async({method,key,body,condition={}})=>{
   return {status:200};
 };
 const adapterArgs={...runnerArgs,transport:adapterTransport};
+await assert.rejects(()=>publishScheduledResearchSnapshot({...adapterArgs,readData:async()=>Buffer.from('{}')}),/DATA_TIMESTAMP_INVALID/);
+await assert.rejects(()=>publishScheduledResearchSnapshot({...adapterArgs,readData:async()=>datedData('{}','2026-12-01T19:11:00.000Z')}),/DATA_TIMESTAMP_INVALID/);
+await assert.rejects(()=>publishScheduledResearchSnapshot({...adapterArgs,readData:async()=>datedData('{}','2026-12-01T18:58:30.000Z')}),/ORIGIN_NOT_AUTHENTICATED/);
+assert.equal(adapterObjects.size,0);
 const outcome=await publishScheduledResearchSnapshot(adapterArgs);
 assert.equal(outcome.status,'SHADOW_PUBLISHED_VERIFIED');
 assert.equal(outcome.marketProof,false);
 assert.equal(outcome.certificationCredit,0);
 assert.equal(outcome.liveTradingAllowed,false);
-assert.equal((await publishScheduledResearchSnapshot(adapterArgs)).status,'NOOP');
-const foundationRunnerArgs={...adapterArgs,producer:'foundation',env:{...runnerEnv,GITHUB_EVENT_NAME:'schedule',GITHUB_RUN_ID:'123'},checkoutSha:origin.commit,eventPayload:undefined,readData:async name=>Buffer.from(files[name])};
+assert.equal((await publishScheduledResearchSnapshot({...adapterArgs,clock:()=>Date.parse(now)+1000})).status,'NOOP');
+const foundationRunnerArgs={...adapterArgs,producer:'foundation',env:{...runnerEnv,GITHUB_EVENT_NAME:'schedule',GITHUB_RUN_ID:'123'},checkoutSha:origin.commit,eventPayload:undefined,readData:async name=>datedData(files[name])};
 assert.equal((await publishScheduledResearchSnapshot(foundationRunnerArgs)).status,'SHADOW_PUBLISHED_VERIFIED');
 console.log('Scheduled publication adapter, opt-in, exact checkout, strict UTF-8 and isolated provider fixture: PASS');
+
+import {readFileSync as readWorkflow} from 'node:fs';
+for(const [path,producer,legacyMarker] of [
+  ['.github/workflows/autonomy.yml','foundation','Commit data history without touching PAPER state'],
+  ['.github/workflows/terminal.yml','terminal','Commit terminal intelligence without touching PAPER state']
+]){
+  const workflow=readWorkflow(new URL('../'+path,import.meta.url),'utf8');
+  const start=workflow.indexOf('- name: Publish '+producer+' research snapshot to isolated R2 shadow');
+  const end=workflow.indexOf('- name: Report unsuccessful research shadow publication');
+  assert.ok(start>=0&&end>start&&workflow.indexOf('- name: '+legacyMarker)>end);
+  const step=workflow.slice(start,end);
+  assert.ok(step.includes("vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true'"));
+  assert.ok(step.includes(producer==='foundation'?"github.event_name == 'schedule'":"github.event.workflow_run.event == 'schedule'"));
+  assert.ok(step.includes('continue-on-error: true'));
+  assert.ok(step.includes('run: node scripts/run-research-shadow-publication.mjs '+producer));
+  assert.ok(step.includes('R2_RESEARCH_SECRET_ACCESS_KEY:'));
+  assert.doesNotMatch(step,/secrets\.R2_(?:ACCESS_KEY_ID|SECRET_ACCESS_KEY|BACKUP_)/);
+  assert.match(workflow,/ref: .*github\.sha/);
+  assert.match(workflow,/git push origin HEAD:main/);
+}
+console.log('Opt-in scheduled shadow wiring and legacy publication preservation: PASS');
