@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {assessOneGlobalHourlyCiRecovery as gate}
+import {assessOneGlobalHourlyCiRecovery as gate,describePaperTrigger}
   from '../lib/trading/one-global-hourly-ci-recovery-window.mjs';
 
 const date='2026-11-20T18:51:00.000Z';
@@ -139,3 +139,15 @@ assert.match(r2Job,/scripts\/check-one-global-hourly-ci-recovery\.mjs/);
 assert.match(writer,/id-token: write/);
 assert.doesNotMatch(writer,/secrets\.|ALPHA_VANTAGE_API_KEY|EODHD_API_TOKEN|DIRECTA/);
 console.log('PASS active R2 recovery: trusted scheduled origins and exchange-local windows; historical Blob explicit read-only, no expanded windows.');
+
+// Origin labels distinguish a first cron attempt from a rerun, without claiming upstream attempt or autonomy proof.
+for(const [input,origin,kind] of [[{"workflowEvent":"schedule","runAttempt":"1"},"DIRECT_CRON","FIRST_ATTEMPT"],[{"workflowEvent":"schedule","runAttempt":"2"},"DIRECT_CRON","RERUN"],[{"workflowEvent":"workflow_dispatch","runAttempt":"1"},"MANUAL_DISPATCH","FIRST_ATTEMPT"],[{"workflowEvent":"workflow_run","upstreamName":"Fenice Production Deploy","runAttempt":"1"},"DEPLOYMENT_FALLBACK","FIRST_ATTEMPT"],[{"workflowEvent":"workflow_run","upstreamName":"Fenice Foundation","upstreamEvent":"schedule","runAttempt":"1"},"SCHEDULED_UPSTREAM_RECOVERY","FIRST_ATTEMPT"],[{"workflowEvent":"workflow_run","upstreamName":"Fenice Foundation","upstreamEvent":"push","runAttempt":"1"},"NON_SCHEDULED_UPSTREAM_FALLBACK","FIRST_ATTEMPT"],[{"workflowEvent":"workflow_run","upstreamName":"Fenice World Terminal","upstreamEvent":"workflow_run","terminalPublicationVerified":true,"runAttempt":"1"},"VERIFIED_TERMINAL_RECOVERY","FIRST_ATTEMPT"],[{"workflowEvent":"workflow_run","upstreamName":"Fenice World Terminal","upstreamEvent":"workflow_run","terminalPublicationVerified":false,"runAttempt":"1"},"UNVERIFIED_TERMINAL_RECOVERY","FIRST_ATTEMPT"],[{"workflowEvent":"schedule","runAttempt":"0"},"DIRECT_CRON","UNKNOWN"],[{"workflowEvent":"schedule","runAttempt":"9007199254740992"},"DIRECT_CRON","UNKNOWN"],[{"workflowEvent":"other"},"UNRECOGNIZED","UNKNOWN"]]){
+  const result=describePaperTrigger(input);
+  assert.equal(result.triggerOrigin,origin);
+  assert.equal(result.attemptKind,kind);
+  assert.equal(result.upstreamAttemptVerified,false);
+  assert.equal(result.provesAutonomy,false);
+}
+const preflight=readFileSync('scripts/check-one-global-hourly-ci-recovery.mjs','utf8');
+assert.match(preflight,/runAttempt:process\.env\.GITHUB_RUN_ATTEMPT/);
+assert.match(preflight,/\.\.\.origin,outcome:assessment\.reason/);
