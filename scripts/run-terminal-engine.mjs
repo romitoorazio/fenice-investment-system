@@ -1,3 +1,4 @@
+import {loadFoundationInput,foundationInputProof,TERMINAL_FOUNDATION_FILES} from '../lib/intelligence/research-foundation-consumer.mjs';
 import { completedBarResearch } from '../lib/intelligence/one-global-emerging-research.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -625,8 +626,9 @@ function allocateAssets(assets, buckets) {
 }
 
 const previous = await readJson(reportPath, { assets: [] });
-const fundamental = await readJson(fundamentalPath, { companies: [] });
-const snapshot = await readJson(snapshotPath, {});
+const foundationInput = await loadFoundationInput();
+const fundamental = foundationInput ? foundationInput.data['fundamental-research.json'] : await readJson(fundamentalPath, { companies: [] });
+const snapshot = foundationInput ? foundationInput.data['latest-snapshot.json'] : await readJson(snapshotPath, {});
 const previousBySymbol = new Map((previous.assets || []).map((asset) => [asset.symbol, asset]));
 const technicalAssets = [];
 const failures = [];
@@ -660,6 +662,7 @@ const technicalCompleteness = average(assets.map((asset) => asset.technical.scor
 const dataQuality = Math.round(clamp(technicalCompleteness * 0.55 + Number(fundamental.coveragePercent || 0) * 0.25 + snapshotQuality * 0.2));
 const state = coveragePercent >= 85 ? 'operativo' : assets.length ? 'parziale' : 'errore';
 const report = {
+  ...(foundationInput ? {foundationInput:foundationInputProof(foundationInput,TERMINAL_FOUNDATION_FILES)} : {}),
   version: Number(previous.version || 0) + 1,
   generatedAt: now.toISOString(),
   mode: coveragePercent >= 85 && dataQuality >= 65 ? 'research' : assets.length ? 'partial' : 'bootstrap',

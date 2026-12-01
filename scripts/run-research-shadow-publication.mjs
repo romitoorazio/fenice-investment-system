@@ -1,3 +1,4 @@
+import {verifyFoundationInput,requireFoundationInputProof,TERMINAL_FOUNDATION_FILES} from '../lib/intelligence/research-foundation-consumer.mjs';
 // Explicit, research-only adapter for future protected scheduled workflow steps.
 // No execution on import, no fallback to PAPER storage, no GitHub writes.
 import {readFile,stat} from 'node:fs/promises';
@@ -64,6 +65,13 @@ export async function publishScheduledResearchSnapshot({producer,env=process.env
         ||actual.commit!==upstream.commit||actual.event!=='schedule'
         ||Date.parse(actual.generatedAt)>Date.parse(upstream.completedAt))
         fail('UPSTREAM_SHADOW_UNCONFIRMED');
+      // When the independent consumer experiment is selected, presence alone is insufficient.
+      const expected=env.FENICE_RESEARCH_FOUNDATION_DIGEST;
+      if(env.FENICE_RESEARCH_FOUNDATION_INPUT_REQUIRED==='true'||expected){
+        const input=verifyFoundationInput(foundation.snapshot,expected,{upstream,now:clock()});
+        for(const name of ['terminal-intelligence.json','investment-committee.json'])
+          requireFoundationInputProof(JSON.parse(files[name]).foundationInput,input,TERMINAL_FOUNDATION_FILES);
+      }
     }
     return true;
   }});

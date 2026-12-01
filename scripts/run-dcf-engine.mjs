@@ -1,3 +1,4 @@
+import {loadFoundationInput,foundationInputProof,requireFoundationInputProof,TERMINAL_FOUNDATION_FILES,DCF_FOUNDATION_FILES} from '../lib/intelligence/research-foundation-consumer.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -313,8 +314,10 @@ function buildCompany(company, asset) {
 }
 
 const previous = await readJson(reportPath, { version: 0 });
-const fundamental = await readJson(fundamentalPath, { companies: [] });
+const foundationInput = await loadFoundationInput();
+const fundamental = foundationInput ? foundationInput.data['fundamental-research.json'] : await readJson(fundamentalPath, { companies: [] });
 const terminal = await readJson(terminalPath, { assets: [] });
+if(foundationInput)requireFoundationInputProof(terminal.foundationInput,foundationInput,TERMINAL_FOUNDATION_FILES);
 const assets = new Map((terminal.assets || []).map((asset) => [asset.symbol, asset]));
 const companies = (fundamental.companies || []).map((company) => buildCompany(company, assets.get(company.ticker)));
 companies.sort((left, right) => {
@@ -323,6 +326,7 @@ companies.sort((left, right) => {
 });
 const availableCount = companies.filter((company) => company.status === 'disponibile').length;
 const report = {
+  ...(foundationInput ? {foundationInput:foundationInputProof(foundationInput,DCF_FOUNDATION_FILES)} : {}),
   version: Number(previous.version || 0) + 1,
   generatedAt: now.toISOString(),
   mode: availableCount >= 4 ? 'live' : companies.length ? 'partial' : 'bootstrap',

@@ -101,7 +101,25 @@ jobs:
       - name: Verify prospective research observations never count as PAPER
         run: node scripts/test-one-global-forward-research.mjs
 
+      # Separate opt-in experiment: only authenticated scheduled upstream bytes.
+      - name: Stage verified Foundation research input outside repository
+        id: foundation_input
+        if: ${{ vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true' && vars.FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED == 'true' && github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Fenice Foundation' && github.event.workflow_run.event == 'schedule' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository }}
+        env:
+          FENICE_RESEARCH_SHADOW_ENABLED: ${{ vars.FENICE_RESEARCH_SHADOW_ENABLED }}
+          FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED: ${{ vars.FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED }}
+          GITHUB_TOKEN: ${{ github.token }}
+          R2_RESEARCH_ENDPOINT: ${{ secrets.R2_RESEARCH_ENDPOINT }}
+          R2_RESEARCH_BUCKET_NAME: ${{ secrets.R2_RESEARCH_BUCKET_NAME }}
+          R2_RESEARCH_ACCESS_KEY_ID: ${{ secrets.R2_RESEARCH_ACCESS_KEY_ID }}
+          R2_RESEARCH_SECRET_ACCESS_KEY: ${{ secrets.R2_RESEARCH_SECRET_ACCESS_KEY }}
+        run: node scripts/stage-research-foundation-input.mjs
+
       - name: Build technical intelligence, DCF and Investment Committee
+        env:
+          FENICE_RESEARCH_FOUNDATION_INPUT_REQUIRED: ${{ steps.foundation_input.outcome == 'success' }}
+          FENICE_RESEARCH_FOUNDATION_DIGEST: ${{ steps.foundation_input.outputs.digest }}
+          FENICE_RESEARCH_FOUNDATION_INPUT: ${{ steps.foundation_input.outputs.path }}
         run: npm run terminal
 
       - name: Validate terminal report and guardrails
@@ -127,6 +145,8 @@ jobs:
           R2_RESEARCH_BUCKET_NAME: ${{ secrets.R2_RESEARCH_BUCKET_NAME }}
           R2_RESEARCH_ACCESS_KEY_ID: ${{ secrets.R2_RESEARCH_ACCESS_KEY_ID }}
           R2_RESEARCH_SECRET_ACCESS_KEY: ${{ secrets.R2_RESEARCH_SECRET_ACCESS_KEY }}
+          FENICE_RESEARCH_FOUNDATION_INPUT_REQUIRED: ${{ steps.foundation_input.outcome == 'success' }}
+          FENICE_RESEARCH_FOUNDATION_DIGEST: ${{ steps.foundation_input.outputs.digest }}
         run: node scripts/run-research-shadow-publication.mjs terminal
 
       - name: Report unsuccessful research shadow publication
