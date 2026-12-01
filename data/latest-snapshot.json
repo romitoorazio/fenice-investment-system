@@ -1,16 +1,17 @@
 {
-  "version": 15,
-  "generatedAt": "2026-12-01T02:03:38.246Z",
-  "mode": "partial",
-  "headline": "31 strumenti, 120 segnali emergenti, 9 indicatori macro e 7 fonti operative.",
+  "version": 16,
+  "generatedAt": "2026-12-01T07:57:07.959Z",
+  "mode": "live",
+  "headline": "31 strumenti, 44 segnali, 14 indicatori e 12 fonti controllate.",
   "pulse": {
-    "verdict": "ATTENDERE",
-    "opportunity": 69,
-    "risk": 50,
-    "confidence": 81,
-    "marketMomentum": 54,
-    "macroHealth": 70,
-    "discoveryHeat": 90
+    "verdict": "VALUTARE",
+    "opportunity": 72,
+    "risk": 48,
+    "confidence": 93,
+    "marketMomentum": 55,
+    "macroHealth": 68,
+    "discoveryHeat": 100,
+    "rawConfidence": 69
   },
   "providers": [
     {
@@ -27,49 +28,30 @@
         "IPO"
       ],
       "detail": "2 gruppi di dati acquisiti.",
-      "lastSuccessAt": "2026-12-01T02:03:38.246Z"
+      "lastSuccessAt": "2026-12-01T07:57:07.959Z"
     },
     {
-      "id": "broad-news",
-      "name": "Broad News Matrix",
-      "state": "parziale",
-      "coverage": [
-        "geopolitica",
-        "macroeconomia",
-        "AI",
-        "biotech",
-        "agritech",
-        "fonti editoriali diversificate"
-      ],
-      "detail": "60 notizie selezionate da 89 domini distinti; 0/5 temi da GDELT, 5 via fallback RSS.",
-      "lastSuccessAt": "2026-12-01T02:05:33.585Z"
-    },
-    {
-      "id": "clinicaltrials",
-      "name": "ClinicalTrials.gov",
+      "id": "ecb",
+      "name": "Banca Centrale Europea",
       "state": "operativo",
       "coverage": [
-        "studi clinici",
-        "CRISPR",
-        "terapie cellulari",
-        "AI drug discovery"
+        "tassi area euro",
+        "politica monetaria BCE"
       ],
-      "detail": "20 studi innovativi letti.",
-      "lastSuccessAt": "2026-12-01T02:03:38.246Z"
+      "detail": "Tasso ufficiale acquisito dal portale dati BCE.",
+      "lastSuccessAt": "2026-12-01T07:57:30.379Z"
     },
     {
-      "id": "clinical-primary",
-      "name": "ClinicalTrials.gov Primary Events",
+      "id": "cftc-tff",
+      "name": "CFTC Traders in Financial Futures",
       "state": "operativo",
       "coverage": [
-        "studi clinici",
-        "fase 2",
-        "fase 3",
-        "gene editing",
-        "AI drug discovery"
+        "futures finanziari",
+        "open interest",
+        "posizionamento operatori"
       ],
-      "detail": "59 studi clinici recenti acquisiti da fonte ufficiale.",
-      "lastSuccessAt": "2026-12-01T02:07:22.766Z"
+      "detail": "25 righe TFF recenti acquisite dal Public Reporting Environment.",
+      "lastSuccessAt": "2026-12-01T07:57:31.931Z"
     },
     {
       "id": "coingecko",
@@ -81,7 +63,19 @@
         "nuovi token con piano Pro"
       ],
       "detail": "Copertura pubblica attiva; COINGECKO_PRO_API_KEY abilita i 200 token più recenti.",
-      "lastSuccessAt": "2026-12-01T02:03:38.246Z"
+      "lastSuccessAt": "2026-12-01T07:57:07.959Z"
+    },
+    {
+      "id": "finra-fixed-income",
+      "name": "FINRA Fixed Income API",
+      "state": "operativo",
+      "coverage": [
+        "Treasury TRACE",
+        "fixed income",
+        "market breadth e volume"
+      ],
+      "detail": "5 record FINRA Public OAuth acquisiti; ultimo 2023-12-14.",
+      "lastSuccessAt": "2026-12-01T07:58:16.894Z"
     },
     {
       "id": "fred",
@@ -96,12 +90,12 @@
         "liquidità"
       ],
       "detail": "7/7 indicatori macroeconomici acquisiti.",
-      "lastSuccessAt": "2026-12-01T02:03:38.246Z"
+      "lastSuccessAt": "2026-12-01T07:57:07.959Z"
     },
     {
       "id": "gdelt",
       "name": "GDELT",
-      "state": "errore",
+      "state": "parziale",
       "coverage": [
         "notizie globali",
         "geopolitica",
@@ -109,7 +103,8 @@
         "round di finanziamento",
         "tecnologie future"
       ],
-      "detail": "Nessun flusso acquisito."
+      "detail": "Recovery resiliente: 1/2 flussi GDELT acquisiti, 0 articoli utili.",
+      "lastSuccessAt": "2026-12-01T07:58:16.423Z"
     },
     {
       "id": "sec",
@@ -123,35 +118,56 @@
         "nuovi emittenti USA"
       ],
       "detail": "30 depositi recenti rilevati.",
-      "lastSuccessAt": "2026-12-01T02:03:38.246Z"
+      "lastSuccessAt": "2026-12-01T07:57:07.959Z"
     },
     {
-      "id": "sec-primary",
-      "name": "SEC EDGAR Primary Events",
+      "id": "stooq",
+      "name": "Stooq Market Data",
+      "state": "errore",
+      "coverage": [
+        "azioni globali tramite ETF",
+        "indici",
+        "obbligazioni",
+        "oro",
+        "argento",
+        "petrolio"
+      ],
+      "detail": "0/12 strumenti tradizionali acquisiti come fallback indipendente."
+    },
+    {
+      "id": "bls",
+      "name": "U.S. Bureau of Labor Statistics",
       "state": "operativo",
       "coverage": [
-        "8-K",
-        "6-K",
-        "10-Q",
-        "10-K",
-        "S-1",
-        "F-1",
-        "IPO e registrazioni"
+        "inflazione USA",
+        "mercato del lavoro USA",
+        "validazione macro indipendente"
       ],
-      "detail": "31 filing recenti acquisiti per 9 società monitorate.",
-      "lastSuccessAt": "2026-12-01T02:07:22.766Z"
+      "detail": "2/2 serie BLS acquisite via Public Data API.",
+      "lastSuccessAt": "2026-12-01T07:57:31.729Z"
     },
     {
-      "id": "public-macro",
-      "name": "World Bank + U.S. Treasury",
+      "id": "us-treasury-fiscal",
+      "name": "U.S. Treasury Fiscal Data",
+      "state": "operativo",
+      "coverage": [
+        "debito federale USA",
+        "debito detenuto dal pubblico",
+        "rischio fiscale"
+      ],
+      "detail": "Debt to the Penny aggiornato al 2026-11-27.",
+      "lastSuccessAt": "2026-12-01T07:57:31.852Z"
+    },
+    {
+      "id": "worldbank",
+      "name": "World Bank",
       "state": "operativo",
       "coverage": [
         "PIL mondiale",
-        "debito pubblico USA",
-        "tassi medi"
+        "inflazione mondiale"
       ],
-      "detail": "Acquisiti: PIL mondiale, tasso medio Treasury.",
-      "lastSuccessAt": "2026-12-01T02:03:38.246Z"
+      "detail": "2/2 indicatori acquisiti.",
+      "lastSuccessAt": "2026-12-01T07:57:28.606Z"
     }
   ],
   "markets": [
@@ -160,78 +176,117 @@
       "name": "Zcash",
       "assetClass": "Criptovaluta",
       "market": "Crypto globale",
-      "price": 825.02,
+      "price": 844.58,
       "currency": "USD",
-      "changePercent": 7.94428,
-      "score": 68,
-      "risk": 80,
+      "changePercent": 11.27986,
+      "score": 74.55972,
+      "risk": 84.91979,
       "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
+      "observedAt": "2026-12-01T07:55:53.000Z"
     },
     {
       "symbol": "NEAR",
       "name": "NEAR Protocol",
       "assetClass": "Criptovaluta",
       "market": "Crypto globale",
-      "price": 3.09,
+      "price": 3.27,
       "currency": "USD",
-      "changePercent": 4.30865,
-      "score": 61,
-      "risk": 74,
+      "changePercent": 9.35658,
+      "score": 70.71316,
+      "risk": 82.03487,
       "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
-    },
-    {
-      "symbol": "DOGE",
-      "name": "Dogecoin",
-      "assetClass": "Criptovaluta",
-      "market": "Crypto globale",
-      "price": 0.059121,
-      "currency": "USD",
-      "changePercent": 3.31909,
-      "score": 59,
-      "risk": 73,
-      "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
-    },
-    {
-      "symbol": "HYPE",
-      "name": "Hyperliquid",
-      "assetClass": "Criptovaluta",
-      "market": "Crypto globale",
-      "price": 66.96,
-      "currency": "USD",
-      "changePercent": 3.27984,
-      "score": 59,
-      "risk": 73,
-      "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
-    },
-    {
-      "symbol": "ADA",
-      "name": "Cardano",
-      "assetClass": "Criptovaluta",
-      "market": "Crypto globale",
-      "price": 0.148244,
-      "currency": "USD",
-      "changePercent": 3.18298,
-      "score": 58,
-      "risk": 73,
-      "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
+      "observedAt": "2026-12-01T07:55:53.000Z"
     },
     {
       "symbol": "UNI",
       "name": "Uniswap",
       "assetClass": "Criptovaluta",
       "market": "Crypto globale",
-      "price": 4.76,
+      "price": 4.94,
       "currency": "USD",
-      "changePercent": 3.05231,
-      "score": 58,
-      "risk": 73,
+      "changePercent": 5.75046,
+      "score": 63.50092,
+      "risk": 76.62569,
       "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "ADA",
+      "name": "Cardano",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 0.150243,
+      "currency": "USD",
+      "changePercent": 4.08262,
+      "score": 60.16524,
+      "risk": 74.12393,
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "AVAX",
+      "name": "Avalanche",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 6.63,
+      "currency": "USD",
+      "changePercent": 3.49926,
+      "score": 58.99852,
+      "risk": 73.24889,
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "CC",
+      "name": "Canton",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 0.076809,
+      "currency": "USD",
+      "changePercent": 3.47431,
+      "score": 58.94862,
+      "risk": 73.211465,
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "SUI",
+      "name": "Sui",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 0.678189,
+      "currency": "USD",
+      "changePercent": 3.20879,
+      "score": 58.41758,
+      "risk": 72.813185,
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "HYPE",
+      "name": "Hyperliquid",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 68.9,
+      "currency": "USD",
+      "changePercent": 3.08718,
+      "score": 58.17436,
+      "risk": 72.63077,
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "LINK",
+      "name": "Chainlink",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 9.35,
+      "currency": "USD",
+      "changePercent": 2.76362,
+      "score": 57.52724,
+      "risk": 72.14543,
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
     },
     {
       "symbol": "SPY",
@@ -241,23 +296,75 @@
       "price": 732.92,
       "currency": "USD",
       "changePercent": 0.6316,
-      "score": 58,
-      "risk": 52,
+      "score": 57.5264,
+      "risk": 51.894800000000004,
       "source": "Alpha Vantage",
       "observedAt": "2026-11-30"
     },
     {
-      "symbol": "AVAX",
-      "name": "Avalanche",
+      "symbol": "BCH",
+      "name": "Bitcoin Cash",
       "assetClass": "Criptovaluta",
       "market": "Crypto globale",
-      "price": 6.54,
+      "price": 215.55,
       "currency": "USD",
-      "changePercent": 2.71643,
-      "score": 57,
-      "risk": 72,
+      "changePercent": 2.4048,
+      "score": 56.8096,
+      "risk": 71.6072,
       "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "DOGE",
+      "name": "Dogecoin",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 0.059231,
+      "currency": "USD",
+      "changePercent": 2.35147,
+      "score": 56.70294,
+      "risk": 71.527205,
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "XLM",
+      "name": "Stellar",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 0.124683,
+      "currency": "USD",
+      "changePercent": 2.20779,
+      "score": 56.41558,
+      "risk": 71.311685,
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "ETH",
+      "name": "Ethereum",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 1698.38,
+      "currency": "USD",
+      "changePercent": 2.10889,
+      "score": 56.21778,
+      "risk": 71.163335,
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "SOL",
+      "name": "Solana",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 73,
+      "currency": "USD",
+      "changePercent": 1.88652,
+      "score": 55.77304,
+      "risk": 70.82978,
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
     },
     {
       "symbol": "LEO",
@@ -266,128 +373,63 @@
       "market": "Crypto globale",
       "price": 9.33,
       "currency": "USD",
-      "changePercent": 1.69499,
-      "score": 55,
-      "risk": 71,
+      "changePercent": 1.85114,
+      "score": 55.70228,
+      "risk": 70.77671,
       "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
+      "observedAt": "2026-12-01T07:55:53.000Z"
     },
     {
-      "symbol": "SUI",
-      "name": "Sui",
+      "symbol": "WBT",
+      "name": "WhiteBIT Coin",
       "assetClass": "Criptovaluta",
       "market": "Crypto globale",
-      "price": 0.664021,
+      "price": 61.19,
       "currency": "USD",
-      "changePercent": 1.59848,
-      "score": 55,
-      "risk": 70,
+      "changePercent": 1.69362,
+      "score": 55.38724,
+      "risk": 70.54043,
       "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
+      "observedAt": "2026-12-01T07:55:53.000Z"
     },
     {
-      "symbol": "XLM",
-      "name": "Stellar",
+      "symbol": "BTC",
+      "name": "Bitcoin",
       "assetClass": "Criptovaluta",
       "market": "Crypto globale",
-      "price": 0.123527,
+      "price": 60554,
       "currency": "USD",
-      "changePercent": 1.46442,
-      "score": 55,
-      "risk": 70,
+      "changePercent": 1.55622,
+      "score": 55.11244,
+      "risk": 70.33433,
       "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
+      "observedAt": "2026-12-01T07:55:53.000Z"
     },
     {
-      "symbol": "SOL",
-      "name": "Solana",
+      "symbol": "BNB",
+      "name": "BNB",
       "assetClass": "Criptovaluta",
       "market": "Crypto globale",
-      "price": 72.08,
+      "price": 561.88,
       "currency": "USD",
-      "changePercent": 1.22659,
-      "score": 54,
-      "risk": 70,
+      "changePercent": 1.33267,
+      "score": 54.66534,
+      "risk": 69.999005,
       "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
-    },
-    {
-      "symbol": "CC",
-      "name": "Canton",
-      "assetClass": "Criptovaluta",
-      "market": "Crypto globale",
-      "price": 0.074801,
-      "currency": "USD",
-      "changePercent": 1.16978,
-      "score": 54,
-      "risk": 70,
-      "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
-    },
-    {
-      "symbol": "BCH",
-      "name": "Bitcoin Cash",
-      "assetClass": "Criptovaluta",
-      "market": "Crypto globale",
-      "price": 211.79,
-      "currency": "USD",
-      "changePercent": 0.79485,
-      "score": 54,
-      "risk": 69,
-      "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
-    },
-    {
-      "symbol": "LINK",
-      "name": "Chainlink",
-      "assetClass": "Criptovaluta",
-      "market": "Crypto globale",
-      "price": 9.16,
-      "currency": "USD",
-      "changePercent": 0.64738,
-      "score": 53,
-      "risk": 69,
-      "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
+      "observedAt": "2026-12-01T07:55:53.000Z"
     },
     {
       "symbol": "XRP",
       "name": "XRP",
       "assetClass": "Criptovaluta",
       "market": "Crypto globale",
-      "price": 0.937325,
+      "price": 0.953541,
       "currency": "USD",
-      "changePercent": 0.31848,
-      "score": 53,
-      "risk": 68,
+      "changePercent": 1.12706,
+      "score": 54.25412,
+      "risk": 69.69059,
       "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
-    },
-    {
-      "symbol": "ETH",
-      "name": "Ethereum",
-      "assetClass": "Criptovaluta",
-      "market": "Crypto globale",
-      "price": 1657.41,
-      "currency": "USD",
-      "changePercent": 0.3061,
-      "score": 53,
-      "risk": 68,
-      "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
-    },
-    {
-      "symbol": "LTC",
-      "name": "Litecoin",
-      "assetClass": "Criptovaluta",
-      "market": "Crypto globale",
-      "price": 43.58,
-      "currency": "USD",
-      "changePercent": 0.30135,
-      "score": 53,
-      "risk": 68,
-      "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
+      "observedAt": "2026-12-01T07:55:53.000Z"
     },
     {
       "symbol": "FIGR_HELOC",
@@ -399,194 +441,163 @@
       "score": 52,
       "risk": 68,
       "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
-    },
-    {
-      "symbol": "BNB",
-      "name": "BNB",
-      "assetClass": "Criptovaluta",
-      "market": "Crypto globale",
-      "price": 552.92,
-      "currency": "USD",
-      "changePercent": -0.16897,
-      "score": 52,
-      "risk": 68,
-      "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
-    },
-    {
-      "symbol": "GRAM",
-      "name": "Gram (prev. Toncoin)",
-      "assetClass": "Criptovaluta",
-      "market": "Crypto globale",
-      "price": 0.974531,
-      "currency": "USD",
-      "changePercent": -0.35242,
-      "score": 51,
-      "risk": 69,
-      "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
-    },
-    {
-      "symbol": "WBT",
-      "name": "WhiteBIT Coin",
-      "assetClass": "Criptovaluta",
-      "market": "Crypto globale",
-      "price": 59.95,
-      "currency": "USD",
-      "changePercent": -0.56056,
-      "score": 51,
-      "risk": 69,
-      "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
-    },
-    {
-      "symbol": "BTC",
-      "name": "Bitcoin",
-      "assetClass": "Criptovaluta",
-      "market": "Crypto globale",
-      "price": 59335,
-      "currency": "USD",
-      "changePercent": -0.88817,
-      "score": 50,
-      "risk": 69,
-      "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
-    },
-    {
-      "symbol": "XAUT",
-      "name": "Tether Gold",
-      "assetClass": "Criptovaluta",
-      "market": "Crypto globale",
-      "price": 3582.48,
-      "currency": "USD",
-      "changePercent": -1.9667,
-      "score": 48,
-      "risk": 71,
-      "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
-    },
-    {
-      "symbol": "TRX",
-      "name": "TRON",
-      "assetClass": "Criptovaluta",
-      "market": "Crypto globale",
-      "price": 0.28694,
-      "currency": "USD",
-      "changePercent": -3.62581,
-      "score": 45,
-      "risk": 73,
-      "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
-    },
-    {
-      "symbol": "XMR",
-      "name": "Monero",
-      "assetClass": "Criptovaluta",
-      "market": "Crypto globale",
-      "price": 389.88,
-      "currency": "USD",
-      "changePercent": -5.31877,
-      "score": 41,
-      "risk": 76,
-      "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z"
+      "observedAt": "2026-12-01T06:39:43.000Z"
     },
     {
       "symbol": "USDC",
       "name": "USDC",
       "assetClass": "Criptovaluta",
       "market": "Crypto globale",
-      "price": 0.999514,
+      "price": 0.999484,
       "currency": "USD",
-      "changePercent": -0.00727,
-      "score": 28,
-      "risk": 42,
+      "changePercent": -0.00571,
+      "score": 51.98858,
+      "risk": 68.008565,
       "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z",
-      "classification": "stablecoin"
-    },
-    {
-      "symbol": "USDS",
-      "name": "USDS",
-      "assetClass": "Criptovaluta",
-      "market": "Crypto globale",
-      "price": 0.999994,
-      "currency": "USD",
-      "changePercent": -0.01669,
-      "score": 28,
-      "risk": 42,
-      "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z",
-      "classification": "stablecoin"
+      "observedAt": "2026-12-01T07:55:53.000Z"
     },
     {
       "symbol": "USDT",
       "name": "Tether",
       "assetClass": "Criptovaluta",
       "market": "Crypto globale",
-      "price": 0.99905,
+      "price": 0.999086,
       "currency": "USD",
-      "changePercent": -0.02104,
-      "score": 28,
-      "risk": 42,
+      "changePercent": -0.01033,
+      "score": 51.97934,
+      "risk": 68.015495,
       "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z",
-      "classification": "stablecoin"
+      "observedAt": "2026-12-01T07:55:53.000Z"
     },
     {
       "symbol": "DAI",
       "name": "Dai",
       "assetClass": "Criptovaluta",
       "market": "Crypto globale",
-      "price": 0.999867,
+      "price": 0.999999,
       "currency": "USD",
-      "changePercent": -0.02864,
-      "score": 28,
-      "risk": 42,
+      "changePercent": -0.01536,
+      "score": 51.96928,
+      "risk": 68.02304,
       "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z",
-      "classification": "stablecoin"
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "USDS",
+      "name": "USDS",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 0.999911,
+      "currency": "USD",
+      "changePercent": -0.0178,
+      "score": 51.9644,
+      "risk": 68.0267,
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
     },
     {
       "symbol": "USDE",
       "name": "Ethena USDe",
       "assetClass": "Criptovaluta",
       "market": "Crypto globale",
-      "price": 0.999388,
+      "price": 0.99947,
       "currency": "USD",
-      "changePercent": -0.05064,
-      "score": 28,
-      "risk": 42,
+      "changePercent": -0.03114,
+      "score": 51.93772,
+      "risk": 68.04671,
       "source": "CoinGecko",
-      "observedAt": "2026-12-01T02:02:57.000Z",
-      "classification": "stablecoin"
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "XAUT",
+      "name": "Tether Gold",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 3636.93,
+      "currency": "USD",
+      "changePercent": -0.14675,
+      "score": 51.7065,
+      "risk": 68.220125,
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "GRAM",
+      "name": "Gram (prev. Toncoin)",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 0.973912,
+      "currency": "USD",
+      "changePercent": -0.20775,
+      "score": 51.5845,
+      "risk": 68.311625,
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "LTC",
+      "name": "Litecoin",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 43.31,
+      "currency": "USD",
+      "changePercent": -0.6067,
+      "score": 50.7866,
+      "risk": 68.91005,
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "TRX",
+      "name": "TRON",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 0.289917,
+      "currency": "USD",
+      "changePercent": -2.82823,
+      "score": 46.34354,
+      "risk": 72.242345,
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "XMR",
+      "name": "Monero",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 389.52,
+      "currency": "USD",
+      "changePercent": -4.86969,
+      "score": 42.26062,
+      "risk": 75.304535,
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
     }
   ],
   "macro": [
     {
-      "id": "VIXCLS",
-      "label": "Indice di volatilità VIX",
-      "unit": "punti",
-      "value": 23.81,
-      "date": "2026-11-27",
+      "id": "WALCL",
+      "label": "Attivo totale Federal Reserve",
+      "unit": "milioni USD",
+      "value": 6732044,
+      "date": "2026-11-25",
       "source": "FRED"
     },
     {
-      "id": "DGS10",
-      "label": "Treasury USA 10 anni",
-      "unit": "%",
-      "value": 4.94,
-      "date": "2026-11-27",
-      "source": "FRED"
+      "id": "BLS_CPI_US",
+      "label": "CPI USA (BLS)",
+      "value": 337.476,
+      "date": "2026-10",
+      "unit": "indice",
+      "source": "U.S. Bureau of Labor Statistics"
     },
     {
-      "id": "DFF",
-      "label": "Federal Funds Rate",
+      "id": "WORLD_GDP_GROWTH",
+      "label": "Crescita PIL mondiale",
+      "value": 2.92127318539153,
+      "date": "2025",
       "unit": "%",
-      "value": 3.88,
-      "date": "2026-11-27",
-      "source": "FRED"
+      "source": "World Bank"
     },
     {
       "id": "T10Y2Y",
@@ -597,11 +608,51 @@
       "source": "FRED"
     },
     {
+      "id": "US_TOTAL_PUBLIC_DEBT",
+      "label": "Debito pubblico USA totale",
+      "value": 40.823,
+      "date": "2026-11-27",
+      "unit": "trilioni USD",
+      "source": "U.S. Treasury Fiscal Data"
+    },
+    {
+      "id": "US_DEBT_HELD_PUBLIC",
+      "label": "Debito USA detenuto dal pubblico",
+      "value": 33,
+      "date": "2026-11-27",
+      "unit": "trilioni USD",
+      "source": "U.S. Treasury Fiscal Data"
+    },
+    {
       "id": "UNRATE",
       "label": "Disoccupazione USA",
       "unit": "%",
       "value": 4.1,
       "date": "2026-10-01",
+      "source": "FRED"
+    },
+    {
+      "id": "BLS_UNEMPLOYMENT_US",
+      "label": "Disoccupazione USA (BLS)",
+      "value": 4.1,
+      "date": "2026-10",
+      "unit": "%",
+      "source": "U.S. Bureau of Labor Statistics"
+    },
+    {
+      "id": "DFF",
+      "label": "Federal Funds Rate",
+      "unit": "%",
+      "value": 3.88,
+      "date": "2026-11-27",
+      "source": "FRED"
+    },
+    {
+      "id": "VIXCLS",
+      "label": "Indice di volatilità VIX",
+      "unit": "punti",
+      "value": 23.81,
+      "date": "2026-11-27",
       "source": "FRED"
     },
     {
@@ -613,343 +664,110 @@
       "source": "FRED"
     },
     {
-      "id": "WALCL",
-      "label": "Attivo totale Federal Reserve",
-      "unit": "milioni USD",
-      "value": 6732044,
-      "date": "2026-11-25",
-      "source": "FRED"
-    },
-    {
-      "id": "WB-WORLD-GDP",
-      "label": "Crescita PIL mondiale",
-      "value": 2.92127318539153,
+      "id": "WORLD_INFLATION",
+      "label": "Inflazione mondiale",
+      "value": 3.04141321556539,
       "date": "2025",
-      "unit": "% annuo",
+      "unit": "%",
       "source": "World Bank"
     },
     {
-      "id": "UST-AVG-RATE",
-      "label": "Tasso medio debito Treasury USA",
-      "value": 4.014,
-      "date": "2026-10-31",
+      "id": "ECB_DEPOSIT_RATE",
+      "label": "Tasso di riferimento BCE",
+      "value": 2.65,
+      "date": "2026-12-01",
       "unit": "%",
-      "source": "U.S. Treasury Fiscal Data"
+      "source": "BCE Data Portal"
+    },
+    {
+      "id": "DGS10",
+      "label": "Treasury USA 10 anni",
+      "unit": "%",
+      "value": 4.94,
+      "date": "2026-11-27",
+      "source": "FRED"
     }
   ],
   "discoveries": [
     {
-      "id": "clinical-NCT06672237",
-      "name": "A Phase 3 Study of NTLA-2001 in ATTRv-PN",
-      "category": "BIOTECH",
-      "signal": "PHASE3; stato ACTIVE_NOT_RECRUITING. Ultimo aggiornamento ufficiale 2024-11-04.",
-      "score": 90,
-      "risk": 74,
-      "date": "2026-11-05",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT06672237",
-      "sourceTier": 1,
-      "verification": "primary"
+      "id": "sec-1563568-S-1-20261130-4",
+      "name": "AZIO AI HOLDINGS, INC.",
+      "category": "IPO",
+      "signal": "Deposito S-1: possibile nuova quotazione, registrazione o evento societario da approfondire.",
+      "score": 74,
+      "risk": 76,
+      "date": "20261130",
+      "source": "SEC EDGAR",
+      "url": "https://www.sec.gov/Archives/edgar/data/1563568/0001437749-26-038469.txt"
     },
     {
-      "id": "sec-GOOGL-0001193125-26-470391-8-A12B",
-      "name": "GOOGL · deposito SEC 8-A12B",
-      "category": "SEC",
-      "signal": "Deposito ufficiale 8-A12B presentato il 2026-11-20. Richiede lettura del documento prima di modificare la tesi di investimento.",
-      "score": 88,
-      "risk": 52,
-      "date": "2026-11-20",
-      "source": "SEC EDGAR · fonte primaria",
-      "url": "https://www.sec.gov/Archives/edgar/data/1652044/000119312526470391/d142213d8a12b.htm",
-      "symbol": "GOOGL",
-      "sourceTier": 1,
-      "verification": "primary"
+      "id": "sec-1787117-S-1-20261130-6",
+      "name": "Reformation Inc.",
+      "category": "IPO",
+      "signal": "Deposito S-1: possibile nuova quotazione, registrazione o evento societario da approfondire.",
+      "score": 74,
+      "risk": 76,
+      "date": "20261130",
+      "source": "SEC EDGAR",
+      "url": "https://www.sec.gov/Archives/edgar/data/1787117/0001628280-26-076228.txt"
     },
     {
-      "id": "sec-META-0001193125-26-458695-8-A12B",
-      "name": "META · deposito SEC 8-A12B",
-      "category": "SEC",
-      "signal": "Deposito ufficiale 8-A12B presentato il 2026-11-12. Richiede lettura del documento prima di modificare la tesi di investimento.",
-      "score": 88,
-      "risk": 52,
-      "date": "2026-11-12",
-      "source": "SEC EDGAR · fonte primaria",
-      "url": "https://www.sec.gov/Archives/edgar/data/1326801/000119312526458695/d193866d8a12b.htm",
-      "symbol": "META",
-      "sourceTier": 1,
-      "verification": "primary"
+      "id": "sec-1850351-S-1-20261130-7",
+      "name": "Liftoff Mobile, Inc.",
+      "category": "IPO",
+      "signal": "Deposito S-1: possibile nuova quotazione, registrazione o evento societario da approfondire.",
+      "score": 74,
+      "risk": 76,
+      "date": "20261130",
+      "source": "SEC EDGAR",
+      "url": "https://www.sec.gov/Archives/edgar/data/1850351/0001193125-26-480878.txt"
     },
     {
-      "id": "clinical-NCT06128629",
-      "name": "MAGNITUDE: A Phase 3 Study of NTLA-2001 in Participants With Transthyretin Amyloidosis With Cardiomyopathy (ATTR-CM)",
-      "category": "BIOTECH",
-      "signal": "PHASE3; stato RECRUITING. Ultimo aggiornamento ufficiale 2023-11-13.",
-      "score": 86,
-      "risk": 74,
-      "date": "2026-11-04",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT06128629",
-      "sourceTier": 1,
-      "verification": "primary"
+      "id": "sec-2098430-S-1-20261130-11",
+      "name": "Madison Air Solutions Corp",
+      "category": "IPO",
+      "signal": "Deposito S-1: possibile nuova quotazione, registrazione o evento societario da approfondire.",
+      "score": 74,
+      "risk": 76,
+      "date": "20261130",
+      "source": "SEC EDGAR",
+      "url": "https://www.sec.gov/Archives/edgar/data/2098430/0001628280-26-076277.txt"
     },
     {
-      "id": "clinical-NCT05460533",
-      "name": "A Second Infusion (Early Reinfusion) of Tisagenlecleucel in Children and Young Adults With B-Cell Acute Lymphoblastic Leukemia(B-ALL)",
-      "category": "BIOTECH",
-      "signal": "PHASE2; stato ACTIVE_NOT_RECRUITING. Ultimo aggiornamento ufficiale 2022-07-15.",
-      "score": 80,
-      "risk": 74,
-      "date": "2026-11-20",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT05460533",
-      "sourceTier": 1,
-      "verification": "primary"
+      "id": "sec-2123380-S-1/A-20261130-12",
+      "name": "Gravity Acquisition Corp.",
+      "category": "IPO",
+      "signal": "Deposito S-1/A: possibile nuova quotazione, registrazione o evento societario da approfondire.",
+      "score": 74,
+      "risk": 76,
+      "date": "20261130",
+      "source": "SEC EDGAR",
+      "url": "https://www.sec.gov/Archives/edgar/data/2123380/0001185185-26-005686.txt"
     },
     {
-      "id": "clinical-NCT06467344",
-      "name": "Study to Evaluate ACDN-01 in ABCA4-related Stargardt Retinopathy (STELLAR)",
-      "category": "BIOTECH",
-      "signal": "PHASE1, PHASE2; stato ACTIVE_NOT_RECRUITING. Ultimo aggiornamento ufficiale 2024-06-21.",
-      "score": 80,
-      "risk": 74,
-      "date": "2026-11-16",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT06467344",
-      "sourceTier": 1,
-      "verification": "primary"
+      "id": "sec-2133939-S-1/A-20261130-13",
+      "name": "Football Manager SPAC Inc.",
+      "category": "IPO",
+      "signal": "Deposito S-1/A: possibile nuova quotazione, registrazione o evento societario da approfondire.",
+      "score": 74,
+      "risk": 76,
+      "date": "20261130",
+      "source": "SEC EDGAR",
+      "url": "https://www.sec.gov/Archives/edgar/data/2133939/0001104659-26-132765.txt"
     },
     {
-      "id": "sec-AAPL-0001140361-26-042798-8-K",
-      "name": "AAPL · deposito SEC 8-K",
-      "category": "SEC",
-      "signal": "Deposito ufficiale 8-K presentato il 2026-11-09. Richiede lettura del documento prima di modificare la tesi di investimento.",
-      "score": 78,
-      "risk": 64,
-      "date": "2026-11-09",
-      "source": "SEC EDGAR · fonte primaria",
-      "url": "https://www.sec.gov/Archives/edgar/data/320193/000114036126042798/ef20085077_8k.htm",
-      "symbol": "AAPL",
-      "sourceTier": 1,
-      "verification": "primary"
+      "id": "sec-832489-S-1/A-20261130-14",
+      "name": "GeoVax Labs, Inc.",
+      "category": "IPO",
+      "signal": "Deposito S-1/A: possibile nuova quotazione, registrazione o evento societario da approfondire.",
+      "score": 74,
+      "risk": 76,
+      "date": "20261130",
+      "source": "SEC EDGAR",
+      "url": "https://www.sec.gov/Archives/edgar/data/832489/0001185185-26-005677.txt"
     },
     {
-      "id": "sec-MSFT-0001193125-26-448357-8-K",
-      "name": "MSFT · deposito SEC 8-K",
-      "category": "SEC",
-      "signal": "Deposito ufficiale 8-K presentato il 2026-11-05. Richiede lettura del documento prima di modificare la tesi di investimento.",
-      "score": 78,
-      "risk": 64,
-      "date": "2026-11-05",
-      "source": "SEC EDGAR · fonte primaria",
-      "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526448357/d177209d8k.htm",
-      "symbol": "MSFT",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "sec-NVDA-0001045810-26-000090-8-K",
-      "name": "NVDA · deposito SEC 8-K",
-      "category": "SEC",
-      "signal": "Deposito ufficiale 8-K presentato il 2026-11-23. Richiede lettura del documento prima di modificare la tesi di investimento.",
-      "score": 78,
-      "risk": 64,
-      "date": "2026-11-23",
-      "source": "SEC EDGAR · fonte primaria",
-      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000090/nvda-20261122.htm",
-      "symbol": "NVDA",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "sec-AMZN-0001018724-26-000038-8-K",
-      "name": "AMZN · deposito SEC 8-K",
-      "category": "SEC",
-      "signal": "Deposito ufficiale 8-K presentato il 2026-10-29. Richiede lettura del documento prima di modificare la tesi di investimento.",
-      "score": 78,
-      "risk": 64,
-      "date": "2026-10-29",
-      "source": "SEC EDGAR · fonte primaria",
-      "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000038/amzn-20261029.htm",
-      "symbol": "AMZN",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "sec-GOOGL-0001193125-26-475973-8-K",
-      "name": "GOOGL · deposito SEC 8-K",
-      "category": "SEC",
-      "signal": "Deposito ufficiale 8-K presentato il 2026-11-24. Richiede lettura del documento prima di modificare la tesi di investimento.",
-      "score": 78,
-      "risk": 64,
-      "date": "2026-11-24",
-      "source": "SEC EDGAR · fonte primaria",
-      "url": "https://www.sec.gov/Archives/edgar/data/1652044/000119312526475973/d91615d8k.htm",
-      "symbol": "GOOGL",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "sec-META-0001628280-26-075541-8-K",
-      "name": "META · deposito SEC 8-K",
-      "category": "SEC",
-      "signal": "Deposito ufficiale 8-K presentato il 2026-11-23. Richiede lettura del documento prima di modificare la tesi di investimento.",
-      "score": 78,
-      "risk": 64,
-      "date": "2026-11-23",
-      "source": "SEC EDGAR · fonte primaria",
-      "url": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026075541/meta-20261118.htm",
-      "symbol": "META",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "sec-CRSP-0001193125-26-443644-8-K",
-      "name": "CRSP · deposito SEC 8-K",
-      "category": "SEC",
-      "signal": "Deposito ufficiale 8-K presentato il 2026-11-02. Richiede lettura del documento prima di modificare la tesi di investimento.",
-      "score": 78,
-      "risk": 64,
-      "date": "2026-11-02",
-      "source": "SEC EDGAR · fonte primaria",
-      "url": "https://www.sec.gov/Archives/edgar/data/1674416/000119312526443644/crsp-20261102.htm",
-      "symbol": "CRSP",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "sec-NTLA-0001193125-26-458422-8-K",
-      "name": "NTLA · deposito SEC 8-K",
-      "category": "SEC",
-      "signal": "Deposito ufficiale 8-K presentato il 2026-11-12. Richiede lettura del documento prima di modificare la tesi di investimento.",
-      "score": 78,
-      "risk": 64,
-      "date": "2026-11-12",
-      "source": "SEC EDGAR · fonte primaria",
-      "url": "https://www.sec.gov/Archives/edgar/data/1652130/000119312526458422/ntla-20261112.htm",
-      "symbol": "NTLA",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "sec-RXRX-0001601830-26-000144-8-K",
-      "name": "RXRX · deposito SEC 8-K",
-      "category": "SEC",
-      "signal": "Deposito ufficiale 8-K presentato il 2026-11-02. Richiede lettura del documento prima di modificare la tesi di investimento.",
-      "score": 78,
-      "risk": 64,
-      "date": "2026-11-02",
-      "source": "SEC EDGAR · fonte primaria",
-      "url": "https://www.sec.gov/Archives/edgar/data/1601830/000160183026000144/rxrx-20261031.htm",
-      "symbol": "RXRX",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT07748403",
-      "name": "A Study of the Safety and Efficacy of Prime Editing (PM577) in Participants With Wilson Disease (WD)",
-      "category": "BIOTECH",
-      "signal": "PHASE1, PHASE2; stato RECRUITING. Ultimo aggiornamento ufficiale 2026-08-05.",
-      "score": 76,
-      "risk": 74,
-      "date": "2026-11-30",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT07748403",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT06851767",
-      "name": "Base-Edited Hematopoietic Stem/Progenitor Cell X-Linked Severe Combined Immunodeficiency Gene Therapy",
-      "category": "BIOTECH",
-      "signal": "PHASE1, PHASE2; stato ENROLLING_BY_INVITATION. Ultimo aggiornamento ufficiale 2025-02-28.",
-      "score": 76,
-      "risk": 74,
-      "date": "2026-11-19",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT06851767",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT06379789",
-      "name": "A Study to Investigate the Safety and Effectiveness of a Coagulation Factor IX Gene Insertion Therapy (REGV131-LNP1265) in Pediatric, Adolescent and Adult Participants With Hemophilia B",
-      "category": "BIOTECH",
-      "signal": "PHASE1, PHASE2; stato RECRUITING. Ultimo aggiornamento ufficiale 2024-04-23.",
-      "score": 76,
-      "risk": 74,
-      "date": "2026-11-18",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT06379789",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT07850076",
-      "name": "A Trial Evaluating the Safety, Tolerability, Pharmacokinetics, Pharmacodynamics, and Efficacy of CTX460 in Adults With Emphysema Associated With Severe Alpha-1 Antitrypsin Deficiency (AATD)",
-      "category": "BIOTECH",
-      "signal": "PHASE1, PHASE2; stato RECRUITING. Ultimo aggiornamento ufficiale 2026-09-30.",
-      "score": 76,
-      "risk": 74,
-      "date": "2026-11-13",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT07850076",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT07758634",
-      "name": "A Trial Evaluating Safety, Tolerability and Efficacy of CTX340 in Participants With Hypertension",
-      "category": "BIOTECH",
-      "signal": "PHASE1, PHASE2; stato RECRUITING. Ultimo aggiornamento ufficiale 2026-08-11.",
-      "score": 76,
-      "risk": 74,
-      "date": "2026-11-12",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT07758634",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT07839936",
-      "name": "A Study of VERVE-102 (LY4636581) in Adults With or at High Risk for Cardiovascular Disease",
-      "category": "BIOTECH",
-      "signal": "PHASE2; stato RECRUITING. Ultimo aggiornamento ufficiale 2026-09-24.",
-      "score": 76,
-      "risk": 74,
-      "date": "2026-11-10",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT07839936",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT06325709",
-      "name": "Base Editing for Mutation Repair in Hematopoietic Stem & Progenitor Cells for X-Linked Chronic Granulomatous Disease",
-      "category": "BIOTECH",
-      "signal": "PHASE1, PHASE2; stato RECRUITING. Ultimo aggiornamento ufficiale 2024-03-22.",
-      "score": 76,
-      "risk": 74,
-      "date": "2026-11-05",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT06325709",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT05381038",
-      "name": "Optimizing and Personalising Azacitidine Combination Therapy for Treating Solid Tumours QPOP and CURATE.AI",
-      "category": "BIOTECH",
-      "signal": "PHASE1, PHASE2; stato RECRUITING. Ultimo aggiornamento ufficiale 2022-05-19.",
-      "score": 76,
-      "risk": 74,
-      "date": "2025-09-23",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT05381038",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "sec-1554818-S-1-20261127-1",
+      "id": "sec-1554818-S-1-20261127-17",
       "name": "AUDDIA INC.",
       "category": "IPO",
       "signal": "Deposito S-1: possibile nuova quotazione, registrazione o evento societario da approfondire.",
@@ -960,7 +778,7 @@
       "url": "https://www.sec.gov/Archives/edgar/data/1554818/0001683168-26-009163.txt"
     },
     {
-      "id": "sec-1584547-F-1-20261127-2",
+      "id": "sec-1584547-F-1-20261127-18",
       "name": "GREENPOWER MOTOR Co INC.",
       "category": "IPO",
       "signal": "Deposito F-1: possibile nuova quotazione, registrazione o evento societario da approfondire.",
@@ -971,7 +789,7 @@
       "url": "https://www.sec.gov/Archives/edgar/data/1584547/0001062993-26-006297.txt"
     },
     {
-      "id": "sec-1741489-S-1-20261127-3",
+      "id": "sec-1741489-S-1-20261127-19",
       "name": "Elvictor Group, Inc.",
       "category": "IPO",
       "signal": "Deposito S-1: possibile nuova quotazione, registrazione o evento societario da approfondire.",
@@ -982,7 +800,7 @@
       "url": "https://www.sec.gov/Archives/edgar/data/1741489/0001213900-26-124391.txt"
     },
     {
-      "id": "sec-1756064-S-1-20261127-4",
+      "id": "sec-1756064-S-1-20261127-20",
       "name": "Our Bond, Inc.",
       "category": "IPO",
       "signal": "Deposito S-1: possibile nuova quotazione, registrazione o evento societario da approfondire.",
@@ -993,7 +811,7 @@
       "url": "https://www.sec.gov/Archives/edgar/data/1756064/0001493152-26-054474.txt"
     },
     {
-      "id": "sec-1795851-S-1-20261127-5",
+      "id": "sec-1795851-S-1-20261127-21",
       "name": "Stewards, Inc.",
       "category": "IPO",
       "signal": "Deposito S-1: possibile nuova quotazione, registrazione o evento societario da approfondire.",
@@ -1004,7 +822,7 @@
       "url": "https://www.sec.gov/Archives/edgar/data/1795851/0001663577-26-000370.txt"
     },
     {
-      "id": "sec-1958133-F-1-20261127-6",
+      "id": "sec-1958133-F-1-20261127-22",
       "name": "Decent Holding Inc.",
       "category": "IPO",
       "signal": "Deposito F-1: possibile nuova quotazione, registrazione o evento societario da approfondire.",
@@ -1015,7 +833,7 @@
       "url": "https://www.sec.gov/Archives/edgar/data/1958133/0001185185-26-005623.txt"
     },
     {
-      "id": "sec-2030763-S-1/A-20261127-8",
+      "id": "sec-2030763-S-1/A-20261127-24",
       "name": "DataMeds AI, Inc.",
       "category": "IPO",
       "signal": "Deposito S-1/A: possibile nuova quotazione, registrazione o evento societario da approfondire.",
@@ -1026,7 +844,7 @@
       "url": "https://www.sec.gov/Archives/edgar/data/2030763/0001493152-26-054462.txt"
     },
     {
-      "id": "sec-2093101-S-1-20261127-10",
+      "id": "sec-2093101-S-1-20261127-26",
       "name": "Atrium Therapeutics, Inc.",
       "category": "IPO",
       "signal": "Deposito S-1: possibile nuova quotazione, registrazione o evento societario da approfondire.",
@@ -1037,7 +855,7 @@
       "url": "https://www.sec.gov/Archives/edgar/data/2093101/0001193125-26-480175.txt"
     },
     {
-      "id": "sec-2152050-S-1-20261127-11",
+      "id": "sec-2152050-S-1-20261127-27",
       "name": "Spirit SPAC Europa Acquisition Corp",
       "category": "IPO",
       "signal": "Deposito S-1: possibile nuova quotazione, registrazione o evento societario da approfondire.",
@@ -1048,7 +866,7 @@
       "url": "https://www.sec.gov/Archives/edgar/data/2152050/0001185185-26-005651.txt"
     },
     {
-      "id": "sec-2156248-F-1/A-20261127-12",
+      "id": "sec-2156248-F-1/A-20261127-28",
       "name": "B & T Global Holding Ltd.",
       "category": "IPO",
       "signal": "Deposito F-1/A: possibile nuova quotazione, registrazione o evento societario da approfondire.",
@@ -1059,253 +877,34 @@
       "url": "https://www.sec.gov/Archives/edgar/data/2156248/0001493152-26-054330.txt"
     },
     {
-      "id": "sec-1630113-S-1-20261125-15",
-      "name": "BIOTRICITY INC.",
-      "category": "IPO",
-      "signal": "Deposito S-1: possibile nuova quotazione, registrazione o evento societario da approfondire.",
-      "score": 74,
-      "risk": 76,
-      "date": "20261125",
-      "source": "SEC EDGAR",
-      "url": "https://www.sec.gov/Archives/edgar/data/1630113/0001493152-26-054303.txt"
-    },
-    {
-      "id": "sec-1712762-S-1/A-20261125-18",
-      "name": "bioAffinity Technologies, Inc.",
-      "category": "IPO",
-      "signal": "Deposito S-1/A: possibile nuova quotazione, registrazione o evento societario da approfondire.",
-      "score": 74,
-      "risk": 76,
-      "date": "20261125",
-      "source": "SEC EDGAR",
-      "url": "https://www.sec.gov/Archives/edgar/data/1712762/0001493152-26-054208.txt"
-    },
-    {
-      "id": "sec-1747661-F-1-20261125-20",
-      "name": "Zeta Network Group",
-      "category": "IPO",
-      "signal": "Deposito F-1: possibile nuova quotazione, registrazione o evento societario da approfondire.",
-      "score": 74,
-      "risk": 76,
-      "date": "20261125",
-      "source": "SEC EDGAR",
-      "url": "https://www.sec.gov/Archives/edgar/data/1747661/0001213900-26-123925.txt"
-    },
-    {
-      "id": "sec-1842556-S-1/A-20261125-22",
-      "name": "EON Resources Inc.",
-      "category": "IPO",
-      "signal": "Deposito S-1/A: possibile nuova quotazione, registrazione o evento societario da approfondire.",
-      "score": 74,
-      "risk": 76,
-      "date": "20261125",
-      "source": "SEC EDGAR",
-      "url": "https://www.sec.gov/Archives/edgar/data/1842556/0001213900-26-124137.txt"
-    },
-    {
-      "id": "sec-1889417-F-1-20261125-23",
-      "name": "Indrocorp Technologies Inc.",
-      "category": "IPO",
-      "signal": "Deposito F-1: possibile nuova quotazione, registrazione o evento societario da approfondire.",
-      "score": 74,
-      "risk": 76,
-      "date": "20261125",
-      "source": "SEC EDGAR",
-      "url": "https://www.sec.gov/Archives/edgar/data/1889417/0001171843-26-007729.txt"
-    },
-    {
-      "id": "sec-1969863-F-1-20261125-24",
-      "name": "SU Group Holdings Ltd",
-      "category": "IPO",
-      "signal": "Deposito F-1: possibile nuova quotazione, registrazione o evento societario da approfondire.",
-      "score": 74,
-      "risk": 76,
-      "date": "20261125",
-      "source": "SEC EDGAR",
-      "url": "https://www.sec.gov/Archives/edgar/data/1969863/0001753926-26-002255.txt"
-    },
-    {
-      "id": "sec-2075335-F-1/A-20261125-25",
-      "name": "ROZE AI INC.",
-      "category": "IPO",
-      "signal": "Deposito F-1/A: possibile nuova quotazione, registrazione o evento societario da approfondire.",
-      "score": 74,
-      "risk": 76,
-      "date": "20261125",
-      "source": "SEC EDGAR",
-      "url": "https://www.sec.gov/Archives/edgar/data/2075335/0001213900-26-123776.txt"
-    },
-    {
-      "id": "sec-2092291-F-1/A-20261125-26",
-      "name": "Timwood Holdings Ltd",
-      "category": "IPO",
-      "signal": "Deposito F-1/A: possibile nuova quotazione, registrazione o evento societario da approfondire.",
-      "score": 74,
-      "risk": 76,
-      "date": "20261125",
-      "source": "SEC EDGAR",
-      "url": "https://www.sec.gov/Archives/edgar/data/2092291/0001185185-26-005610.txt"
-    },
-    {
-      "id": "sec-2101280-S-1-20261125-27",
-      "name": "CSTS Enterprises Inc.",
-      "category": "IPO",
-      "signal": "Deposito S-1: possibile nuova quotazione, registrazione o evento societario da approfondire.",
-      "score": 74,
-      "risk": 76,
-      "date": "20261125",
-      "source": "SEC EDGAR",
-      "url": "https://www.sec.gov/Archives/edgar/data/2101280/0001493152-26-054262.txt"
-    },
-    {
-      "id": "sec-2127447-F-1/A-20261125-28",
-      "name": "Guitar Group Ltd",
-      "category": "IPO",
-      "signal": "Deposito F-1/A: possibile nuova quotazione, registrazione o evento societario da approfondire.",
-      "score": 74,
-      "risk": 76,
-      "date": "20261125",
-      "source": "SEC EDGAR",
-      "url": "https://www.sec.gov/Archives/edgar/data/2127447/0001185185-26-005604.txt"
-    },
-    {
-      "id": "sec-2135148-S-1-20261125-29",
-      "name": "Kalohexis, Inc.",
-      "category": "IPO",
-      "signal": "Deposito S-1: possibile nuova quotazione, registrazione o evento societario da approfondire.",
-      "score": 74,
-      "risk": 76,
-      "date": "20261125",
-      "source": "SEC EDGAR",
-      "url": "https://www.sec.gov/Archives/edgar/data/2135148/0001493152-26-054198.txt"
-    },
-    {
-      "id": "sec-AAPL-0000320193-26-000026-10-K",
-      "name": "AAPL · deposito SEC 10-K",
-      "category": "SEC",
-      "signal": "Deposito ufficiale 10-K presentato il 2026-11-03. Richiede lettura del documento prima di modificare la tesi di investimento.",
+      "id": "cg-trending-evaa-protocol",
+      "name": "EVAA Protocol",
+      "category": "CRYPTO",
+      "signal": "Token in tendenza su CoinGecko; posizione market cap 254.",
       "score": 72,
-      "risk": 52,
-      "date": "2026-11-03",
-      "source": "SEC EDGAR · fonte primaria",
-      "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm",
-      "symbol": "AAPL",
-      "sourceTier": 1,
-      "verification": "primary"
+      "risk": 88,
+      "source": "CoinGecko Trending",
+      "url": "https://www.coingecko.com/en/coins/evaa-protocol"
     },
     {
-      "id": "sec-MSFT-0001193125-26-436133-10-Q",
-      "name": "MSFT · deposito SEC 10-Q",
-      "category": "SEC",
-      "signal": "Deposito ufficiale 10-Q presentato il 2026-10-28. Richiede lettura del documento prima di modificare la tesi di investimento.",
-      "score": 72,
-      "risk": 52,
-      "date": "2026-10-28",
-      "source": "SEC EDGAR · fonte primaria",
-      "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526436133/msft-20260930.htm",
-      "symbol": "MSFT",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "sec-AMZN-0001018724-26-000040-10-Q",
-      "name": "AMZN · deposito SEC 10-Q",
-      "category": "SEC",
-      "signal": "Deposito ufficiale 10-Q presentato il 2026-10-30. Richiede lettura del documento prima di modificare la tesi di investimento.",
-      "score": 72,
-      "risk": 52,
-      "date": "2026-10-30",
-      "source": "SEC EDGAR · fonte primaria",
-      "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000040/amzn-20260930.htm",
-      "symbol": "AMZN",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "sec-GOOGL-0001652044-26-000084-10-Q",
-      "name": "GOOGL · deposito SEC 10-Q",
-      "category": "SEC",
-      "signal": "Deposito ufficiale 10-Q presentato il 2026-10-29. Richiede lettura del documento prima di modificare la tesi di investimento.",
-      "score": 72,
-      "risk": 52,
-      "date": "2026-10-29",
-      "source": "SEC EDGAR · fonte primaria",
-      "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm",
-      "symbol": "GOOGL",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "sec-CRSP-0001193125-26-443665-10-Q",
-      "name": "CRSP · deposito SEC 10-Q",
-      "category": "SEC",
-      "signal": "Deposito ufficiale 10-Q presentato il 2026-11-02. Richiede lettura del documento prima di modificare la tesi di investimento.",
-      "score": 72,
-      "risk": 52,
-      "date": "2026-11-02",
-      "source": "SEC EDGAR · fonte primaria",
-      "url": "https://www.sec.gov/Archives/edgar/data/1674416/000119312526443665/crsp-20260930.htm",
-      "symbol": "CRSP",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "sec-NTLA-0001193125-26-449862-10-Q",
-      "name": "NTLA · deposito SEC 10-Q",
-      "category": "SEC",
-      "signal": "Deposito ufficiale 10-Q presentato il 2026-11-05. Richiede lettura del documento prima di modificare la tesi di investimento.",
-      "score": 72,
-      "risk": 52,
-      "date": "2026-11-05",
-      "source": "SEC EDGAR · fonte primaria",
-      "url": "https://www.sec.gov/Archives/edgar/data/1652130/000119312526449862/ntla-20260930.htm",
-      "symbol": "NTLA",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "sec-RXRX-0001601830-26-000145-10-Q",
-      "name": "RXRX · deposito SEC 10-Q",
-      "category": "SEC",
-      "signal": "Deposito ufficiale 10-Q presentato il 2026-11-02. Richiede lettura del documento prima di modificare la tesi di investimento.",
-      "score": 72,
-      "risk": 52,
-      "date": "2026-11-02",
-      "source": "SEC EDGAR · fonte primaria",
-      "url": "https://www.sec.gov/Archives/edgar/data/1601830/000160183026000145/rxrx-20260930.htm",
-      "symbol": "RXRX",
-      "sourceTier": 1,
-      "verification": "primary"
+      "id": "cg-trending-extended-2",
+      "name": "Extended",
+      "category": "CRYPTO",
+      "signal": "Token in tendenza su CoinGecko; posizione market cap 412.",
+      "score": 71,
+      "risk": 88,
+      "source": "CoinGecko Trending",
+      "url": "https://www.coingecko.com/en/coins/extended-2"
     },
     {
       "id": "cg-trending-pudgy-penguins",
       "name": "Pudgy Penguins",
       "category": "CRYPTO",
-      "signal": "Token in tendenza su CoinGecko; posizione market cap 125.",
-      "score": 72,
-      "risk": 88,
-      "source": "CoinGecko Trending",
-      "url": "https://www.coingecko.com/en/coins/pudgy-penguins"
-    },
-    {
-      "id": "cg-trending-pumpchan",
-      "name": "PumpChan",
-      "category": "CRYPTO",
-      "signal": "Token in tendenza su CoinGecko; posizione market cap 722.",
-      "score": 71,
-      "risk": 88,
-      "source": "CoinGecko Trending",
-      "url": "https://www.coingecko.com/en/coins/pumpchan"
-    },
-    {
-      "id": "cg-trending-evaa-protocol",
-      "name": "EVAA Protocol",
-      "category": "CRYPTO",
-      "signal": "Token in tendenza su CoinGecko; posizione market cap 243.",
+      "signal": "Token in tendenza su CoinGecko; posizione market cap 124.",
       "score": 70,
       "risk": 88,
       "source": "CoinGecko Trending",
-      "url": "https://www.coingecko.com/en/coins/evaa-protocol"
+      "url": "https://www.coingecko.com/en/coins/pudgy-penguins"
     },
     {
       "id": "av-ipo-I-f",
@@ -1318,886 +917,1093 @@
       "source": "Alpha Vantage IPO Calendar"
     },
     {
-      "id": "cg-trending-solana",
-      "name": "Solana",
+      "id": "cg-trending-world-liberty-financial",
+      "name": "World Liberty Financial",
       "category": "CRYPTO",
-      "signal": "Token in tendenza su CoinGecko; posizione market cap 7.",
+      "signal": "Token in tendenza su CoinGecko; posizione market cap 107.",
       "score": 69,
-      "risk": 72,
-      "source": "CoinGecko Trending",
-      "url": "https://www.coingecko.com/en/coins/solana"
-    },
-    {
-      "id": "sec-MSFT-0001193125-26-427849-DEF 14A",
-      "name": "MSFT · deposito SEC DEF 14A",
-      "category": "SEC",
-      "signal": "Deposito ufficiale DEF 14A presentato il 2026-10-21. Richiede lettura del documento prima di modificare la tesi di investimento.",
-      "score": 68,
-      "risk": 52,
-      "date": "2026-10-21",
-      "source": "SEC EDGAR · fonte primaria",
-      "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526427849/d61756ddef14a.htm",
-      "symbol": "MSFT",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT05795595",
-      "name": "A Safety and Efficacy Study Evaluating CTX131 in Adult Subjects With Relapsed or Refractory Solid Tumors",
-      "category": "BIOTECH",
-      "signal": "PHASE1; stato COMPLETED. Ultimo aggiornamento ufficiale 2023-04-03.",
-      "score": 68,
-      "risk": 74,
-      "date": "2026-11-05",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT05795595",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT06492304",
-      "name": "A Safety and Efficacy Study Evaluating CTX131 in Adult Subjects With Relapsed/Refractory Hematologic Malignancies",
-      "category": "BIOTECH",
-      "signal": "PHASE1; stato COMPLETED. Ultimo aggiornamento ufficiale 2024-07-09.",
-      "score": 68,
-      "risk": 74,
-      "date": "2026-11-05",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT06492304",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT06625203",
-      "name": "A Non-interventional, International, Multicentre Clinical Research Study to Build the Largest Collection of Multimodal Data (Including Clinical Data, Imaging Data and Omics Data) in Oncology",
-      "category": "BIOTECH",
-      "signal": "fase non indicata; stato ACTIVE_NOT_RECRUITING. Ultimo aggiornamento ufficiale 2024-10-03.",
-      "score": 68,
-      "risk": 74,
-      "date": "2026-09-28",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT06625203",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT07597499",
-      "name": "ANCHOR Validation Trial in High-Risk Multidisciplinary Care",
-      "category": "BIOTECH",
-      "signal": "NA; stato COMPLETED. Ultimo aggiornamento ufficiale 2026-05-19.",
-      "score": 68,
-      "risk": 74,
-      "date": "2026-07-08",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT07597499",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT06550037",
-      "name": "Optimize and Predict Antidepressant Efficacy for Patient With MDD Using Multi-omics Analysis and AI-predictive Tool",
-      "category": "BIOTECH",
-      "signal": "fase non indicata; stato ACTIVE_NOT_RECRUITING. Ultimo aggiornamento ufficiale 2024-08-12.",
-      "score": 68,
-      "risk": 74,
-      "date": "2026-05-15",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT06550037",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT06469372",
-      "name": "Cardiac Amyloidosis Discovery Trial",
-      "category": "BIOTECH",
-      "signal": "NA; stato COMPLETED. Ultimo aggiornamento ufficiale 2024-06-21.",
-      "score": 68,
-      "risk": 74,
-      "date": "2025-12-04",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT06469372",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT05817188",
-      "name": "Medication Repurposing to Stop Cognitive Decline in Dementia",
-      "category": "BIOTECH",
-      "signal": "fase non indicata; stato COMPLETED. Ultimo aggiornamento ufficiale 2023-04-18.",
-      "score": 68,
-      "risk": 74,
-      "date": "2025-05-02",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT05817188",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT04662944",
-      "name": "A Non-interventional Study to Assess the Influence of Automated Optical Coherence Tomography Image Enrichment With Segmentation Information on Disease Activity Assessment in Patients Treated With Licensed Anti- VEGF Injections",
-      "category": "BIOTECH",
-      "signal": "fase non indicata; stato COMPLETED. Ultimo aggiornamento ufficiale 2020-12-10.",
-      "score": 68,
-      "risk": 74,
-      "date": "2024-06-18",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT04662944",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT05621096",
-      "name": "Low Dose Radiation as Bridging Therapy in Relapsed B-Cell Non-Hodgkin Lymphoma",
-      "category": "BIOTECH",
-      "signal": "PHASE1; stato ACTIVE_NOT_RECRUITING. Ultimo aggiornamento ufficiale 2022-11-17.",
-      "score": 68,
-      "risk": 74,
-      "date": "2026-10-08",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT05621096",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT05906719",
-      "name": "Machine Vision Based MDS-UPDRS III Machine Rating",
-      "category": "BIOTECH",
-      "signal": "fase non indicata; stato COMPLETED. Ultimo aggiornamento ufficiale 2023-06-18.",
-      "score": 68,
-      "risk": 74,
-      "date": "2026-08-21",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT05906719",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT04354623",
-      "name": "Developing a Falls Prediction Tool Using Both Accelerometer and Video Gait Analysis Data in Older Adults",
-      "category": "BIOTECH",
-      "signal": "fase non indicata; stato COMPLETED. Ultimo aggiornamento ufficiale 2020-04-21.",
-      "score": 68,
-      "risk": 74,
-      "date": "2026-05-01",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT04354623",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT06994702",
-      "name": "Impact of the MRI Restraint System on the Quality of the Synthetic Scan for Intracranial Radiotherapy Treatment",
-      "category": "BIOTECH",
-      "signal": "NA; stato COMPLETED. Ultimo aggiornamento ufficiale 2025-05-29.",
-      "score": 68,
-      "risk": 74,
-      "date": "2026-03-10",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT06994702",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT07029438",
-      "name": "Comparative Efficacy of Floss and Essential Oil/CPC+Zn Mouthwashes in Reducing Dental Plaque and Gingivitis",
-      "category": "BIOTECH",
-      "signal": "PHASE4; stato COMPLETED. Ultimo aggiornamento ufficiale 2025-06-19.",
-      "score": 68,
-      "risk": 74,
-      "date": "2025-10-30",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT07029438",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT07061418",
-      "name": "3D Evaluation of Free-handed-Countersink Guided and Fully Guided Implant Surgery in Partially Edentulous Patients",
-      "category": "BIOTECH",
-      "signal": "NA; stato COMPLETED. Ultimo aggiornamento ufficiale 2025-07-11.",
-      "score": 68,
-      "risk": 74,
-      "date": "2025-07-11",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT07061418",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT05442424",
-      "name": "Keiki (Pediatric) Produce Prescription (KPRx) Program Hawaii",
-      "category": "BIOTECH",
-      "signal": "NA; stato COMPLETED. Ultimo aggiornamento ufficiale 2022-07-05.",
-      "score": 68,
-      "risk": 74,
-      "date": "2025-03-30",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT05442424",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT05039307",
-      "name": "Prevention of Type 2 Diabetes and Gestational Diabetes Among Women in Kisantu, Democratic Republic of Congo",
-      "category": "BIOTECH",
-      "signal": "NA; stato COMPLETED. Ultimo aggiornamento ufficiale 2021-09-09.",
-      "score": 68,
-      "risk": 74,
-      "date": "2024-10-16",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT05039307",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT05900453",
-      "name": "Novel Strategies for Personalized Clinical Decisions in Knee Arthroplasty",
-      "category": "BIOTECH",
-      "signal": "fase non indicata; stato COMPLETED. Ultimo aggiornamento ufficiale 2023-06-12.",
-      "score": 68,
-      "risk": 74,
-      "date": "2023-09-28",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT05900453",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT01549587",
-      "name": "Oral Hygiene and Maternity Outcomes Multicenter Study (OHMOM)",
-      "category": "BIOTECH",
-      "signal": "NA; stato COMPLETED. Ultimo aggiornamento ufficiale 2012-03-09.",
-      "score": 68,
-      "risk": 74,
-      "date": "2023-04-21",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT01549587",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "cg-trending-river",
-      "name": "River",
-      "category": "CRYPTO",
-      "signal": "Token in tendenza su CoinGecko; posizione market cap 383.",
-      "score": 68,
       "risk": 88,
       "source": "CoinGecko Trending",
-      "url": "https://www.coingecko.com/en/coins/river"
+      "url": "https://www.coingecko.com/en/coins/world-liberty-financial"
     },
     {
-      "id": "ct-NCT03654040",
-      "name": "Liver Transplantation With Tregs at UCSF",
-      "category": "BIOTECH",
-      "signal": "Studio clinico TERMINATED · sponsor National Institute of Allergy and Infectious Diseases (NIAID).",
-      "score": 68,
-      "risk": 78,
-      "date": "2018-08-31",
-      "source": "ClinicalTrials.gov",
-      "url": "https://clinicaltrials.gov/study/NCT03654040"
-    },
-    {
-      "id": "ct-NCT06196840",
-      "name": "Safety and Efficacy of LX102 Gene Therapy in Patients With Neovascular Age-related Macular Degeneration (nAMD) (VENUS)",
-      "category": "BIOTECH",
-      "signal": "Studio clinico ACTIVE_NOT_RECRUITING · sponsor Innostellar Biotherapeutics Co.,Ltd.",
-      "score": 68,
-      "risk": 78,
-      "date": "2024-01-09",
-      "source": "ClinicalTrials.gov",
-      "url": "https://clinicaltrials.gov/study/NCT06196840"
-    },
-    {
-      "id": "ct-NCT05240950",
-      "name": "Anti-CEA CAR-T Cells to Treat Colorectal Liver Metastases",
-      "category": "BIOTECH",
-      "signal": "Studio clinico RECRUITING · sponsor Changhai Hospital.",
-      "score": 68,
-      "risk": 78,
-      "date": "2022-02-15",
-      "source": "ClinicalTrials.gov",
-      "url": "https://clinicaltrials.gov/study/NCT05240950"
-    },
-    {
-      "id": "ct-NCT07441291",
-      "name": "CD19 CAR-T vs DLI for Post-HSCT MRD in Ph- ALL: A RCT",
-      "category": "BIOTECH",
-      "signal": "Studio clinico RECRUITING · sponsor Peking University People's Hospital.",
-      "score": 68,
-      "risk": 78,
-      "date": "2026-02-27",
-      "source": "ClinicalTrials.gov",
-      "url": "https://clinicaltrials.gov/study/NCT07441291"
-    },
-    {
-      "id": "ct-NCT06710288",
-      "name": "A Phase 2, Open-label, Single-arm Study Of Autologous M-CENK Adoptive Cell Therapy And N-803 (IL-15 Superagonist) In Combination With Gemcitabine In Participants With Recurrent Platinum-Resistant High-Grade Ovarian Cancer",
-      "category": "BIOTECH",
-      "signal": "Studio clinico RECRUITING · sponsor ImmunityBio, Inc..",
-      "score": 68,
-      "risk": 78,
-      "date": "2024-11-29",
-      "source": "ClinicalTrials.gov",
-      "url": "https://clinicaltrials.gov/study/NCT06710288"
-    },
-    {
-      "id": "ct-NCT06992583",
-      "name": "Targeted Anti-CEA CAR-T Immunotherapy for Advanced Lung Cancer",
-      "category": "BIOTECH",
-      "signal": "Studio clinico RECRUITING · sponsor Chongqing Precision Biotech Co., Ltd.",
-      "score": 68,
-      "risk": 78,
-      "date": "2025-05-28",
-      "source": "ClinicalTrials.gov",
-      "url": "https://clinicaltrials.gov/study/NCT06992583"
-    },
-    {
-      "id": "ct-NCT00081497",
-      "name": "A Study of the Safety and Efficacy of Fabrazyme in Patients With Fabry Disease",
-      "category": "BIOTECH",
-      "signal": "Studio clinico COMPLETED · sponsor Genzyme, a Sanofi Company.",
-      "score": 68,
-      "risk": 78,
-      "date": "2004-04-16",
-      "source": "ClinicalTrials.gov",
-      "url": "https://clinicaltrials.gov/study/NCT00081497"
-    },
-    {
-      "id": "ct-NCT07247097",
-      "name": "ELDORADO: Elranatamab Versus Daratumumab in Combination With RVd Lite for Newly Diagnosed Transplant Ineligible/Deferred Multiple Myeloma",
-      "category": "BIOTECH",
-      "signal": "Studio clinico NOT_YET_RECRUITING · sponsor Massachusetts General Hospital.",
-      "score": 68,
-      "risk": 78,
-      "date": "2025-11-25",
-      "source": "ClinicalTrials.gov",
-      "url": "https://clinicaltrials.gov/study/NCT07247097"
-    },
-    {
-      "id": "ct-NCT05699460",
-      "name": "Pre-Gene Therapy Study in Parkinson's Disease and Multiple System Atrophy",
-      "category": "BIOTECH",
-      "signal": "Studio clinico COMPLETED · sponsor AskBio Inc.",
-      "score": 68,
-      "risk": 78,
-      "date": "2023-01-26",
-      "source": "ClinicalTrials.gov",
-      "url": "https://clinicaltrials.gov/study/NCT05699460"
-    },
-    {
-      "id": "ct-NCT03602820",
-      "name": "Long-term Follow-up Study in Subjects Who Received Voretigene Neparvovec-rzyl (AAV2-hRPE65v2)",
-      "category": "BIOTECH",
-      "signal": "Studio clinico ACTIVE_NOT_RECRUITING · sponsor Genentech, Inc..",
-      "score": 68,
-      "risk": 78,
-      "date": "2018-07-27",
-      "source": "ClinicalTrials.gov",
-      "url": "https://clinicaltrials.gov/study/NCT03602820"
-    },
-    {
-      "id": "ct-NCT00383097",
-      "name": "Lmp1 and Lmp2 Specific CTLs Following Cd45 Antibody for Relapsed Ebv-Positive Hodgkin's Or Non-Hodgkin's Lymphoma",
-      "category": "BIOTECH",
-      "signal": "Studio clinico TERMINATED · sponsor Baylor College of Medicine.",
-      "score": 68,
-      "risk": 78,
-      "date": "2006-10-02",
-      "source": "ClinicalTrials.gov",
-      "url": "https://clinicaltrials.gov/study/NCT00383097"
-    },
-    {
-      "id": "ct-NCT01331018",
-      "name": "Gene Therapy for Fanconi Anemia",
-      "category": "BIOTECH",
-      "signal": "Studio clinico TERMINATED · sponsor Fred Hutchinson Cancer Center.",
-      "score": 68,
-      "risk": 78,
-      "date": "2011-04-07",
-      "source": "ClinicalTrials.gov",
-      "url": "https://clinicaltrials.gov/study/NCT01331018"
-    },
-    {
-      "id": "ct-NCT06534060",
-      "name": "MB-105 in Patients With CD5 Positive T-cell Lymphoma",
-      "category": "BIOTECH",
-      "signal": "Studio clinico RECRUITING · sponsor March Biosciences Inc.",
-      "score": 68,
-      "risk": 78,
-      "date": "2024-08-02",
-      "source": "ClinicalTrials.gov",
-      "url": "https://clinicaltrials.gov/study/NCT06534060"
-    },
-    {
-      "id": "ct-NCT05436509",
-      "name": "CD19/79b Bi-specific CAR-T Cell Therapy",
-      "category": "BIOTECH",
-      "signal": "Studio clinico TERMINATED · sponsor Shenzhen Geno-Immune Medical Institute.",
-      "score": 68,
-      "risk": 78,
-      "date": "2022-06-29",
-      "source": "ClinicalTrials.gov",
-      "url": "https://clinicaltrials.gov/study/NCT05436509"
-    },
-    {
-      "id": "ct-NCT04746599",
-      "name": "Autologous Fat Grafting in the Treatment of Critical Limb Ischaemia",
-      "category": "BIOTECH",
-      "signal": "Studio clinico UNKNOWN · sponsor Fondazione IRCCS Ca' Granda, Ospedale Maggiore Policlinico.",
-      "score": 68,
-      "risk": 78,
-      "date": "2021-02-10",
-      "source": "ClinicalTrials.gov",
-      "url": "https://clinicaltrials.gov/study/NCT04746599"
-    },
-    {
-      "id": "ct-NCT04745299",
-      "name": "Evaluation the Efficacy and Safety of Mutiple Lenzumestrocel (Neuronata-R® Inj.) Treatment in Patients With ALS",
-      "category": "BIOTECH",
-      "signal": "Studio clinico COMPLETED · sponsor Corestemchemon, Inc..",
-      "score": 68,
-      "risk": 78,
-      "date": "2021-02-09",
-      "source": "ClinicalTrials.gov",
-      "url": "https://clinicaltrials.gov/study/NCT04745299"
-    },
-    {
-      "id": "ct-NCT04120493",
-      "name": "Safety and Proof-of-Concept (POC) Study With AMT-130 in Adults With Early Manifest Huntington's Disease",
-      "category": "BIOTECH",
-      "signal": "Studio clinico ACTIVE_NOT_RECRUITING · sponsor UniQure Biopharma B.V..",
-      "score": 68,
-      "risk": 78,
-      "date": "2019-10-09",
-      "source": "ClinicalTrials.gov",
-      "url": "https://clinicaltrials.gov/study/NCT04120493"
-    },
-    {
-      "id": "ct-NCT06799247",
-      "name": "Investigating an mRNA CAR T-cell Therapy, Known as Descartes-08, as a Potential Approach to Treat Myasthenia Gravis",
-      "category": "BIOTECH",
-      "signal": "Studio clinico ACTIVE_NOT_RECRUITING · sponsor Cartesian Therapeutics.",
-      "score": 68,
-      "risk": 78,
-      "date": "2025-01-29",
-      "source": "ClinicalTrials.gov",
-      "url": "https://clinicaltrials.gov/study/NCT06799247"
-    },
-    {
-      "id": "ct-NCT01249287",
-      "name": "FMRI in Monitoring Intracerebral Stem Cell Implantation for Chronic Stroke Patients",
-      "category": "BIOTECH",
-      "signal": "Studio clinico UNKNOWN · sponsor China Medical University Hospital.",
-      "score": 68,
-      "risk": 78,
-      "date": "2010-11-29",
-      "source": "ClinicalTrials.gov",
-      "url": "https://clinicaltrials.gov/study/NCT01249287"
-    },
-    {
-      "id": "ct-NCT06056752",
-      "name": "QH103 Cell Injection for the Treatment of Relapsed/Refractory B-cell Acute Lymphoblastic Leukemia",
-      "category": "BIOTECH",
-      "signal": "Studio clinico UNKNOWN · sponsor Anhui Provincial Hospital.",
-      "score": 68,
-      "risk": 78,
-      "date": "2023-09-28",
-      "source": "ClinicalTrials.gov",
-      "url": "https://clinicaltrials.gov/study/NCT06056752"
-    },
-    {
-      "id": "cg-trending-sky",
-      "name": "Sky",
+      "id": "cg-trending-hyperliquid",
+      "name": "Hyperliquid",
       "category": "CRYPTO",
-      "signal": "Token in tendenza su CoinGecko; posizione market cap 62.",
+      "signal": "Token in tendenza su CoinGecko; posizione market cap 10.",
+      "score": 68,
+      "risk": 72,
+      "source": "CoinGecko Trending",
+      "url": "https://www.coingecko.com/en/coins/hyperliquid"
+    },
+    {
+      "id": "cg-trending-ethereum",
+      "name": "Ethereum",
+      "category": "CRYPTO",
+      "signal": "Token in tendenza su CoinGecko; posizione market cap 2.",
       "score": 67,
       "risk": 72,
       "source": "CoinGecko Trending",
-      "url": "https://www.coingecko.com/en/coins/sky"
+      "url": "https://www.coingecko.com/en/coins/ethereum"
     },
     {
-      "id": "cg-trending-tacit-token",
-      "name": "Tacit Token",
+      "id": "cg-trending-bitcoin",
+      "name": "Bitcoin",
       "category": "CRYPTO",
-      "signal": "Token in tendenza su CoinGecko; posizione market cap 695.",
+      "signal": "Token in tendenza su CoinGecko; posizione market cap 1.",
       "score": 66,
-      "risk": 88,
+      "risk": 72,
       "source": "CoinGecko Trending",
-      "url": "https://www.coingecko.com/en/coins/tacit-token"
+      "url": "https://www.coingecko.com/en/coins/bitcoin"
     },
     {
-      "id": "cg-trending-montra",
-      "name": "Montra",
+      "id": "cg-trending-bitway",
+      "name": "Bitway",
       "category": "CRYPTO",
-      "signal": "Token in tendenza su CoinGecko; posizione market cap 592.",
+      "signal": "Token in tendenza su CoinGecko; posizione market cap 37.",
       "score": 65,
+      "risk": 72,
+      "source": "CoinGecko Trending",
+      "url": "https://www.coingecko.com/en/coins/bitway"
+    },
+    {
+      "id": "cg-trending-pons",
+      "name": "Pons",
+      "category": "CRYPTO",
+      "signal": "Token in tendenza su CoinGecko; posizione market cap 287.",
+      "score": 64,
       "risk": 88,
       "source": "CoinGecko Trending",
-      "url": "https://www.coingecko.com/en/coins/montra"
+      "url": "https://www.coingecko.com/en/coins/pons"
     },
     {
-      "id": "clinical-NCT04501081",
-      "name": "Natural History of Autosomal Dominant Hearing Loss",
-      "category": "BIOTECH",
-      "signal": "fase non indicata; stato RECRUITING. Ultimo aggiornamento ufficiale 2020-08-06.",
+      "id": "sec-1163668-8-A12B-20261130-0",
+      "name": "SOUTH PLAINS FINANCIAL, INC.",
+      "category": "SEC",
+      "signal": "Deposito 8-A12B: possibile nuova quotazione, registrazione o evento societario da approfondire.",
       "score": 64,
-      "risk": 74,
-      "date": "2026-11-27",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT04501081",
-      "sourceTier": 1,
-      "verification": "primary"
+      "risk": 68,
+      "date": "20261130",
+      "source": "SEC EDGAR",
+      "url": "https://www.sec.gov/Archives/edgar/data/1163668/0001140361-26-046001.txt"
     },
     {
-      "id": "clinical-NCT07099443",
-      "name": "Determinants of the Response to BTK Degraders (BTKd) in Chronic Lymphocytic Leukemia",
-      "category": "BIOTECH",
-      "signal": "fase non indicata; stato RECRUITING. Ultimo aggiornamento ufficiale 2025-08-01.",
+      "id": "sec-1282631-8-A12B-20261130-1",
+      "name": "NETLIST INC",
+      "category": "SEC",
+      "signal": "Deposito 8-A12B: possibile nuova quotazione, registrazione o evento societario da approfondire.",
       "score": 64,
-      "risk": 74,
-      "date": "2026-11-25",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT07099443",
-      "sourceTier": 1,
-      "verification": "primary"
+      "risk": 68,
+      "date": "20261130",
+      "source": "SEC EDGAR",
+      "url": "https://www.sec.gov/Archives/edgar/data/1282631/0001104659-26-132887.txt"
     },
     {
-      "id": "clinical-NCT05713214",
-      "name": "Long-term Follow-up After Adoptive Transfer of Genetically Modified Cell Products",
-      "category": "BIOTECH",
-      "signal": "fase non indicata; stato RECRUITING. Ultimo aggiornamento ufficiale 2023-02-06.",
+      "id": "sec-1517936-8-A12B-20261130-2",
+      "name": "FIRST TRUST EXCHANGE-TRADED FUND IV",
+      "category": "SEC",
+      "signal": "Deposito 8-A12B: possibile nuova quotazione, registrazione o evento societario da approfondire.",
       "score": 64,
-      "risk": 74,
-      "date": "2026-11-20",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT05713214",
-      "sourceTier": 1,
-      "verification": "primary"
+      "risk": 68,
+      "date": "20261130",
+      "source": "SEC EDGAR",
+      "url": "https://www.sec.gov/Archives/edgar/data/1517936/0001445546-26-008996.txt"
     },
     {
-      "id": "clinical-NCT07214324",
-      "name": "Integrative Multi-omics Analysis to Predict Monoclonal Gammopathies Clinical Evolution",
-      "category": "BIOTECH",
-      "signal": "fase non indicata; stato RECRUITING. Ultimo aggiornamento ufficiale 2025-10-09.",
+      "id": "sec-1526520-8-A12B-20261130-3",
+      "name": "TripAdvisor, Inc.",
+      "category": "SEC",
+      "signal": "Deposito 8-A12B: possibile nuova quotazione, registrazione o evento societario da approfondire.",
       "score": 64,
-      "risk": 74,
-      "date": "2026-11-20",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT07214324",
-      "sourceTier": 1,
-      "verification": "primary"
+      "risk": 68,
+      "date": "20261130",
+      "source": "SEC EDGAR",
+      "url": "https://www.sec.gov/Archives/edgar/data/1526520/0001193125-26-482151.txt"
     },
     {
-      "id": "clinical-NCT07949448",
-      "name": "Chimeric Antigen-Receptor-Modified T Cells Targeting B7-H3",
-      "category": "BIOTECH",
-      "signal": "PHASE1; stato NOT_YET_RECRUITING. Ultimo aggiornamento ufficiale 2026-11-19.",
+      "id": "sec-1618627-8-A12B-20261130-5",
+      "name": "RBB Fund Trust",
+      "category": "SEC",
+      "signal": "Deposito 8-A12B: possibile nuova quotazione, registrazione o evento societario da approfondire.",
       "score": 64,
-      "risk": 74,
-      "date": "2026-11-19",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT07949448",
-      "sourceTier": 1,
-      "verification": "primary"
+      "risk": 68,
+      "date": "20261130",
+      "source": "SEC EDGAR",
+      "url": "https://www.sec.gov/Archives/edgar/data/1618627/0000894189-26-032213.txt"
     },
     {
-      "id": "clinical-NCT07436767",
-      "name": "Safety and Efficacy of KL003 Cell Injection in Severe Sickle Cell Disease",
-      "category": "BIOTECH",
-      "signal": "NA; stato SUSPENDED. Ultimo aggiornamento ufficiale 2026-02-27.",
+      "id": "sec-1882198-8-A12B-20261130-8",
+      "name": "Athena Technology Acquisition Corp. II",
+      "category": "SEC",
+      "signal": "Deposito 8-A12B: possibile nuova quotazione, registrazione o evento societario da approfondire.",
       "score": 64,
-      "risk": 74,
-      "date": "2026-11-05",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT07436767",
-      "sourceTier": 1,
-      "verification": "primary"
+      "risk": 68,
+      "date": "20261130",
+      "source": "SEC EDGAR",
+      "url": "https://www.sec.gov/Archives/edgar/data/1882198/0001213900-26-125022.txt"
     },
     {
-      "id": "clinical-NCT07916636",
-      "name": "Detection Technology of Peripheral Blood ctDNA Based on CRISPR/Cas and Gold Nanoparticles",
-      "category": "BIOTECH",
-      "signal": "fase non indicata; stato NOT_YET_RECRUITING. Ultimo aggiornamento ufficiale 2026-11-04.",
+      "id": "sec-1922446-8-A12B-20261130-9",
+      "name": "Diversified Energy Co",
+      "category": "SEC",
+      "signal": "Deposito 8-A12B: possibile nuova quotazione, registrazione o evento societario da approfondire.",
       "score": 64,
-      "risk": 74,
-      "date": "2026-11-04",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT07916636",
-      "sourceTier": 1,
-      "verification": "primary"
+      "risk": 68,
+      "date": "20261130",
+      "source": "SEC EDGAR",
+      "url": "https://www.sec.gov/Archives/edgar/data/1922446/0001140361-26-045975.txt"
     },
     {
-      "id": "clinical-NCT07619638",
-      "name": "AIM-IBD: A Microbiome-Targeted Supplement in Mild-to-Moderate Ulcerative Colitis",
-      "category": "BIOTECH",
-      "signal": "NA; stato NOT_YET_RECRUITING. Ultimo aggiornamento ufficiale 2026-06-02.",
+      "id": "sec-1970743-8-A12G-20261130-10",
+      "name": "RMX INDUSTRIES, INC.",
+      "category": "SEC",
+      "signal": "Deposito 8-A12G: possibile nuova quotazione, registrazione o evento societario da approfondire.",
       "score": 64,
-      "risk": 74,
-      "date": "2026-09-30",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT07619638",
-      "sourceTier": 1,
-      "verification": "primary"
+      "risk": 68,
+      "date": "20261130",
+      "source": "SEC EDGAR",
+      "url": "https://www.sec.gov/Archives/edgar/data/1970743/0001213900-26-125020.txt"
     },
     {
-      "id": "clinical-NCT07738393",
-      "name": "In-Person, Online, and Hybrid Healthy-Aging Education for Pre-Frailty and Frailty in Older Adults",
-      "category": "BIOTECH",
-      "signal": "NA; stato NOT_YET_RECRUITING. Ultimo aggiornamento ufficiale 2026-07-31.",
+      "id": "sec-872323-8-A12B-20261130-15",
+      "name": "HARRIS ASSOCIATES INVESTMENT TRUST",
+      "category": "SEC",
+      "signal": "Deposito 8-A12B: possibile nuova quotazione, registrazione o evento societario da approfondire.",
       "score": 64,
-      "risk": 74,
-      "date": "2026-07-31",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT07738393",
-      "sourceTier": 1,
-      "verification": "primary"
+      "risk": 68,
+      "date": "20261130",
+      "source": "SEC EDGAR",
+      "url": "https://www.sec.gov/Archives/edgar/data/872323/0001104659-26-132650.txt"
     },
     {
-      "id": "clinical-NCT07037563",
-      "name": "Developing an AI Pharmacy Chatbot for the Population of Hong Kong",
-      "category": "BIOTECH",
-      "signal": "NA; stato RECRUITING. Ultimo aggiornamento ufficiale 2025-06-25.",
+      "id": "sec-1040130-8-A12B-20261127-16",
+      "name": "PETMED EXPRESS INC",
+      "category": "SEC",
+      "signal": "Deposito 8-A12B: possibile nuova quotazione, registrazione o evento societario da approfondire.",
       "score": 64,
-      "risk": 74,
-      "date": "2025-06-25",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT07037563",
-      "sourceTier": 1,
-      "verification": "primary"
+      "risk": 68,
+      "date": "20261127",
+      "source": "SEC EDGAR",
+      "url": "https://www.sec.gov/Archives/edgar/data/1040130/0001040130-26-000081.txt"
     },
     {
-      "id": "clinical-NCT05941234",
-      "name": "Stem Cell Analysis, Omics (Including Immunomics) and Artificial Intelligence in Glioblastoma",
-      "category": "BIOTECH",
-      "signal": "NA; stato RECRUITING. Ultimo aggiornamento ufficiale 2023-07-12.",
+      "id": "sec-1976322-8-A12B-20261127-23",
+      "name": "Themes ETF Trust",
+      "category": "SEC",
+      "signal": "Deposito 8-A12B: possibile nuova quotazione, registrazione o evento societario da approfondire.",
       "score": 64,
-      "risk": 74,
-      "date": "2025-03-13",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT05941234",
-      "sourceTier": 1,
-      "verification": "primary"
+      "risk": 68,
+      "date": "20261127",
+      "source": "SEC EDGAR",
+      "url": "https://www.sec.gov/Archives/edgar/data/1976322/0001829126-26-012921.txt"
     },
     {
-      "id": "clinical-NCT06029751",
-      "name": "Dynamic Follow-up of Factors Influencing Implant Success and Models for Predicting Implant Outcomes",
-      "category": "BIOTECH",
-      "signal": "fase non indicata; stato UNKNOWN. Ultimo aggiornamento ufficiale 2023-09-08.",
+      "id": "sec-2043954-8-A12B-20261127-25",
+      "name": "REX ETF Trust",
+      "category": "SEC",
+      "signal": "Deposito 8-A12B: possibile nuova quotazione, registrazione o evento societario da approfondire.",
       "score": 64,
-      "risk": 74,
-      "date": "2024-11-19",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT06029751",
-      "sourceTier": 1,
-      "verification": "primary"
+      "risk": 68,
+      "date": "20261127",
+      "source": "SEC EDGAR",
+      "url": "https://www.sec.gov/Archives/edgar/data/2043954/0001999371-26-026373.txt"
     },
     {
-      "id": "clinical-NCT06629207",
-      "name": "Artificial Intelligence in Molecular Imaging: Predicting Parkinson's Risk in REM Sleep Behavior Disorder",
-      "category": "BIOTECH",
-      "signal": "NA; stato UNKNOWN. Ultimo aggiornamento ufficiale 2024-10-08.",
+      "id": "sec-1053507-8-A12B-20261125-29",
+      "name": "AMERICAN TOWER CORP /MA/",
+      "category": "SEC",
+      "signal": "Deposito 8-A12B: possibile nuova quotazione, registrazione o evento societario da approfondire.",
       "score": 64,
-      "risk": 74,
-      "date": "2024-11-08",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT06629207",
-      "sourceTier": 1,
-      "verification": "primary"
+      "risk": 68,
+      "date": "20261125",
+      "source": "SEC EDGAR",
+      "url": "https://www.sec.gov/Archives/edgar/data/1053507/0001053507-26-000172.txt"
     },
     {
-      "id": "clinical-NCT06331208",
-      "name": "Mechanisms of Pulmonary Vascular Dysfunction in Heart Failure",
-      "category": "BIOTECH",
-      "signal": "fase non indicata; stato RECRUITING. Ultimo aggiornamento ufficiale 2024-03-26.",
-      "score": 64,
-      "risk": 74,
-      "date": "2024-08-27",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT06331208",
-      "sourceTier": 1,
-      "verification": "primary"
+      "id": "cg-trending-pearl-2",
+      "name": "Pearl",
+      "category": "CRYPTO",
+      "signal": "Token in tendenza su CoinGecko; posizione market cap 85.",
+      "score": 63,
+      "risk": 72,
+      "source": "CoinGecko Trending",
+      "url": "https://www.coingecko.com/en/coins/pearl-2"
     },
     {
-      "id": "clinical-NCT06001528",
-      "name": "Serum and Tissue Metabolite-based Prediction of Sentinel Lymph Node Metastasis in Breast Cancer",
-      "category": "BIOTECH",
-      "signal": "fase non indicata; stato UNKNOWN. Ultimo aggiornamento ufficiale 2023-08-21.",
-      "score": 64,
-      "risk": 74,
-      "date": "2023-09-28",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT06001528",
-      "sourceTier": 1,
-      "verification": "primary"
+      "id": "cg-trending-akedo",
+      "name": "Akedo",
+      "category": "CRYPTO",
+      "signal": "Token in tendenza su CoinGecko; posizione market cap 760.",
+      "score": 62,
+      "risk": 88,
+      "source": "CoinGecko Trending",
+      "url": "https://www.coingecko.com/en/coins/akedo"
     },
     {
-      "id": "clinical-NCT05254132",
-      "name": "Artificial Intelligence for Help Non-Small Cell Lung Cancer: Measure Cancer Biology and Treatment Response Via Imaging",
-      "category": "BIOTECH",
-      "signal": "fase non indicata; stato UNKNOWN. Ultimo aggiornamento ufficiale 2022-02-24.",
-      "score": 64,
-      "risk": 74,
-      "date": "2022-02-24",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT05254132",
-      "sourceTier": 1,
-      "verification": "primary"
+      "id": "cg-trending-sui",
+      "name": "Sui",
+      "category": "CRYPTO",
+      "signal": "Token in tendenza su CoinGecko; posizione market cap 30.",
+      "score": 62,
+      "risk": 72,
+      "source": "CoinGecko Trending",
+      "url": "https://www.coingecko.com/en/coins/sui"
     },
     {
-      "id": "clinical-NCT04877899",
-      "name": "Mazankowski Alberta Heart Institute (MAHI) EchoGo Discovery 1 Protocol",
-      "category": "BIOTECH",
-      "signal": "fase non indicata; stato UNKNOWN. Ultimo aggiornamento ufficiale 2021-05-07.",
-      "score": 64,
-      "risk": 74,
-      "date": "2021-09-05",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT04877899",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT04837599",
-      "name": "Artificial Intelligence Performance in Colonoscopy in Daily Practice",
-      "category": "BIOTECH",
-      "signal": "NA; stato UNKNOWN. Ultimo aggiornamento ufficiale 2021-04-08.",
-      "score": 64,
-      "risk": 74,
-      "date": "2021-04-19",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT04837599",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT02016092",
-      "name": "Biomarker Discovery in Parkinson's Disease",
-      "category": "BIOTECH",
-      "signal": "fase non indicata; stato UNKNOWN. Ultimo aggiornamento ufficiale 2013-12-19.",
-      "score": 64,
-      "risk": 74,
-      "date": "2016-03-14",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT02016092",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT07850531",
-      "name": "Precision Nutrition for Obesity and Prediabetes Prevention in Under-supported Communities",
-      "category": "BIOTECH",
-      "signal": "NA; stato NOT_YET_RECRUITING. Ultimo aggiornamento ufficiale 2026-09-30.",
-      "score": 64,
-      "risk": 74,
-      "date": "2026-09-30",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT07850531",
-      "sourceTier": 1,
-      "verification": "primary"
-    },
-    {
-      "id": "clinical-NCT07638241",
-      "name": "Agentic AI Personalized Dietary Management Study",
-      "category": "BIOTECH",
-      "signal": "NA; stato RECRUITING. Ultimo aggiornamento ufficiale 2026-06-10.",
-      "score": 64,
-      "risk": 74,
-      "date": "2026-09-15",
-      "source": "ClinicalTrials.gov · fonte primaria",
-      "url": "https://clinicaltrials.gov/study/NCT07638241",
-      "sourceTier": 1,
-      "verification": "primary"
+      "id": "cftc-tff-2026-11-24",
+      "name": "CFTC Traders in Financial Futures",
+      "category": "POSITIONING",
+      "signal": "Campione TFF acquisito: 25 contratti recenti, open interest campione 4,871,281. Contesto di posizionamento, non segnale standalone.",
+      "score": 60,
+      "risk": 45,
+      "date": "2026-11-24T00:00:00.000",
+      "source": "CFTC Public Reporting Environment"
     }
   ],
   "warnings": [
+    "GDELT emergenti non acquisito: HTTP 429",
+    "GDELT geopolitica non acquisito: HTTP 429",
     "Le società private e i mercati non regolamentati non possono essere coperti integralmente da sole fonti gratuite.",
     "Ogni segnale emergente richiede verifica umana: il motore non esegue compravendite.",
-    "Copertura notizie primaria parziale: Fenice non usa il fallback RSS come conferma forte e riduce la fiducia dove GDELT non è disponibile. Fallback RSS attivo per: geopolitics, macro, ai, biotech, agritech."
+    "11 osservazioni di mercato stale o senza timestamp escluse dalla validazione."
   ],
   "executionPolicy": {
     "autonomousAnalysis": true,
     "autonomousTrading": false,
     "humanConfirmationRequired": true
   },
-  "newsCoverage": {
-    "checkedAt": "2026-12-01T02:05:33.585Z",
-    "themes": [
-      "geopolitics",
-      "macro",
-      "ai",
-      "biotech",
-      "agritech"
+  "foundation": {
+    "version": 4,
+    "job": "intraday",
+    "startedAt": "2026-12-01T07:57:07.930Z",
+    "completedAt": "2026-12-01T07:57:30.387Z",
+    "sourceHealth": {
+      "healthy": 6,
+      "total": 8
+    },
+    "immutableHistory": true,
+    "tradingDisabled": true,
+    "resilientMarketFallbacks": true,
+    "institutionalSourceDiversity": true,
+    "optionalSourceRecovery": {
+      "gdelt": {
+        "attempted": true,
+        "state": "parziale",
+        "successes": 1,
+        "records": 0,
+        "errors": [
+          "emerging:HTTP 429"
+        ]
+      },
+      "finra": {
+        "attempted": true,
+        "state": "operativo",
+        "records": 5
+      }
+    }
+  },
+  "marketObservations": [
+    {
+      "symbol": "ZEC",
+      "name": "Zcash",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 844.58,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "NEAR",
+      "name": "NEAR Protocol",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 3.27,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "UNI",
+      "name": "Uniswap",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 4.94,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "ADA",
+      "name": "Cardano",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 0.150243,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "AVAX",
+      "name": "Avalanche",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 6.63,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "CC",
+      "name": "Canton",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 0.076809,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "SUI",
+      "name": "Sui",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 0.678189,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "HYPE",
+      "name": "Hyperliquid",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 68.9,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "LINK",
+      "name": "Chainlink",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 9.35,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "SPY",
+      "name": "S&P 500 ETF",
+      "assetClass": "ETF",
+      "market": "USA",
+      "price": 732.92,
+      "currency": "USD",
+      "source": "Alpha Vantage",
+      "observedAt": "2026-11-30"
+    },
+    {
+      "symbol": "BCH",
+      "name": "Bitcoin Cash",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 215.55,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "DOGE",
+      "name": "Dogecoin",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 0.059231,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "XLM",
+      "name": "Stellar",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 0.124683,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "ETH",
+      "name": "Ethereum",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 1698.38,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "SOL",
+      "name": "Solana",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 73,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "LEO",
+      "name": "LEO Token",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 9.33,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "WBT",
+      "name": "WhiteBIT Coin",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 61.19,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "BTC",
+      "name": "Bitcoin",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 60554,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "BNB",
+      "name": "BNB",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 561.88,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "XRP",
+      "name": "XRP",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 0.953541,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "FIGR_HELOC",
+      "name": "Figure Heloc",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 1.045,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T06:39:43.000Z"
+    },
+    {
+      "symbol": "USDC",
+      "name": "USDC",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 0.999484,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "USDT",
+      "name": "Tether",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 0.999086,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "DAI",
+      "name": "Dai",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 0.999999,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "USDS",
+      "name": "USDS",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 0.999911,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "USDE",
+      "name": "Ethena USDe",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 0.99947,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "XAUT",
+      "name": "Tether Gold",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 3636.93,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "GRAM",
+      "name": "Gram (prev. Toncoin)",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 0.973912,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "LTC",
+      "name": "Litecoin",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 43.31,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "TRX",
+      "name": "TRON",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 0.289917,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    },
+    {
+      "symbol": "XMR",
+      "name": "Monero",
+      "assetClass": "Criptovaluta",
+      "market": "Crypto globale",
+      "price": 389.52,
+      "currency": "USD",
+      "source": "CoinGecko",
+      "observedAt": "2026-12-01T07:55:53.000Z"
+    }
+  ],
+  "marketValidationEvidence": {
+    "generatedAt": "2026-12-01T07:58:18.556Z",
+    "observations": 71,
+    "rawObservations": 82,
+    "staleEvidenceExcluded": 11,
+    "sources": [
+      "CoinGecko",
+      "Coinbase Exchange independent validation",
+      "Yahoo Finance independent validation"
     ],
-    "distinctDomains": 89,
-    "selectedArticles": 60,
-    "successfulThemes": 5,
-    "primaryThemes": 0,
-    "fallbackThemes": [
-      "geopolitics",
-      "macro",
-      "ai",
-      "biotech",
-      "agritech"
-    ],
-    "failedThemes": [],
-    "providerCircuitOpen": true,
-    "skippedPrimaryRequests": 3,
-    "fallbackPolicy": "Google News RSS è solo discovery/fallback e non vale come conferma forte o fonte primaria.",
-    "diagnostics": [
+    "checks": 22,
+    "attention": 0,
+    "divergent": 0,
+    "cryptoConflictEscalationTargets": 0,
+    "cryptoConflictEscalationRecovered": 0
+  },
+  "intelligence": {
+    "generatedAt": "2026-12-01T07:58:18.556Z",
+    "intelligenceConfidence": 93,
+    "confidenceModel": {
+      "confidence": 93,
+      "components": {
+        "activeSourceQuality": 37.2,
+        "criticalSources": 25,
+        "crossValidation": 20,
+        "sourceDiversity": 6,
+        "assetClassDiversity": 7,
+        "concentrationPenalty": 0,
+        "divergencePenalty": 0,
+        "optionalFailurePenalty": 2
+      },
+      "metrics": {
+        "activeAverageQuality": 93,
+        "criticalGreen": true,
+        "criticalHealthFresh": true,
+        "criticalHealthAgeHours": 0.02,
+        "criticalReady": 9,
+        "criticalTotal": 9,
+        "checked": 22,
+        "confirmed": 22,
+        "attention": 0,
+        "divergent": 0,
+        "weightedValidationCredit": 22,
+        "validationCreditPercent": 100,
+        "sourceCount": 3,
+        "assetClassCount": 4,
+        "concentrationPercent": 46.48
+      }
+    },
+    "sourceQuality": [
       {
-        "scope": "core",
-        "error": "GDELT emergenti non acquisito: HTTP 429"
+        "id": "fred",
+        "name": "FRED",
+        "state": "operativo",
+        "qualityScore": 100,
+        "freshnessScore": 100,
+        "coverageCount": 6
       },
       {
-        "scope": "core",
-        "error": "GDELT geopolitica non acquisito: HTTP 429"
+        "id": "sec",
+        "name": "SEC EDGAR",
+        "state": "operativo",
+        "qualityScore": 99,
+        "freshnessScore": 100,
+        "coverageCount": 5
       },
       {
-        "scope": "geopolitics",
-        "error": "geopolitics: GDELT senza articoli recenti verificabili"
+        "id": "cftc-tff",
+        "name": "CFTC Traders in Financial Futures",
+        "state": "operativo",
+        "qualityScore": 97,
+        "freshnessScore": 100,
+        "coverageCount": 3
       },
       {
-        "scope": "macro",
-        "error": "macro: HTTP 429"
+        "id": "coingecko",
+        "name": "CoinGecko",
+        "state": "operativo",
+        "qualityScore": 97,
+        "freshnessScore": 100,
+        "coverageCount": 3
       },
       {
-        "scope": "ai",
-        "error": "GDELT circuit open after provider refusal or transport failure"
+        "id": "finra-fixed-income",
+        "name": "FINRA Fixed Income API",
+        "state": "operativo",
+        "qualityScore": 97,
+        "freshnessScore": 100,
+        "coverageCount": 3
       },
       {
-        "scope": "biotech",
-        "error": "GDELT circuit open after provider refusal or transport failure"
+        "id": "bls",
+        "name": "U.S. Bureau of Labor Statistics",
+        "state": "operativo",
+        "qualityScore": 97,
+        "freshnessScore": 100,
+        "coverageCount": 3
       },
       {
-        "scope": "agritech",
-        "error": "GDELT circuit open after provider refusal or transport failure"
+        "id": "us-treasury-fiscal",
+        "name": "U.S. Treasury Fiscal Data",
+        "state": "operativo",
+        "qualityScore": 97,
+        "freshnessScore": 100,
+        "coverageCount": 3
+      },
+      {
+        "id": "ecb",
+        "name": "Banca Centrale Europea",
+        "state": "operativo",
+        "qualityScore": 96,
+        "freshnessScore": 100,
+        "coverageCount": 2
+      },
+      {
+        "id": "worldbank",
+        "name": "World Bank",
+        "state": "operativo",
+        "qualityScore": 96,
+        "freshnessScore": 100,
+        "coverageCount": 2
+      },
+      {
+        "id": "alphavantage",
+        "name": "Alpha Vantage",
+        "state": "parziale",
+        "qualityScore": 74,
+        "freshnessScore": 100,
+        "coverageCount": 7
+      },
+      {
+        "id": "gdelt",
+        "name": "GDELT",
+        "state": "parziale",
+        "qualityScore": 73,
+        "freshnessScore": 100,
+        "coverageCount": 5
+      },
+      {
+        "id": "stooq",
+        "name": "Stooq Market Data",
+        "state": "errore",
+        "qualityScore": 14,
+        "freshnessScore": 35,
+        "coverageCount": 6
       }
     ],
-    "rule": "Massimo due articoli per editore/dominio per ridurre concentrazione e bias. Errori tecnici transitori restano nei diagnostics e non vengono moltiplicati negli avvisi utente."
-  },
-  "primaryEventCoverage": {
-    "checkedAt": "2026-12-01T02:07:22.766Z",
-    "secFilings": 31,
-    "clinicalStudies": 59,
-    "trackedCompanies": [
-      "AAPL",
-      "MSFT",
-      "NVDA",
-      "AMZN",
-      "GOOGL",
-      "META",
-      "CRSP",
-      "NTLA",
-      "RXRX"
-    ],
-    "policy": "Le fonti primarie aumentano la confidenza, ma non generano ordini automatici."
-  },
-  "providerHealth": {
-    "total": 10,
-    "operational": 7,
-    "partial": 2,
-    "error": 1,
-    "unconfigured": 0,
-    "weightedCoveragePercent": 81
+    "crossSourceValidation": {
+      "checked": 22,
+      "confirmed": 22,
+      "attention": 0,
+      "divergent": 0,
+      "checks": [
+        {
+          "instrument": "AVAX:USD",
+          "sources": [
+            "CoinGecko",
+            "Yahoo Finance independent validation",
+            "Coinbase Exchange independent validation"
+          ],
+          "observations": 3,
+          "spreadPercent": 0.136,
+          "status": "confermato",
+          "confidenceCredit": 1,
+          "confirmationBandPercent": 0.5,
+          "divergenceBandPercent": 2
+        },
+        {
+          "instrument": "NEAR:USD",
+          "sources": [
+            "CoinGecko",
+            "Yahoo Finance independent validation"
+          ],
+          "observations": 2,
+          "spreadPercent": 0.125,
+          "status": "confermato",
+          "confidenceCredit": 1,
+          "confirmationBandPercent": 0.5,
+          "divergenceBandPercent": 2
+        },
+        {
+          "instrument": "HYPE:USD",
+          "sources": [
+            "CoinGecko",
+            "Coinbase Exchange independent validation"
+          ],
+          "observations": 2,
+          "spreadPercent": 0.102,
+          "status": "confermato",
+          "confidenceCredit": 1,
+          "confirmationBandPercent": 0.5,
+          "divergenceBandPercent": 2
+        },
+        {
+          "instrument": "ADA:USD",
+          "sources": [
+            "CoinGecko",
+            "Yahoo Finance independent validation",
+            "Coinbase Exchange independent validation"
+          ],
+          "observations": 3,
+          "spreadPercent": 0.084,
+          "status": "confermato",
+          "confidenceCredit": 1,
+          "confirmationBandPercent": 0.5,
+          "divergenceBandPercent": 2
+        },
+        {
+          "instrument": "BCH:USD",
+          "sources": [
+            "CoinGecko",
+            "Yahoo Finance independent validation",
+            "Coinbase Exchange independent validation"
+          ],
+          "observations": 3,
+          "spreadPercent": 0.084,
+          "status": "confermato",
+          "confidenceCredit": 1,
+          "confirmationBandPercent": 0.5,
+          "divergenceBandPercent": 2
+        },
+        {
+          "instrument": "LTC:USD",
+          "sources": [
+            "CoinGecko",
+            "Yahoo Finance independent validation"
+          ],
+          "observations": 2,
+          "spreadPercent": 0.083,
+          "status": "confermato",
+          "confidenceCredit": 1,
+          "confirmationBandPercent": 0.5,
+          "divergenceBandPercent": 2
+        },
+        {
+          "instrument": "ETH:USD",
+          "sources": [
+            "CoinGecko",
+            "Yahoo Finance independent validation",
+            "Coinbase Exchange independent validation"
+          ],
+          "observations": 3,
+          "spreadPercent": 0.068,
+          "status": "confermato",
+          "confidenceCredit": 1,
+          "confirmationBandPercent": 0.5,
+          "divergenceBandPercent": 2
+        },
+        {
+          "instrument": "ZEC:USD",
+          "sources": [
+            "CoinGecko",
+            "Yahoo Finance independent validation"
+          ],
+          "observations": 2,
+          "spreadPercent": 0.063,
+          "status": "confermato",
+          "confidenceCredit": 1,
+          "confirmationBandPercent": 0.5,
+          "divergenceBandPercent": 2
+        },
+        {
+          "instrument": "BTC:USD",
+          "sources": [
+            "CoinGecko",
+            "Yahoo Finance independent validation",
+            "Coinbase Exchange independent validation"
+          ],
+          "observations": 3,
+          "spreadPercent": 0.044,
+          "status": "confermato",
+          "confidenceCredit": 1,
+          "confirmationBandPercent": 0.5,
+          "divergenceBandPercent": 2
+        },
+        {
+          "instrument": "LINK:USD",
+          "sources": [
+            "CoinGecko",
+            "Yahoo Finance independent validation"
+          ],
+          "observations": 2,
+          "spreadPercent": 0.043,
+          "status": "confermato",
+          "confidenceCredit": 1,
+          "confirmationBandPercent": 0.5,
+          "divergenceBandPercent": 2
+        },
+        {
+          "instrument": "TRX:USD",
+          "sources": [
+            "CoinGecko",
+            "Yahoo Finance independent validation"
+          ],
+          "observations": 2,
+          "spreadPercent": 0.042,
+          "status": "confermato",
+          "confidenceCredit": 1,
+          "confirmationBandPercent": 0.5,
+          "divergenceBandPercent": 2
+        },
+        {
+          "instrument": "XRP:USD",
+          "sources": [
+            "CoinGecko",
+            "Yahoo Finance independent validation"
+          ],
+          "observations": 2,
+          "spreadPercent": 0.038,
+          "status": "confermato",
+          "confidenceCredit": 1,
+          "confirmationBandPercent": 0.5,
+          "divergenceBandPercent": 2
+        },
+        {
+          "instrument": "WBT:USD",
+          "sources": [
+            "CoinGecko",
+            "Yahoo Finance independent validation"
+          ],
+          "observations": 2,
+          "spreadPercent": 0.031,
+          "status": "confermato",
+          "confidenceCredit": 1,
+          "confirmationBandPercent": 0.5,
+          "divergenceBandPercent": 2
+        },
+        {
+          "instrument": "USDC:USD",
+          "sources": [
+            "CoinGecko",
+            "Yahoo Finance independent validation"
+          ],
+          "observations": 2,
+          "spreadPercent": 0.031,
+          "status": "confermato",
+          "confidenceCredit": 1,
+          "confirmationBandPercent": 0.5,
+          "divergenceBandPercent": 2
+        },
+        {
+          "instrument": "SOL:USD",
+          "sources": [
+            "CoinGecko",
+            "Yahoo Finance independent validation"
+          ],
+          "observations": 2,
+          "spreadPercent": 0.027,
+          "status": "confermato",
+          "confidenceCredit": 1,
+          "confirmationBandPercent": 0.5,
+          "divergenceBandPercent": 2
+        },
+        {
+          "instrument": "USDT:USD",
+          "sources": [
+            "CoinGecko",
+            "Yahoo Finance independent validation"
+          ],
+          "observations": 2,
+          "spreadPercent": 0.023,
+          "status": "confermato",
+          "confidenceCredit": 1,
+          "confirmationBandPercent": 0.5,
+          "divergenceBandPercent": 2
+        },
+        {
+          "instrument": "XLM:USD",
+          "sources": [
+            "CoinGecko",
+            "Yahoo Finance independent validation"
+          ],
+          "observations": 2,
+          "spreadPercent": 0.018,
+          "status": "confermato",
+          "confidenceCredit": 1,
+          "confirmationBandPercent": 0.5,
+          "divergenceBandPercent": 2
+        },
+        {
+          "instrument": "XAUT:USD",
+          "sources": [
+            "CoinGecko",
+            "Yahoo Finance independent validation"
+          ],
+          "observations": 2,
+          "spreadPercent": 0.018,
+          "status": "confermato",
+          "confidenceCredit": 1,
+          "confirmationBandPercent": 0.5,
+          "divergenceBandPercent": 2
+        },
+        {
+          "instrument": "XMR:USD",
+          "sources": [
+            "CoinGecko",
+            "Yahoo Finance independent validation"
+          ],
+          "observations": 2,
+          "spreadPercent": 0.018,
+          "status": "confermato",
+          "confidenceCredit": 1,
+          "confirmationBandPercent": 0.5,
+          "divergenceBandPercent": 2
+        },
+        {
+          "instrument": "BNB:USD",
+          "sources": [
+            "CoinGecko",
+            "Yahoo Finance independent validation",
+            "Coinbase Exchange independent validation"
+          ],
+          "observations": 3,
+          "spreadPercent": 0.016,
+          "status": "confermato",
+          "confidenceCredit": 1,
+          "confirmationBandPercent": 0.5,
+          "divergenceBandPercent": 2
+        },
+        {
+          "instrument": "DOGE:USD",
+          "sources": [
+            "CoinGecko",
+            "Yahoo Finance independent validation",
+            "Coinbase Exchange independent validation"
+          ],
+          "observations": 3,
+          "spreadPercent": 0.015,
+          "status": "confermato",
+          "confidenceCredit": 1,
+          "confirmationBandPercent": 0.5,
+          "divergenceBandPercent": 2
+        },
+        {
+          "instrument": "GRAM:USD",
+          "sources": [
+            "CoinGecko",
+            "Yahoo Finance independent validation"
+          ],
+          "observations": 2,
+          "spreadPercent": 0.014,
+          "status": "confermato",
+          "confidenceCredit": 1,
+          "confirmationBandPercent": 0.5,
+          "divergenceBandPercent": 2
+        }
+      ],
+      "evidenceObservations": 71,
+      "rawEvidenceObservations": 82,
+      "staleEvidenceExcluded": 11,
+      "validationSources": [
+        "CoinGecko",
+        "Coinbase Exchange independent validation",
+        "Yahoo Finance independent validation"
+      ],
+      "cryptoConflictEscalation": {
+        "targets": [],
+        "additionalVenueObservations": 0
+      }
+    },
+    "coverage": {
+      "instruments": 42,
+      "marketObservations": 71,
+      "marketSources": 3,
+      "assetClasses": [
+        "Criptovaluta",
+        "ETF",
+        "Materie prime",
+        "Obbligazioni"
+      ],
+      "sourceConcentrationPercent": 46
+    },
+    "policy": {
+      "institutionalSourcesFirst": true,
+      "crossSourceValidationRequired": true,
+      "singleSourceSignalsCapped": true,
+      "autonomousTrading": false,
+      "validationOnlyObservationsDoNotCreateTradeSignals": true,
+      "confidenceFailsClosedWithoutCriticalSourceGreen": true,
+      "criticalHealthFreshnessRequiredHours": 24,
+      "validationEvidenceFreshnessHours": {
+        "crypto": 4,
+        "traditional": 96
+      },
+      "unknownTimestampEvidenceExcluded": true,
+      "boundedExternalValidationConcurrency": 8,
+      "twoSourceCryptoDivergenceEscalatesToIndependentVenues": true,
+      "multiSourceOutlierRequiresStrictMajorityConsensus": true,
+      "divergenceThresholdPercentUnchanged": 2,
+      "confirmationBandPercentUnchanged": 0.5
+    }
   }
 }
