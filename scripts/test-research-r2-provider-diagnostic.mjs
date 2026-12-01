@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {runResearchR2ProviderDiagnostic} from './run-research-r2-provider-diagnostic.mjs';
 import {createResearchR2Transport} from '../lib/intelligence/research-snapshot-r2-shadow.mjs';
@@ -34,4 +35,14 @@ const normal=createResearchR2Transport(env), diagnostic=createResearchR2Transpor
 await assert.rejects(()=>normal({method:'GET',key:'research-snapshots/v1/diagnostics/'+id+'.json'}),/KEY_INVALID/);
 await assert.rejects(()=>diagnostic({method:'GET',key:'research-snapshots/v1/shadow/foundation/latest.json'}),/DIAGNOSTIC_KEY_REQUIRED/);
 await assert.rejects(()=>diagnostic({method:'DELETE',key:'research-snapshots/v1/diagnostics/'+id+'.json'}),/REQUEST_INVALID/);
+// Guard against reintroducing a commit-message trigger or push execution.
+const workflow=readFileSync(new URL('../.github/workflows/terminal-research-safety.yml',import.meta.url),'utf8');
+const probe=workflow.split('\n  real-research-r2-probe:\n')[1];
+assert.ok(probe,'real probe job required');
+const gate=probe.split('    runs-on:')[0];
+assert.match(gate,/github\.ref == 'refs\/heads\/main'/);
+assert.match(gate,/github\.event_name == 'workflow_dispatch' && inputs\.research_r2_probe == true/);
+assert.doesNotMatch(gate,/head_commit|github\.event_name == 'push'|\|\|/);
+const runner=readFileSync(new URL('./run-research-r2-provider-diagnostic.mjs',import.meta.url),'utf8');
+assert.match(runner,/env\.GITHUB_EVENT_NAME!=='workflow_dispatch'/);
 console.log('PASS synthetic Research R2 provider diagnostic; no provider or PAPER evidence');
