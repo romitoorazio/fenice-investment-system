@@ -231,3 +231,67 @@ jobs:
           github.event.workflow_run.head_branch == 'main' &&
           github.event.workflow_run.head_repository.full_name == github.repository
         run: echo "Scheduled Foundation Terminal publication completed; this is not market proof."
+
+  # A legacy write failure must not turn a verified research snapshot into
+  # PAPER provenance or make the ordinary Terminal writer run on failure.
+  research-shadow-after-legacy-failure:
+    if: >-
+      vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true' &&
+      vars.FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED == 'true' &&
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.name == 'Fenice Foundation' &&
+      github.event.workflow_run.event == 'schedule' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      FENICE_RESEARCH_FAILED_LEGACY_SHADOW: 'true'
+      FENICE_RESEARCH_SHADOW_ENABLED: 'true'
+      FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED: 'true'
+    steps:
+      - name: Checkout trusted workflow commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm install --no-audit --no-fund --package-lock=false
+      - name: Authenticate failed legacy-only attempt and stage exact Foundation R2 bytes
+        id: recovery_input
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          R2_RESEARCH_ENDPOINT: ${{ secrets.R2_RESEARCH_ENDPOINT }}
+          R2_RESEARCH_BUCKET_NAME: ${{ secrets.R2_RESEARCH_BUCKET_NAME }}
+          R2_RESEARCH_ACCESS_KEY_ID: ${{ secrets.R2_RESEARCH_ACCESS_KEY_ID }}
+          R2_RESEARCH_SECRET_ACCESS_KEY: ${{ secrets.R2_RESEARCH_SECRET_ACCESS_KEY }}
+        run: node scripts/stage-research-foundation-input.mjs
+      - name: Build research-only Terminal from verified Foundation
+        env:
+          FENICE_RESEARCH_FOUNDATION_INPUT_REQUIRED: 'true'
+          FENICE_RESEARCH_FOUNDATION_DIGEST: ${{ steps.recovery_input.outputs.digest }}
+          FENICE_RESEARCH_FOUNDATION_INPUT: ${{ steps.recovery_input.outputs.path }}
+        run: npm run terminal
+      - name: Validate terminal report and guardrails
+        run: |
+          node -e "const fs=require('fs');const t=JSON.parse(fs.readFileSync('data/terminal-intelligence.json'));if(!Array.isArray(t.assets)||!Array.isArray(t.portfolio)||!Number.isFinite(t.coveragePercent)||!Number.isFinite(t.dataQuality)||!t.source)process.exit(1);if(t.assetCount<10||t.coveragePercent<50)process.exit(1);if(!t.allocationCheck?.valid||Math.abs(t.allocationCheck.totalPercent-100)>.2)process.exit(1);if(t.guardrails?.violations?.length)process.exit(1);for(const a of t.assets){if(!a.technical||!a.technical.freshness||!Number.isFinite(a.unifiedScore)||!Number.isFinite(a.riskScore)||!Array.isArray(a.technical.strategies))process.exit(1);if(['ATTENDI','EVITA'].includes(a.decision)&&a.targetWeightPercent>0)process.exit(1)};console.log('Terminal assets:',t.assetCount,'coverage',t.coveragePercent,'quality',t.dataQuality,'score',t.averageUnifiedScore,'freshness',t.freshnessStatus,'invested',t.allocationCheck.investedPercent,'reserve',t.allocationCheck.reservePercent)"
+          node -e "const fs=require('fs');const a=JSON.parse(fs.readFileSync('data/terminal-alerts.json'));const s=JSON.parse(fs.readFileSync('data/terminal-state.json'));if(!Array.isArray(a.alerts)||!s.assets)process.exit(1);console.log('Alerts stored:',a.alerts.length,'state assets:',Object.keys(s.assets).length)"
+          node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('data/investment-committee.json'));if(!Array.isArray(c.topDecisions)||!Array.isArray(c.allDecisions)||!Number.isFinite(c.dataQuality)||!c.executionGate||!c.goal)process.exit(1);for(const d of c.allDecisions){if(!Number.isFinite(d.committeeScore)||!Number.isFinite(d.confidence)||!Number.isFinite(d.riskScore)||!d.scorecard||!d.entryPlan||!Array.isArray(d.bearCase)||!Array.isArray(d.invalidation))process.exit(1)};if(c.executionGate==='BLOCCATO'&&c.proposedFirstTrancheEuro>0)process.exit(1);console.log('Committee:',c.candidateCount,'BUY',c.buyCandidateCount,'gate',c.executionGate,'quality',c.dataQuality,'tranche',c.proposedFirstTrancheEuro)"
+          node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('data/calibration-analysis.json'));if(!c.horizons?.['7d']||!c.horizons?.['30d']||!c.horizons?.['90d'])process.exit(1);if(c.policy?.confidenceCanOnlyBeReducedByCalibration!==true||c.policy?.liveTradingAllowed!==false)process.exit(1);for(const h of Object.values(c.horizons)){if(!['INSUFFICIENT','CALIBRATED','WATCH','POOR'].includes(h.state))process.exit(1);if(!Number.isFinite(h.sampleSize)||!Number.isFinite(h.confidenceMultiplier)||h.confidenceMultiplier>1)process.exit(1)};console.log('Calibration 7d:',c.horizons['7d'].state,c.horizons['7d'].sampleSize,'30d:',c.horizons['30d'].state,c.horizons['30d'].sampleSize)"
+
+      - name: Publish isolated Terminal recovery shadow with consumption proof
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          R2_RESEARCH_ENDPOINT: ${{ secrets.R2_RESEARCH_ENDPOINT }}
+          R2_RESEARCH_BUCKET_NAME: ${{ secrets.R2_RESEARCH_BUCKET_NAME }}
+          R2_RESEARCH_ACCESS_KEY_ID: ${{ secrets.R2_RESEARCH_ACCESS_KEY_ID }}
+          R2_RESEARCH_SECRET_ACCESS_KEY: ${{ secrets.R2_RESEARCH_SECRET_ACCESS_KEY }}
+          FENICE_RESEARCH_FOUNDATION_INPUT_REQUIRED: 'true'
+          FENICE_RESEARCH_FOUNDATION_DIGEST: ${{ steps.recovery_input.outputs.digest }}
+        run: node scripts/run-research-shadow-publication.mjs terminal
