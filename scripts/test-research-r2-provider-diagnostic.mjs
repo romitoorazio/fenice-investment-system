@@ -31,6 +31,23 @@ await assert.rejects(()=>runResearchR2ProviderDiagnostic({request:async()=>({sta
 await assert.rejects(()=>runResearchR2ProviderDiagnostic({request:async()=>({status:404}),id:'../../paper'}),/INPUT/);
 assert.throws(()=>createResearchR2Transport({},{allowDiagnosticProbe:true}),/CONFIG_REQUIRED/);
 const env={R2_RESEARCH_ENDPOINT:'https://'+'a'.repeat(32)+'.r2.cloudflarestorage.com',R2_RESEARCH_BUCKET_NAME:'fenice-research-test',R2_RESEARCH_ACCESS_KEY_ID:'fixture-access',R2_RESEARCH_SECRET_ACCESS_KEY:'fixture-secret'};
+// Fixed diagnostic codes distinguish invalid fields without disclosing their values.
+for(const [override,code] of [
+  [{R2_RESEARCH_ENDPOINT:'http://'+ 'a'.repeat(32)+'.r2.cloudflarestorage.com'},'ENDPOINT_PROTOCOL'],
+  [{R2_RESEARCH_ENDPOINT:'https://example.invalid'},'ENDPOINT_HOST'],
+  [{R2_RESEARCH_ENDPOINT:env.R2_RESEARCH_ENDPOINT+'/fenice-research'},'ENDPOINT_COMPONENTS'],
+  [{R2_RESEARCH_ENDPOINT:env.R2_RESEARCH_ENDPOINT+'?x=fixture'},'ENDPOINT_COMPONENTS'],
+  [{R2_RESEARCH_BUCKET_NAME:'fenice-research '},'BUCKET'],
+  [{R2_RESEARCH_ACCESS_KEY_ID:' '},'ACCESS_KEY'],
+  [{R2_RESEARCH_SECRET_ACCESS_KEY:''},'SECRET_KEY'],
+  [{R2_ACCESS_KEY_ID:env.R2_RESEARCH_ACCESS_KEY_ID},'SHARED_CREDENTIAL'],
+  [{R2_BACKUP_SECRET_ACCESS_KEY:env.R2_RESEARCH_SECRET_ACCESS_KEY},'SHARED_CREDENTIAL'],
+]){
+  for(const allowDiagnosticProbe of [false,true]){
+    assert.throws(()=>createResearchR2Transport({...env,...override},{allowDiagnosticProbe}),
+      error=>error.message==='RESEARCH_R2_CONFIG_ISOLATION_REQUIRED_'+code);
+  }
+}
 const normal=createResearchR2Transport(env), diagnostic=createResearchR2Transport(env,{allowDiagnosticProbe:true});
 await assert.rejects(()=>normal({method:'GET',key:'research-snapshots/v1/diagnostics/'+id+'.json'}),/KEY_INVALID/);
 await assert.rejects(()=>diagnostic({method:'GET',key:'research-snapshots/v1/shadow/foundation/latest.json'}),/DIAGNOSTIC_KEY_REQUIRED/);
