@@ -20,6 +20,8 @@ jobs:
           node-version: 22
       - name: Research snapshot integrity and PAPER isolation regression
         run: node scripts/test-research-snapshot-contract.mjs
+      - name: Verified Foundation consumption and fail-closed provenance
+        run: node scripts/test-research-foundation-consumer.mjs
       - name: Verify free issuer LEI source discovery cannot fake fundamental ratios
         run: node scripts/test-one-global-esef-discovery.mjs
       - name: Verify IFRS source facts have exact entity, period, currency and context
