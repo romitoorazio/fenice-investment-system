@@ -128,6 +128,37 @@ assert.deepEqual(scanOneGlobalEuDualVenueReports({...batchInput,symbols:['BAMI',
   'Reuse only validated file bytes and preserve independent proofs and listing order');
 assert.deepEqual(scanOneGlobalEuDualVenueReports({...batchInput,euronextRaw:Buffer.from('invalid'),
   symbols:['ENEL','BAMI']}),[]);
+// The batched scan must exactly equal the single-listing validators, not
+// hide invalid rows or lose duplicates/order. All prices are synthetic.
+{
+  const catalog=Object.values(ONE_GLOBAL_R2_MILAN_INSTRUMENTS);
+  const allPrimary=Buffer.from(csv.split('\n').slice(0,2).join('\n')+'\n'
+    +catalog.map(x=>csv.split('\n').slice(2).join('\n').replaceAll(isin,x.isin)).join(''));
+  const allSecondary=Buffer.from(catalog.map(x=>cboeCsv().replaceAll(isin,x.isin)).join(''));
+  const full={...batchInput,euronextRaw:allPrimary,cboeRaw:allSecondary};
+  const symbols=catalog.map(x=>x.symbol).reverse();
+  assert.deepEqual(scanOneGlobalEuDualVenueReports({...full,symbols}),
+    symbols.map(symbol=>buildOneGlobalEuDualVenueReport({...full,symbol})));
+  const duplicateSymbols=['ENEL','BAMI','ENEL','SPM','UNKNOWN'];
+  assert.deepEqual(scanOneGlobalEuDualVenueReports({...full,symbols:duplicateSymbols}),
+    duplicateSymbols.filter(symbol=>symbol!=='UNKNOWN').map(symbol=>buildOneGlobalEuDualVenueReport({...full,symbol})));
+  // A malformed line can mention a valid ISIN in a non-identity field.
+  // Reject only affected names, never the unrelated market candidates.
+  for(const source of ['euronextRaw','cboeRaw']){
+    const bad={...full,[source]:Buffer.concat([full[source],Buffer.from('bad,'+isin+','+isin+'\n')])};
+    assert.throws(()=>buildOneGlobalEuDualVenueReport({...bad,symbol:'ENEL'}),/ROW_SHAPE_INVALID/);
+    assert.deepEqual(scanOneGlobalEuDualVenueReports({...bad,symbols:['ENEL','BAMI']}),
+      [buildOneGlobalEuDualVenueReport({...bad,symbol:'BAMI'})]);
+  }
+  // Retain repeated actual lines; duplicate mentions within one row must
+  // not double-count. Unrelated garbage remains irrelevant to each listing.
+  const repeated=euronextRow({tradeAt:'2026-11-13T16:29:59.000000Z',price:'9.9600000',quantity:1,id:isin});
+  const repeats={...full,euronextRaw:Buffer.concat([full.euronextRaw,Buffer.from(repeated+'\n'+repeated+'\nunknown malformed row\n')])};
+  assert.deepEqual(scanOneGlobalEuDualVenueReports({...repeats,symbols:['ENEL','BAMI']}),
+    ['ENEL','BAMI'].map(symbol=>buildOneGlobalEuDualVenueReport({...repeats,symbol})));
+  assert.deepEqual(scanOneGlobalEuDualVenueReports({...full,cboeRaw:Buffer.concat([allSecondary,Buffer.from([0xff])]),symbols:['ENEL']}),[]);
+  console.log('PASS synthetic 30-listing indexed batch parity, repeated mentions/rows, malformed row isolation, invalid UTF-8 rejection.');
+}
 // Regression: additional official Milan identities reuse the SAME unchanged
 // dual-venue parser and never become signals from the radar by themselves.
 // Synthetic observations are not license/owner/session evidence.
