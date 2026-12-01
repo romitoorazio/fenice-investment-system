@@ -5,12 +5,16 @@ import {newOneGlobalEodPaperLedger,recordOneGlobalEodSignal,
 import {findOneGlobalPrivateClosedRoundTrips,auditOneGlobalLatestPrivateRoundTrip}
   from '../lib/trading/one-global-private-roundtrip-audit.mjs';
 import {oneGlobalMilanForensicName} from '../lib/trading/one-global-private-forensic-audit.mjs';
-import {ONE_GLOBAL_MILAN_INSTRUMENTS} from '../lib/market/one-global-eu-delayed-eod.mjs';
+import {ONE_GLOBAL_R2_MILAN_INSTRUMENTS} from '../lib/market/one-global-eu-delayed-eod.mjs';
 import {readFileSync} from 'node:fs';
 
 const expectedTitles={ENEL:'Enel',BAMI:'Banco BPM',UCG:'UniCredit',
-  ENI:'Eni',ISP:'Intesa Sanpaolo',TRN:'Terna'};
-assert.deepEqual(Object.keys(ONE_GLOBAL_MILAN_INSTRUMENTS).sort(),
+  ENI:'Eni',ISP:'Intesa Sanpaolo',TRN:'Terna',
+  A2A:'A2A',ACE:'Acea',BGN:'Banca Generali',BMED:'Banca Mediolanum',
+  BMPS:'Banca Monte dei Paschi di Siena',FBK:'FinecoBank',G:'Generali',HER:'Hera',
+  PST:'Poste Italiane',PRY:'Prysmian',REC:'Recordati',SRG:'Snam',
+};
+assert.deepEqual(Object.keys(ONE_GLOBAL_R2_MILAN_INSTRUMENTS).sort(),
   Object.keys(expectedTitles).sort(),'forensic titles cover every configured Milan security');
 for(const [symbol,name] of Object.entries(expectedTitles))
   assert.equal(oneGlobalMilanForensicName(symbol),name);
