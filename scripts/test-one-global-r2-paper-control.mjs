@@ -47,9 +47,12 @@ const euResult=await runAuthorizedR2PaperCycle({storage,clock,run:async()=>({
 })});
 assert.deepEqual(euResult.euDiagnostic,euDiagnostic);
 assert.deepEqual(validateR2PublicCycleSummary(euResult),euResult);
+const expanded={...euResult,euDiagnostic:{...euDiagnostic,sourcePairsAttempted:18,validatedCandidatePairs:18,agreedCandidatePairs:18}};
+assert.deepEqual(validateR2PublicCycleSummary(expanded),expanded);
+assert.throws(()=>validateR2PublicCycleSummary({...expanded,euDiagnostic:{...expanded.euDiagnostic,validatedCandidatePairs:19}}));
 assert.equal(Object.hasOwn(euResult.euDiagnostic,'privateContext'),false);
 assert.throws(()=>validateR2PublicCycleSummary({...euResult,euDiagnostic:{state:'UNTRUSTED'}}));
-assert.throws(()=>validateR2PublicCycleSummary({...euResult,euDiagnostic:{...euDiagnostic,sourcePairsAttempted:7}}));
+assert.throws(()=>validateR2PublicCycleSummary({...euResult,euDiagnostic:{...euDiagnostic,sourcePairsAttempted:19}}));
 assert.throws(()=>validateR2PublicCycleSummary({...euResult,euDiagnostic:{...euDiagnostic,agreedCandidatePairs:1,eligibleBuyCandidates:2}}));
 // Reject impossible public totals and state/counter contradictions.
 for(const invalid of [
