@@ -131,3 +131,26 @@ test("maps data candidates without treating same basenames as exact runtime cons
   assert.equal(dynamic.context,"fixture-or-diagnostic");
   assert.equal(dynamic.dynamicPathReview,true);
 });
+
+
+test("flags flow-style content write permissions at workflow or job level", () => {
+  for (const permissions of [
+    "permissions: { contents: write }",
+    "  permissions: { issues: read, contents: write }",
+    "  permissions: { 'contents': 'write', issues: read }",
+    "permissions: {\n  contents: write,\n  issues: read\n}",
+    'permissions: "write-all"',
+  ]) {
+    const row = classifyWorkflowText(permissions + "\nsteps:\n  - uses: actions/github-script@v7");
+    assert.equal(row.contentsWrite, true, permissions);
+    assert.equal(assessCompatibility([row]).staticYamlBlockersAbsent, false, permissions);
+  }
+  for (const permissions of [
+    "permissions: { contents: read }",
+    "permissions: { issues: write, contents: read }",
+    "permissions: {}",
+    "# permissions: { contents: write }",
+  ]) {
+    assert.equal(classifyWorkflowText(permissions).contentsWrite, false, permissions);
+  }
+});
