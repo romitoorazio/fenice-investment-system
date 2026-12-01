@@ -53,6 +53,27 @@ assert.match(workflow,/github\.event_name == 'workflow_dispatch' && inputs\.jour
 assert.match(workflow,/node scripts\/invoke-one-global-private-status\.mjs/);
 const archivedJob=workflow.split('\n  cloud-original-private-signal-cycle:\n')[1]?.split('\n  cloud-asx-cba-next-session:\n')[0];
 assert(archivedJob);
+// Pin the entire executable job, not just selected commands. New actions,
+// inputs, permissions, environment overrides or steps require explicit review.
+assert.equal(archivedJob.split('\n').filter(line=>line.trim()&&!line.trimStart().startsWith('#')).join('\n'),[
+  "    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.journal_status_read_only == true",
+  '    permissions:',
+  '      contents: read',
+  '      id-token: write',
+  '    runs-on: ubuntu-latest',
+  '    timeout-minutes: 5',
+  '    steps:',
+  '      - name: Checkout trusted main without persisted credentials',
+  '        uses: actions/checkout@v5',
+  '        with:',
+  '          ref: main',
+  '          persist-credentials: false',
+  '      - uses: actions/setup-node@v6',
+  '        with:',
+  '          node-version: "22"',
+  '      - name: Inspect original journal from trusted OIDC (strictly read-only)',
+  '        run: node scripts/invoke-one-global-private-status.mjs',
+].join('\n'));
 assert.match(archivedJob,/^    if: github\.ref == 'refs\/heads\/main' && github\.event_name == 'workflow_dispatch' && inputs\.journal_status_read_only == true$/m);
 assert.deepEqual([...archivedJob.matchAll(/^[ \t]+run:[ \t]*(.*)$/gm)].map(([,command])=>command.trim()),['node scripts/invoke-one-global-private-status.mjs']);
 assert.doesNotMatch(archivedJob,/invoke-one-global-cloud-signal-cycle|FENICE_R2_PROSPECTIVE_ENABLED|continue-on-error|github\.event\.workflow_run|needs:/);
