@@ -46,7 +46,7 @@ async function main(){
   const checkout=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
   if(env.FENICE_RESEARCH_R2_DIAGNOSTIC_RUN!=='true'||env.GITHUB_ACTIONS!=='true'||
     env.GITHUB_REPOSITORY!=='romitoorazio/fenice-investment-system'||env.GITHUB_REF!=='refs/heads/main'||
-    !['push','workflow_dispatch'].includes(env.GITHUB_EVENT_NAME)||checkout!==env.GITHUB_SHA||
+    env.GITHUB_EVENT_NAME!=='workflow_dispatch'||checkout!==env.GITHUB_SHA||
     !/^[a-f0-9]{40}$/.test(checkout))fail('UNTRUSTED_RUNNER');
   const request=createResearchR2Transport(env,{allowDiagnosticProbe:true});
   console.log(JSON.stringify(await runResearchR2ProviderDiagnostic({request})));
