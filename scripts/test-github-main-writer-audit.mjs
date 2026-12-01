@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  classifyWorkflowText, inventoryWorkflows, assessCompatibility,
+  classifyWorkflowText, inventoryWorkflows, assessCompatibility, inspectInvokedScripts,
 } from "./audit-github-main-writers.mjs";
 
 test("identifies direct main pushes, including refs/heads/main", () => {
@@ -72,4 +72,31 @@ test("flags indirect writes and write-all without explicit git commands", () => 
   assert.equal(report.requiresManualReview.length, 2);
   assert.equal(report.staticYamlBlockersAbsent, false);
   assert.equal(report.rulesetReady, false);
+});
+
+
+test("traces workflow npm aliases, nested script candidates and missing references", () => {
+  const sources = {
+    "scripts/publish.mjs": 'writeFile("data/report.json", body);\nconst command = "git push origin HEAD:main";',
+    "scripts/chain.sh": "node scripts/publish.mjs\nnode scripts/missing.mjs",
+  };
+  const result = inspectInvokedScripts("run: npm run terminal", {
+    npmScripts: {terminal:"npm run nested && bash scripts/chain.sh", nested:"node scripts/publish.mjs && npm run terminal"},
+    read: path => { if (!(path in sources)) throw Error("missing"); return sources[path]; },
+  });
+  assert.deepEqual(result.scripts.map(s=>s.path), ["scripts/chain.sh","scripts/publish.mjs"]);
+  assert.deepEqual(result.scripts[1].writeLines, [2]);
+  assert.deepEqual(result.scripts[1].dataLines, [1]);
+  assert.deepEqual(result.unresolved, ["scripts/missing.mjs"]);
+  const row = {...classifyWorkflowText("run: npm run terminal"), invoked:result};
+  const report = assessCompatibility([row]);
+  assert.equal(report.staticYamlBlockersAbsent,false);
+  assert.equal(report.rulesetReady,false);
+  assert.equal(report.invokedScriptCandidates.length,1);
+});
+
+test("missing npm alias remains unresolved rather than declaring compatibility", () => {
+  const invoked = inspectInvokedScripts("run: npm run absent", {read:()=>{throw Error("unexpected")}});
+  assert.deepEqual(invoked.unresolved, ["npm:absent"]);
+  assert.equal(assessCompatibility([{...classifyWorkflowText("run: npm run absent"),invoked}]).staticYamlBlockersAbsent,false);
 });
