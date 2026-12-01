@@ -1,6 +1,7 @@
-/** Safety contract: retries only via the pre-existing trusted ONE GLOBAL cloud writer. */
+/** Safety contract: R2 retries on trusted origins; historical Blob explicitly read-only. */
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {isLegacyWorldAiResearchWindow,isWorldAiResearchWeekday,worldAiResearchSlot} from '../lib/ai/fenice-world-ai-slots.mts';
 import {newOneGlobalEodPaperLedger} from '../lib/trading/one-global-eod-paper.mjs';
 import {planPrivateEodSignalCycle} from '../lib/trading/one-global-private-eod-autopilot.mjs';
 
@@ -8,9 +9,68 @@ const workflow=readFileSync('.github/workflows/one-global-eod-private-paper.yml'
 const research=readFileSync('.github/workflows/world-v7-eod-research.yml','utf8');
 const worldCollection=readFileSync('.github/workflows/world-market-collection.yml','utf8');
 const trigger=workflow.split('\njobs:\n')[0];
+const aiJob=workflow.split('\n  cloud-world-ai-research:\n')[1]?.split('\n  cloud-ai-budget-preflight:\n')[0];
+assert(aiJob,'scheduled AI job must exist');
+for(const trust of [
+  "github.ref == 'refs/heads/main'",
+  "github.event.workflow_run.name == 'Fenice Foundation'",
+  "github.event.workflow_run.event == 'schedule'",
+  "github.event.workflow_run.conclusion == 'success'",
+  "github.event.workflow_run.head_branch == 'main'",
+  "github.event.workflow_run.head_repository.full_name == github.repository",
+  "steps.ai_recovery.outputs.should_invoke == 'true'",
+])assert(aiJob.includes(trust),'Missing AI recovery gate: '+trust);
+assert.match(aiJob,/const shouldInvoke = isWorldAiResearchWeekday\(now\) &&\s*\(worldAiResearchSlot\(now\) !== null \|\| isLegacyWorldAiResearchWindow\(now\)\)/);
+assert.match(aiJob,/FENICE_R2_AI_RESEARCH_ONLY: "true"/);
+assert.doesNotMatch(aiJob,/FENICE_R2_PROSPECTIVE_ENABLED|secrets\.|DIRECTA/);
+
+// Foundation completed at 18:26:59 CET on 30 Nov. The only delivered AI
+// cron started at 20:29:22 CET. Reuse the former without widening AI slots.
+const scheduledFoundationCompletion=Date.parse('2026-11-30T17:26:59Z');
+const delayedAiCron=Date.parse('2026-11-30T19:29:22Z');
+assert.equal(worldAiResearchSlot(scheduledFoundationCompletion)?.id,'1745');
+assert.equal(worldAiResearchSlot(delayedAiCron),null);
+assert.equal(isLegacyWorldAiResearchWindow(delayedAiCron),false);
+assert.equal(isWorldAiResearchWeekday(scheduledFoundationCompletion),true);
+assert.equal(isWorldAiResearchWeekday(Date.parse('2026-11-29T17:26:59Z')),false);
 const originalJob=workflow.split('\n  cloud-original-private-signal-cycle:\n')[1]
   ?.split(/\n  (?:cloud-|safe-)[a-z-]+:\n/)[0];
-assert(originalJob,'trusted original cloud cycle job must exist');
+assert(originalJob,'trusted original read-only job must exist');
+const r2Job=workflow.split('\n  cloud-r2-prospective-paper:\n')[1]?.split('\n  cloud-original-private-signal-cycle:\n')[0];
+assert(r2Job,'R2 must report a distinct job result');
+assert.match(r2Job,/FENICE_R2_PROSPECTIVE_ENABLED: "true"/);
+assert.match(r2Job,/steps\.ci_recovery\.outputs\.should_invoke == 'true'/);
+assert.match(r2Job,/scripts\/check-one-global-hourly-ci-recovery\.mjs/);
+assert.match(r2Job,/id-token: write/);
+assert(r2Job.includes("if: github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Fenice World Terminal'"));
+assert(r2Job.includes('actions/runs/$TERMINAL_RUN_ID/jobs?filter=latest'));
+assert(r2Job.includes('select(.name == "terminal" and .conclusion == "success")'));
+assert(r2Job.includes('select(.conclusion == "success") | .name'));
+assert(r2Job.includes('($steps | index("Commit terminal intelligence without touching PAPER state") != null) and'));
+assert(r2Job.includes('($steps | index("Confirm scheduled Foundation Terminal publication for PAPER") != null)'));
+assert(r2Job.includes('echo "verified=$verified" >> "$GITHUB_OUTPUT"'));
+assert(r2Job.includes('[[ "$verified" == true || "$verified" == false ]]'));
+assert.doesNotMatch(originalJob,/Fenice World Terminal/);
+assert.match(r2Job,/github\.ref == 'refs\/heads\/main'/);
+for(const trustedGate of [
+  "github.event_name == 'schedule'",
+  "github.event_name == 'workflow_dispatch'",
+  "github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'",
+  "github.event.workflow_run.head_branch == 'main'",
+  "github.event.workflow_run.head_repository.full_name == github.repository",
+  "github.event.workflow_run.name == 'Fenice Production Deploy'",
+  "github.event.workflow_run.name == 'Fenice World V7 EOD Research'",
+  "github.event.workflow_run.name == 'Fenice Production CI'",
+  "github.event.workflow_run.name == 'Fenice Foundation'",
+  "github.event.workflow_run.name == 'Fenice ONE GLOBAL — Unified PAPER Evidence'",
+  "github.event.workflow_run.name == 'Fenice World Market Collection'",
+  "github.event.workflow_run.event == 'schedule'"
+])assert(r2Job.includes(trustedGate),'Missing R2 trust gate: '+trustedGate);
+assert.doesNotMatch(r2Job,/secrets\.|DIRECTA|continue-on-error/);
+assert.match(originalJob,/^    if: github\.ref == 'refs\/heads\/main' && github\.event_name == 'workflow_dispatch' && inputs\.journal_status_read_only == true$/m);
+assert.deepEqual([...originalJob.matchAll(/^[ \t]+run:[ \t]*(.*)$/gm)].map(([,command])=>command.trim()),['node scripts/invoke-one-global-private-status.mjs']);
+assert.doesNotMatch(originalJob,/invoke-one-global-cloud-signal-cycle|FENICE_R2_PROSPECTIVE_ENABLED|continue-on-error|github\.event\.workflow_run|needs:/);
+
 
 // Preserve the original EU post-close windows, with exactly one extra set of
 // off-minute retries. No new writer, new broker path or widened evidence gate.
@@ -35,10 +95,10 @@ assert.equal(canProbe('2026-07-13T23:00:00.000Z'),false,'19:00 EDT old close mus
 
 const recovery=trigger.split("  workflow_run:\n")[1];
 assert(recovery,"workflow_run fallback trigger must exist");
-assert.match(recovery,/workflows: \["Fenice Production Deploy", "Fenice World V7 EOD Research", "Fenice Production CI", "Fenice Foundation", "Fenice ONE GLOBAL — Unified PAPER Evidence", "Fenice World Market Collection"\]/);
-assert.match(originalJob,/github\.event\.workflow_run\.name == 'Fenice Foundation'/);
-assert.match(originalJob,/github\.event\.workflow_run\.name == 'Fenice ONE GLOBAL — Unified PAPER Evidence'/);
-assert.match(originalJob,/github\.event\.workflow_run\.name == 'Fenice World Market Collection'/);
+assert.match(recovery,/workflows: \["Fenice Production Deploy", "Fenice World V7 EOD Research", "Fenice Production CI", "Fenice Foundation", "Fenice ONE GLOBAL — Unified PAPER Evidence", "Fenice World Market Collection", "Fenice World Terminal"\]/);
+assert.match(r2Job,/github\.event\.workflow_run\.name == 'Fenice Foundation'/);
+assert.match(r2Job,/github\.event\.workflow_run\.name == 'Fenice ONE GLOBAL — Unified PAPER Evidence'/);
+assert.match(r2Job,/github\.event\.workflow_run\.name == 'Fenice World Market Collection'/);
 const autonomous=readFileSync('.github/workflows/autonomy.yml','utf8');
 const unified=readFileSync('.github/workflows/fenice-unica-paper-cycle.yml','utf8');
 assert.match(autonomous,/name: Fenice Foundation/);
@@ -53,20 +113,12 @@ assert.match(research,/name: Fenice World V7 EOD Research/);
 assert.match(research,/- cron: "40 23 \* \* 1-5"/,
   'the independent late-night recovery must remain scheduled');
 
-assert.match(originalJob,/github\.ref == 'refs\/heads\/main'/);
-assert.match(originalJob,/github\.event_name == 'schedule'/);
-assert.match(originalJob,/github\.event_name == 'workflow_dispatch'/);
-assert.match(originalJob,/github\.event_name == 'workflow_run' && github\.event\.workflow_run\.conclusion == 'success'/);
-assert.match(originalJob,/github\.event\.workflow_run\.head_branch == 'main'/);
-assert.match(originalJob,/github\.event\.workflow_run\.head_repository\.full_name == github\.repository/);
-assert.match(originalJob,/github\.event\.workflow_run\.name == 'Fenice Production CI'/);
-assert.match(originalJob,/github\.event\.workflow_run\.event == 'schedule'/);
-assert.match(originalJob,/steps\.ci_recovery\.outputs\.should_invoke == 'true'/);
-assert.match(originalJob,/scripts\/check-one-global-hourly-ci-recovery\.mjs/);
+assert.match(r2Job,/scripts\/check-one-global-hourly-ci-recovery\.mjs/);
 assert.match(originalJob,/id-token: write/);
 assert.match(originalJob,/ref: main/);
 assert.match(originalJob,/persist-credentials: false/);
-assert.match(originalJob,/node scripts\/invoke-one-global-cloud-signal-cycle\.mjs/);
+assert(workflow.includes('cron: "15 0 * * 2-6"'));
+
 assert.doesNotMatch(originalJob,/secrets\.|ALPHA_VANTAGE_API_KEY|EODHD_API_TOKEN|DIRECTA/);
 
 const runner=readFileSync('scripts/invoke-one-global-cloud-signal-cycle.mjs','utf8');
@@ -85,7 +137,20 @@ const settlement=readFileSync('lib/trading/one-global-cloud-settlement.mjs','utf
 assert.match(cycle,/runOneGlobalCloudSettlementCycle/);
 assert.match(settlement,/STRICT_NEXT_SESSION_48H_WINDOW_ELAPSED/);
 assert.match(settlement,/atomicCompareAndSwap/);
-console.log('PASS ONE GLOBAL: independent EU and overnight recovery, main-only OIDC, original ledger/CAS and strict 48h gates retained; no Directa.');
+console.log('PASS ONE GLOBAL: R2 EU/overnight recovery, historical read-only, main-only OIDC, strict 48h/CAS gates retained; no Directa.');
 
 const historicalCba=workflow.split('  cloud-asx-cba-next-session:')[1].split('    runs-on:')[0];
 assert.match(historicalCba,/if: github.ref == 'refs\/heads\/main' && github.event_name == 'workflow_dispatch'\s*$/);
+
+// Backup runs separately even if PAPER failed, on the same restricted identity.
+assert.match(r2Job,/if: always\(\) && !cancelled\(\) && steps\.ci_recovery\.outputs\.should_invoke == 'true'/);
+assert.match(r2Job,/FENICE_R2_BACKUP_ONLY: "true"/);
+assert.match(runner,/R2_PROSPECTIVE_BACKUP/);
+assert.match(runner,/R2_AUTOMATIC_BACKUP_VERIFIED/);
+assert.match(runner,/R2_AUTOMATIC_BACKUP_NOT_CONFIRMED/);
+const route=readFileSync('app/api/paper/one-global-private-signal-cycle/route.js','utf8');
+const backup=route.split("if(input.action==='R2_PROSPECTIVE_BACKUP')")[1]?.split("if(input.action==='R2_PROSPECTIVE_PAPER_CYCLE')")[0];
+assert(backup);
+assert.match(backup,/backupCurrent\(\)/);
+assert.match(backup,/verifyIndependentBackup\(saved\.digest\)/);
+assert.doesNotMatch(backup,/runAuthorizedR2PaperCycle|compareAndSwap|initialize\(/);

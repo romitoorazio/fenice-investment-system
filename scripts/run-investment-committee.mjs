@@ -1,9 +1,11 @@
+import {loadFoundationInput,foundationInputProof,requireFoundationInputProof,TERMINAL_FOUNDATION_FILES,DCF_FOUNDATION_FILES} from '../lib/intelligence/research-foundation-consumer.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyCalibrationToConfidence, selectCalibrationPolicy } from '../lib/intelligence/calibration-policy.mjs';
 import { evaluateCatalystEvidence } from '../lib/intelligence/catalyst-evidence-policy.mjs';
 import { scoreResearchFreshness, positiveResearchReferencePrice, researchStrategySnapshot, diagnoseResearchBuyRequirements } from '../lib/intelligence/committee-input-integrity.mjs';
+import { committeeSessionResearchQuote } from '../lib/intelligence/yahoo-regular-research-quote.mjs';
 import { optionalDcfNumber } from '../lib/intelligence/committee-valuation-numbers.mjs';
 import { assessEtfEconomicEvidence } from '../lib/intelligence/etf-economic-evidence.mjs';
 
@@ -95,7 +97,7 @@ function entryPlan(asset, dcf, decision, positionType, maxWeightPercent) {
   };
 }
 
-function buildCandidate(asset, fundamental, dcf, discoveries, dataQuality, calibrationPolicy, strategies) {
+function buildCandidate(asset, fundamental, dcf, discoveries, dataQuality, calibrationPolicy, strategies, terminalGeneratedAt) {
   const fundamentalScore = Math.round(clamp(fundamental?.scores?.overall ?? asset.fundamentalScore ?? asset.unifiedScore ?? 50));
   const qualityScore = Math.round(clamp(fundamental?.scores?.quality ?? fundamentalScore));
   const technicalScore = Math.round(clamp(asset.technicalScore ?? asset.technical?.scores?.technical ?? 50));
@@ -173,25 +175,11 @@ function buildCandidate(asset, fundamental, dcf, discoveries, dataQuality, calib
     sector: fundamental?.sector || asset.sector || asset.assetClass,
     positionType,
     currentPrice: referencePrice,
-    // A daily OHLC bar is NOT a live quote: separate self-reported regular
-    // session trade metadata. Keep asset.price unchanged for all Committee,
-    // valuation, risk and PAPER frozen logic. V7 research gates stay isolated.
-    priceEvidence: asset.technical?.researchQuote?.evidenceType === 'YAHOO_REGULAR_TRADE_META_RESEARCH_ONLY'
-      ? { ...asset.technical.researchQuote,
-          // Explicitly distinguish the Committee's daily adjusted candle price
-          // from the separately observed regular-session research trade.
-          referencePriceSemantics: asset.technical.timestampSemantics === 'DAILY_CANDLE_SESSION_BUCKET_NOT_LAST_TRADE'
-            ? 'DAILY_ADJUSTED_CANDLE_CLOSE' : null,
-          executionEligible: false, paperCertificationEligible: false,
-          brokerSubmissionAllowed: false, liveTradingAllowed: false }
-      : {
-          observedAt: null, source: null, price: null,
-          evidenceType: 'NO_VERIFIED_REGULAR_TRADE',
-          executionEligible: false,
-          paperCertificationEligible: false,
-          brokerSubmissionAllowed: false,
-          liveTradingAllowed: false,
-        },
+    priceEvidence: committeeSessionResearchQuote(asset, terminalGeneratedAt, now.getTime()) ?? {
+      observedAt: null, source: null, price: null, evidenceType: 'NO_VERIFIED_REGULAR_TRADE',
+      executionEligible: false, paperCertificationEligible: false,
+      brokerSubmissionAllowed: false, liveTradingAllowed: false,
+    },
     currency: asset.currency || dcf?.currency || fundamental?.financials?.currency || null,
     decision,
     committeeScore,
@@ -248,9 +236,14 @@ function buildCandidate(asset, fundamental, dcf, discoveries, dataQuality, calib
 }
 
 const terminal = await readJson('terminal-intelligence.json', { assets: [], dataQuality: 0, marketRegime: 'ATTENDERE' });
-const fundamentals = await readJson('fundamental-research.json', { companies: [] });
+const foundationInput = await loadFoundationInput();
+const fundamentals = foundationInput ? foundationInput.data['fundamental-research.json'] : await readJson('fundamental-research.json', { companies: [] });
 const dcf = await readJson('dcf-analysis.json', { companies: [] });
-const snapshot = await readJson('latest-snapshot.json', { discoveries: [], warnings: [] });
+const snapshot = foundationInput ? foundationInput.data['latest-snapshot.json'] : await readJson('latest-snapshot.json', { discoveries: [], warnings: [] });
+if(foundationInput){
+  requireFoundationInputProof(terminal.foundationInput,foundationInput,TERMINAL_FOUNDATION_FILES);
+  requireFoundationInputProof(dcf.foundationInput,foundationInput,DCF_FOUNDATION_FILES);
+}
 const sourceHealth = await readJson('global-source-health.json', { qualityScore: null, gate: 'UNKNOWN' });
 const calibration = await readJson('calibration-analysis.json', { horizons: {} });
 const strategies = await readJson('strategy-lab.json', null);
@@ -273,6 +266,7 @@ const candidates = (terminal.assets || [])
     dataQuality,
     calibrationPolicy,
     strategies,
+    terminal.generatedAt,
   ))
   .sort((a, b) => b.committeeScore - a.committeeScore || b.confidence - a.confidence || a.riskScore - b.riskScore)
   .map((item, index) => ({ ...item, rank: index + 1 }));
@@ -292,6 +286,7 @@ const executionGate = dataQuality < 65 || sourceGate === 'RED' || calibrationBlo
     : 'ATTENDERE';
 
 const report = {
+  ...(foundationInput ? {foundationInput:foundationInputProof(foundationInput,TERMINAL_FOUNDATION_FILES)} : {}),
   version: 1,
   generatedAt: now.toISOString(),
   engine: 'Fenice Investment Committee v1',

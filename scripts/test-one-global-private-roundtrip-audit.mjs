@@ -5,12 +5,18 @@ import {newOneGlobalEodPaperLedger,recordOneGlobalEodSignal,
 import {findOneGlobalPrivateClosedRoundTrips,auditOneGlobalLatestPrivateRoundTrip}
   from '../lib/trading/one-global-private-roundtrip-audit.mjs';
 import {oneGlobalMilanForensicName} from '../lib/trading/one-global-private-forensic-audit.mjs';
-import {ONE_GLOBAL_MILAN_INSTRUMENTS} from '../lib/market/one-global-eu-delayed-eod.mjs';
+import {ONE_GLOBAL_R2_MILAN_INSTRUMENTS} from '../lib/market/one-global-eu-delayed-eod.mjs';
 import {readFileSync} from 'node:fs';
 
 const expectedTitles={ENEL:'Enel',BAMI:'Banco BPM',UCG:'UniCredit',
-  ENI:'Eni',ISP:'Intesa Sanpaolo',TRN:'Terna'};
-assert.deepEqual(Object.keys(ONE_GLOBAL_MILAN_INSTRUMENTS).sort(),
+  ENI:'Eni',ISP:'Intesa Sanpaolo',TRN:'Terna',
+  A2A:'A2A',ACE:'Acea',BGN:'Banca Generali',BMED:'Banca Mediolanum',
+  BMPS:'Banca Monte dei Paschi di Siena',FBK:'FinecoBank',G:'Generali',HER:'Hera',
+  PST:'Poste Italiane',PRY:'Prysmian',REC:'Recordati',SRG:'Snam',
+  AZM:'Azimut', BPE:'BPER Banca', BC:'Brunello Cucinelli', DIA:'DiaSorin', INW:'Inwit', ITG:'Italgas',
+  LDO:'Leonardo', MONC:'Moncler', NEXI:'Nexi', PIRC:'Pirelli', SPM:'Saipem', UNI:'Unipol',
+};
+assert.deepEqual(Object.keys(ONE_GLOBAL_R2_MILAN_INSTRUMENTS).sort(),
   Object.keys(expectedTitles).sort(),'forensic titles cover every configured Milan security');
 for(const [symbol,name] of Object.entries(expectedTitles))
   assert.equal(oneGlobalMilanForensicName(symbol),name);
@@ -144,6 +150,26 @@ assert.equal(nineOfTen.entryChecksPassed,9);
 assert.equal(nineOfTen.exitChecksPassed,9);
 assert.equal(nineOfTen.roundTripForensicallyVerified,false);
 assert.equal(nineOfTen.lastRoundTripNetEuro,undefined);
+// Failed entry reports only allowlisted reason codes, never private evidence paths.
+const reasoned=await auditOneGlobalLatestPrivateRoundTrip({storage:store,nowIso,
+  auditFill:async args=>{
+    const a=await syntheticTenCheckAudit(args);
+    if(args.fillOrdinal!==1)return a;
+    return {...a,state:'FILL_NOT_YET_VERIFIABLE',checks:a.checks.slice(0,9),
+      missingEvidence:[{code:'SIGNAL_ARCHIVE_PRECOMMIT_TIMESTAMP_NOT_PROVEN',path:'private-secret-path'},
+        {code:'untrusted-secret-text'}]};
+  }});
+assert.equal(reasoned.state,'ROUNDTRIP_FORENSIC_EVIDENCE_INCOMPLETE');
+assert.equal(reasoned.entryChecksPassed,9);
+assert.equal(reasoned.exitChecksPassed,10);
+assert.deepEqual(reasoned.entryFailureCodes,['SIGNAL_ARCHIVE_PRECOMMIT_TIMESTAMP_NOT_PROVEN']);
+assert.deepEqual(reasoned.exitFailureCodes,[]);
+assert(!JSON.stringify(reasoned).includes('private-secret-path'));
+assert(!JSON.stringify(reasoned).includes('untrusted-secret-text'));
+assert.equal(reasoned.lastRoundTripNetEuro,undefined);
+assert.equal(reasoned.certifiedTrades,0);
+assert.equal(reasoned.liveTradingAllowed,false);
+assert.deepEqual(nineOfTen.entryFailureCodes,['FINAL_CHRONOLOGY_CHECK_NOT_CONFIRMED']);
 let revision=0;
 const moved={...store,async read(){return {body,etag:'rev-'+(++revision)};}};
 const concurrent=await auditOneGlobalLatestPrivateRoundTrip({storage:moved,nowIso,

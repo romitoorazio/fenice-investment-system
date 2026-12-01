@@ -76,7 +76,7 @@ export default async function GlobalOpportunitiesPage(){
         </div>
         <p className="text-xs text-slate-400" aria-label="Fonte e data del radar">
           Fonte: {latest.source}. Snapshot mondiale: {radar?.terminalAsOf??"non verificato"}.
-          Solo dati storici giornalieri, non prezzi in tempo reale.
+          Classifica basata su dati giornalieri; eventuali alert intraday separati, non prezzi eseguibili.
         </p>
         {radar?<>
           <div className="grid gap-3 sm:grid-cols-4">
@@ -90,6 +90,39 @@ export default async function GlobalOpportunitiesPage(){
               <p className="mt-1 text-xl font-bold">{value}</p>
             </div>)}
           </div>
+          <section className="rounded-xl border border-cyan-300/25 bg-black/20 p-4" aria-label="Alert intraday di ricerca">
+            <h3 className="font-bold text-cyan-200">Movimenti recenti da approfondire</h3>
+            <p className="mt-1 text-xs text-slate-400">Osservazioni di un solo fornitore, valide per massimo 30 minuti. Confronto con il riferimento giornaliero rettificato, non rendimento di seduta. Volumi e breakout non confermati.</p>
+            {radar.intradayAttention.length===0?<p className="mt-3 text-sm text-slate-300">Nessun alert recente verificabile nello snapshot. Non significa che il mercato sia fermo.</p>:<div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {radar.intradayAttention.map(item=><article key={(item.venueMic??"UNKNOWN")+":"+item.symbol} className="rounded-lg border border-white/10 p-3 text-sm">
+                <p className="font-bold">{item.symbol} · {item.venueMic??"USA"}</p>
+                <p className="mt-1 text-cyan-200">{item.evidence.join(" · ")}</p>
+                <p className="mt-1 text-xs text-slate-400">Osservazione: {item.observedAt}</p>
+                <p className="mt-1 text-xs text-amber-200">Solo ricerca · nessun ordine autorizzato</p>
+              </article>)}
+            </div>}
+          </section>
+          <section className="space-y-2 rounded-xl border border-cyan-300/25 p-4">
+            <h3 className="font-bold text-cyan-200">Forza relativa e accelerazione</h3>
+            <p className="text-xs text-slate-400">Ipotesi di ricerca: rendimento mensile positivo e almeno 2 punti percentuali sopra la mediana di almeno tre altri titoli censiti nella stessa valuta e identica barra giornaliera. Non è un confronto con un indice. Nessun prezzo o segnale operativo.</p>
+            {radar.relativeStrengthResearch.length===0
+              ? <p className="text-sm">Nessun leader verificabile con questi criteri.</p>
+              : radar.relativeStrengthResearch.map(item=><p className="text-sm" key={(item.venueMic??"UNKNOWN")+":"+item.symbol}>
+                <strong>{item.symbol} · {item.venueMic??"Sede non verificata"}</strong> — {item.relativeStrength==="LEADER_ACCELERATING"?"Forza relativa con accelerazione":"Forza relativa positiva"}
+              </p>)}
+            {([2,10,40] as const).map(h=><p key={h} className="text-xs text-slate-400">Esiti prospettici dopo {h} barre: {(["LEADER_ACCELERATING","LEADER","OTHER"] as const).map((key,i)=>{
+              const g=radar.pointInTime.horizons[h].byRelativeStrength[key];
+              const label=["leader in accelerazione","leader","altri titoli confrontabili"][i];
+              return <span key={key}>{i>0?" · ":""}{label}: {g?.measured?g.up+"/"+g.measured+" rialzi":"nessun esito maturo"} ({g?.pending??0} in attesa)</span>;
+            })}.</p>)}
+            <p className="text-xs text-slate-400">Classi registrate solo da nuove osservazioni; risultati lordi, non certificati. Snapshot privi di rendimento non arrotondato non sono classificati.</p>
+          </section>
+          {radar.emergingResearch.length>0 && <section className="space-y-2 rounded-xl border border-cyan-300/25 p-4">
+            <h3 className="font-bold text-cyan-200">Accelerazioni e massimi recenti</h3>
+            {radar.emergingResearch.map(item=><p className="text-sm" key={(item.venueMic??"USA")+":"+item.symbol}>
+              <strong>{item.symbol} · {item.venueMic??"USA"}</strong> — {item.evidence.join(" · ")}
+            </p>)}
+          </section>}
           {radar.stale?<p className="rounded-lg border border-amber-400/25 p-3 text-sm text-amber-200">
             Le candele disponibili non sono abbastanza recenti: nessun candidato tecnico viene mostrato come attuale.
           </p>:<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -119,15 +152,36 @@ export default async function GlobalOpportunitiesPage(){
             </article>)}
           </div>}
           <div className="rounded-xl border border-white/10 bg-black/20 p-4 text-sm">
-            <h3 className="font-bold">Risultati osservati dopo i segnali, non guadagni di trading</h3>
+            <h3 className="font-bold">Risultati delle liste di ricerca</h3>
             <p className="mt-2 text-slate-300">
-              {radar.forwardSignals} segnali prospettici registrati · {radar.forwardObservations} candele osservate.
+              {radar.forwardSignals} valutazioni registrate · {radar.forwardObservations} candele osservate.
               Dopo almeno due <strong>nuove osservazioni effettive</strong> sul medesimo titolo:
               {" "}{radar.measuredPositive} variazioni positive,
               {" "}{radar.measuredNegative} negative,
               {" "}{radar.measuredUnchanged} invariate
               su {radar.measuredAfterTwoNewDailySnapshots} misurazioni completate.
             </p>
+            <p className="mt-2 text-slate-300">
+              Dalla prima chiusura raccolta su una barra iniziata dopo la valutazione,
+              le due barre successive mostrano {radar.pointInTime.horizons[2].up} rialzi,
+              {" "}{radar.pointInTime.horizons[2].down} ribassi e {radar.pointInTime.horizons[2].flat} casi invariati.
+              Le misure sono lorde, nella valuta di quotazione.
+            </p>
+            <div className="mt-3 rounded-lg border border-slate-700 p-3">
+              <h4 className="font-semibold text-slate-200">Titoli selezionati e opportunità non selezionate</h4>
+              <p className="mt-1 text-xs text-slate-400">Confronto descrittivo tra gruppi della stessa valutazione e valuta, solo quando tutti gli esiti del gruppo sono maturati. Ogni gruppo pesa allo stesso modo; nessuna prova di vantaggio predittivo.</p>
+              {([2,10,40] as const).map(horizon=>{
+                const c=radar.pointInTime.horizons[horizon].selectionComparison;
+                return <p className="mt-2 text-sm text-slate-300" key={horizon}>
+                  {horizon} barre successive: {c.pairedCompleteCohorts} gruppi completi, {c.pendingMatchedCohorts} in attesa, {c.unpairedCohorts} senza confronto.
+                  {c.pairedCompleteCohorts>0
+                    ? <> Selezionati in rialzo: {c.selectedPositive}/{c.selectedMeasured}; esclusi in rialzo: {c.outsidePositive}/{c.outsideMeasured}.
+                      Differenza media dei gruppi (selezionati meno esclusi): {c.meanCohortPositiveRateGapPp?.toFixed(1)} punti percentuali nella frequenza di rialzo; {c.meanCohortGrossChangeGapPp?.toFixed(1)} punti percentuali nella variazione lorda.</>
+                    : " Dati comparabili non ancora disponibili."}
+                </p>;
+              })}
+              <p className="mt-1 text-xs text-slate-400">Campioni potenzialmente dipendenti; costi e cambio non inclusi. Non è un segnale operativo.</p>
+            </div>
             <p className="mt-2 text-xs text-slate-400">
               I giorni di Borsa non osservati non vengono inventati. Questi conteggi non sono
               operazioni, rendimenti netti in euro, previsioni o prove di strategia PAPER certificata.

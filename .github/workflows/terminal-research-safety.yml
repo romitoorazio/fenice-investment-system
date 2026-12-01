@@ -18,6 +18,10 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
+      - name: Research snapshot integrity and PAPER isolation regression
+        run: node scripts/test-research-snapshot-contract.mjs
+      - name: Verified Foundation consumption and fail-closed provenance
+        run: node scripts/test-research-foundation-consumer.mjs
       - name: Verify free issuer LEI source discovery cannot fake fundamental ratios
         run: node scripts/test-one-global-esef-discovery.mjs
       - name: Verify IFRS source facts have exact entity, period, currency and context
@@ -30,6 +34,8 @@ jobs:
         run: node scripts/test-one-global-forward-research.mjs
       - name: Verify world radar webpage shows research-only candidates and honest forward results
         run: node scripts/test-one-global-world-radar-ui.mjs
+      - name: Verify intraday attention and daily research isolation
+        run: node scripts/test-one-global-tactical-watchlist.mjs
       - name: Verify dedicated Terminal queue and safe concurrent push retry
         run: node scripts/test-terminal-trigger-config.mjs
       - name: Prevent partial Johannesburg/Tokyo/New York daily candles from generating outcomes

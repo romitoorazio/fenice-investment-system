@@ -34,6 +34,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: fenice-data-writer
@@ -48,7 +49,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ (vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true' && github.event_name == 'schedule') && github.sha || 'main' }}
           fetch-depth: 0
 
       - name: Setup Node.js
@@ -82,6 +83,25 @@ jobs:
           node -e "const fs=require('fs');const h=JSON.parse(fs.readFileSync('data/source-health.json'));if(!Array.isArray(h.sources))process.exit(1);console.log('Sources checked:',h.sources.length)"
           node -e "const fs=require('fs');const r=JSON.parse(fs.readFileSync('data/fundamental-research.json'));if(!Array.isArray(r.companies)||!Number.isFinite(r.coveragePercent)||!r.source)process.exit(1);console.log('Fundamental companies:',r.companyCount,'coverage',r.coveragePercent,'average',r.averageScore)"
           node -e "const fs=require('fs');const t=JSON.parse(fs.readFileSync('data/terminal-intelligence.json'));if(!Array.isArray(t.assets)||!Array.isArray(t.portfolio)||!Number.isFinite(t.coveragePercent)||!Number.isFinite(t.dataQuality)||!t.source)process.exit(1);for(const a of t.assets){if(!a.technical||!Number.isFinite(a.unifiedScore)||!Number.isFinite(a.riskScore)||!Array.isArray(a.technical.strategies))process.exit(1)};console.log('Terminal assets:',t.assetCount,'coverage',t.coveragePercent,'quality',t.dataQuality,'score',t.averageUnifiedScore)"
+
+      # Optional isolated shadow only. The existing publication and PAPER marker
+      # remain authoritative until all consumers and real R2 are verified.
+      - name: Publish foundation research snapshot to isolated R2 shadow
+        id: research_shadow
+        if: ${{ vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true' && github.event_name == 'schedule' }}
+        continue-on-error: true
+        env:
+          FENICE_RESEARCH_SHADOW_ENABLED: ${{ vars.FENICE_RESEARCH_SHADOW_ENABLED }}
+          GITHUB_TOKEN: ${{ github.token }}
+          R2_RESEARCH_ENDPOINT: ${{ secrets.R2_RESEARCH_ENDPOINT }}
+          R2_RESEARCH_BUCKET_NAME: ${{ secrets.R2_RESEARCH_BUCKET_NAME }}
+          R2_RESEARCH_ACCESS_KEY_ID: ${{ secrets.R2_RESEARCH_ACCESS_KEY_ID }}
+          R2_RESEARCH_SECRET_ACCESS_KEY: ${{ secrets.R2_RESEARCH_SECRET_ACCESS_KEY }}
+        run: node scripts/run-research-shadow-publication.mjs foundation
+
+      - name: Report unsuccessful research shadow publication
+        if: ${{ always() && steps.research_shadow.outcome == 'failure' }}
+        run: echo "::warning::Research shadow publication unconfirmed; no cutover or PAPER credit"
 
       - name: Commit data history without touching PAPER state
         shell: bash

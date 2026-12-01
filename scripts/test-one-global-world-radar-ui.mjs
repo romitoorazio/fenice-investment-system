@@ -66,3 +66,75 @@ assert(page.includes("radar.measuredNegative"));
 assert(page.includes("Momentum: approfondire")||page.includes("item.shortAttention"));
 assert(!/submitOrder|sendOrder|executeTrade|brokerWritesAuthorized:\s*true/.test(page));
 console.log("PASS ONE GLOBAL public dashboard: 12 balanced research candidates, genuine forward outcomes, source age, no market prices or PAPER/LIVE trading");
+
+const intraday=structuredClone(terminal);
+const enel=intraday.assets.find(a=>a.symbol==="ENEL");
+assert(enel);
+enel.technical.worldIntradayResearchQuote={
+  price:enel.price*1.03,currency:enel.currency,exchangeMic:enel.technical.exchangeMic,
+  observedAt:new Date(Date.parse(intraday.generatedAt)-60000).toISOString(),
+  evidenceType:"YAHOO_WORLD_REGULAR_TRADE_RESEARCH_ONLY",feedCount:1,
+  exactMicExecutionVerified:false,executionEligible:false,paperCertificationEligible:false,
+  brokerSubmissionAllowed:false,liveTradingAllowed:false,
+};
+const displayed=run(intraday).intradayAttention.find(a=>a.symbol==="ENEL");
+assert(displayed);
+assert(displayed.evidence.some(x=>x.includes("2% sopra")));
+assert.deepEqual(Object.keys(displayed).sort(),["symbol","venueMic","observedAt","evidence","paperEligible","brokerOrderAllowed","liveTradingAllowed"].sort());
+assert.equal(displayed.paperEligible,false);
+assert.equal(displayed.liveTradingAllowed,false);
+assert.equal(displayed.brokerOrderAllowed,false);
+assert.equal(run(intraday,ledger,new Date(Date.parse(intraday.generatedAt)+31*60000).toISOString()).intradayAttention.length,0);
+assert(page.includes("radar.intradayAttention.map"));
+assert(page.includes("Volumi e breakout non confermati"));
+console.log("PASS public intraday research alerts, no prices or execution permissions");
+
+const emergingTerminal=structuredClone(terminal);
+const emergingAsset=emergingTerminal.assets.find(a=>a.symbol==="ENEL");
+emergingAsset.technical.completedBarResearch={stage:"VOLUME_BACKED_ACCELERATION",accelerating:true,
+  unusualVolume:true,upVolumeDominant:true,barBucketAt:emergingAsset.technical.observedAt};
+const emergingView=run(emergingTerminal);
+const emerging=emergingView.emergingResearch.find(row=>row.symbol==="ENEL");
+assert.equal(emerging?.stage,"VOLUME_BACKED_ACCELERATION");
+assert(emerging.evidence.some(label=>label.includes("sotto i massimi recenti")));
+assert.deepEqual(emergingView.watchlist.map(row=>row.symbol),result.watchlist.map(row=>row.symbol));
+assert.equal(emergingView.policy.liveTradingAllowed,false);
+
+for(const h of [2,10,40]){
+  const c=result.pointInTime.horizons[h].selectionComparison;
+  assert.equal(c.researchOnly,true);
+  assert.equal(c.strategyPromotionAllowed,false);
+  assert.equal(c.independentSamplesProven,false);
+  assert.equal(c.costsAndFxIncluded,false);
+  if(c.pairedCompleteCohorts===0){
+    assert.equal(c.meanCohortPositiveRateGapPp,null);
+    assert.equal(c.meanCohortGrossChangeGapPp,null);
+  }
+}
+assert(page.includes("selectionComparison"));
+assert(page.includes("Dati comparabili non ancora disponibili"));
+
+// Deterministic synthetic peers: the actual snapshot may lack precision or leaders.
+const strengthTerminal=structuredClone(terminal);
+const strengthBase=strengthTerminal.assets.find(a=>a.symbol==="ENEL");
+assert(strengthBase);
+const strengthBucket=new Date(Date.parse(strengthTerminal.generatedAt)-86400000).toISOString();
+strengthTerminal.assets=[12,2,0,-4].map((ret,i)=>{
+  const a=structuredClone(strengthBase);
+  a.symbol="PEER"+i;a.currency="EUR";
+  a.technical.exchangeMic="XMIL";a.technical.observedAt=strengthBucket;
+  a.technical.dailyBarCompletion.status="RESEARCH_SESSION_COMPLETED";
+  a.technical.returns.oneMonthPercent=ret;
+  a.technical.returns.oneMonthResearchPercent=ret;
+  a.technical.completedBarResearch={stage:"NO_SETUP",accelerating:i===0,barBucketAt:strengthBucket};
+  return a;
+});
+const strengthView=run(strengthTerminal);
+assert(Array.isArray(strengthView.relativeStrengthResearch));
+assert.equal(strengthView.relativeStrengthResearch.length,2);
+assert(strengthView.relativeStrengthResearch.every(r=>["LEADER_ACCELERATING","LEADER"].includes(r.relativeStrength)
+  &&Object.keys(r).sort().join(",")==="relativeStrength,symbol,venueMic"));
+assert(strengthView.relativeStrengthResearch.some(r=>r.symbol==="PEER0"&&r.relativeStrength==="LEADER_ACCELERATING"));
+assert.equal(later.relativeStrengthResearch.length,0);
+assert(page.includes("Forza relativa e accelerazione"));
+assert(page.includes("horizons[h].byRelativeStrength"));

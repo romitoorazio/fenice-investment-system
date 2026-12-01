@@ -30,6 +30,7 @@ on:
       - "scripts/test-one-global-private-version-cas.mjs"
       - "scripts/test-one-global-cloud-*"
       - "scripts/test-one-global-cloud-fallback-schedule.mjs"
+      - "lib/ai/fenice-world-ai-slots.mts"
       - "scripts/test-one-global-hourly-ci-recovery.mjs"
       - "scripts/check-one-global-hourly-ci-recovery.mjs"
       - "lib/trading/one-global-hourly-ci-recovery-window.mjs"
@@ -75,11 +76,16 @@ on:
       - "scripts/run-one-global-cloud-eod-research.mjs"
       - "scripts/test-one-global-cloud-eod-research.mjs"
       - "lib/trading/one-global-cloud-private-ledger.mjs"
+      - "lib/trading/one-global-r2-paper-control.mjs"
+      - "scripts/test-one-global-r2-paper-control.mjs"
+      - "app/api/paper/one-global-r2-paper-control/route.js"
       - "lib/trading/one-global-cloud-prospective-cycle.mjs"
       - "lib/trading/one-global-cloud-workflow-auth.mjs"
       - "lib/market/one-global-cloud-dual-eod-fetch.mjs"
       - "app/api/paper/one-global-private-signal-cycle/route.js"
       - "scripts/invoke-one-global-cloud-signal-cycle.mjs"
+      - "scripts/invoke-one-global-private-status.mjs"
+      - "scripts/test-one-global-journal-oidc-status.mjs"
       - "scripts/test-one-global-cloud-prospective-cycle.mjs"
       - "scripts/test-one-global-cloud-workflow-auth.mjs"
       - "scripts/test-one-global-cloud-dual-eod-fetch.mjs"
@@ -143,6 +149,7 @@ on:
       - "scripts/test-one-global-private-version-cas.mjs"
       - "scripts/test-one-global-cloud-*"
       - "scripts/test-one-global-cloud-fallback-schedule.mjs"
+      - "lib/ai/fenice-world-ai-slots.mts"
       - "scripts/test-one-global-hourly-ci-recovery.mjs"
       - "scripts/check-one-global-hourly-ci-recovery.mjs"
       - "lib/trading/one-global-hourly-ci-recovery-window.mjs"
@@ -188,11 +195,16 @@ on:
       - "scripts/run-one-global-cloud-eod-research.mjs"
       - "scripts/test-one-global-cloud-eod-research.mjs"
       - "lib/trading/one-global-cloud-private-ledger.mjs"
+      - "lib/trading/one-global-r2-paper-control.mjs"
+      - "scripts/test-one-global-r2-paper-control.mjs"
+      - "app/api/paper/one-global-r2-paper-control/route.js"
       - "lib/trading/one-global-cloud-prospective-cycle.mjs"
       - "lib/trading/one-global-cloud-workflow-auth.mjs"
       - "lib/market/one-global-cloud-dual-eod-fetch.mjs"
       - "app/api/paper/one-global-private-signal-cycle/route.js"
       - "scripts/invoke-one-global-cloud-signal-cycle.mjs"
+      - "scripts/invoke-one-global-private-status.mjs"
+      - "scripts/test-one-global-journal-oidc-status.mjs"
       - "scripts/test-one-global-cloud-prospective-cycle.mjs"
       - "scripts/test-one-global-cloud-workflow-auth.mjs"
       - "scripts/test-one-global-cloud-dual-eod-fetch.mjs"
@@ -236,6 +248,12 @@ on:
     # Australia/Japan, Hong Kong/Singapore, Europe; the strict engine checks
     # original independently evidenced sessions, never a weekday assumption.
     - cron: "20 7 * * 1-5"
+    # Research-only UTC candidates; Rome slot gate accepts exactly one DST variant.
+    - cron: "20 6 * * 1-5"
+    - cron: "30 10-11 * * 1-5"
+    - cron: "15 13-14 * * 1-5"
+    - cron: "45 15-16 * * 1-5"
+    - cron: "30 20-21 * * 1-5"
     - cron: "35 8 * * 1-5"
     # Three primary opportunities inside the November Europe/Rome postclose
     # window (18:15, 19:15, 20:15 CET). A transient first fetch must not lose
@@ -255,6 +273,12 @@ on:
     # This neither extends the 48h receipt deadline nor admits stale quotes.
     - cron: "15 21-22 * * 1-5"
   workflow_dispatch:
+    inputs:
+      journal_status_read_only:
+        description: "Verify original private journal via signed OIDC; zero writes"
+        required: false
+        default: false
+        type: boolean
   workflow_run:
     # Independent late-night fallback: existing EOD research runs at 23:40Z.
     # Its successful completion retries settlement for an already pending
@@ -263,8 +287,8 @@ on:
     # launching extra schedules: hourly CI, Foundation and unified PAPER audit.
     # All scheduled backups require scheduled origin, main repo and strict EOD preflight.
     # World Market Collection is already hourly; its *scheduled* success only
-    # retries the ORIGINAL OIDC/CAS writer inside the same EOD time windows.
-    workflows: ["Fenice Production Deploy", "Fenice World V7 EOD Research", "Fenice Production CI", "Fenice Foundation", "Fenice ONE GLOBAL — Unified PAPER Evidence", "Fenice World Market Collection"]
+    # retries the active R2 OIDC/CAS campaign inside the same EOD time windows.
+    workflows: ["Fenice Production Deploy", "Fenice World V7 EOD Research", "Fenice Production CI", "Fenice Foundation", "Fenice ONE GLOBAL — Unified PAPER Evidence", "Fenice World Market Collection", "Fenice World Terminal"]
     types: [completed]
     branches: [main]
 
@@ -290,7 +314,7 @@ jobs:
         with:
           node-version: "22"
       - name: Validate bounded EU recovery and protected OIDC-only settlement
-        run: node scripts/test-one-global-cloud-fallback-schedule.mjs
+        run: node --experimental-strip-types scripts/test-one-global-cloud-fallback-schedule.mjs
       - name: Test prospective EOD signals and private simulation accounting
         run: node scripts/test-one-global-eod-paper.mjs
       - name: Test safe worldwide metadata and private path guards
@@ -322,6 +346,7 @@ jobs:
           node scripts/test-one-global-cloud-private-ledger.mjs
           node scripts/test-one-global-vercel-private-blob-store.mjs
           node scripts/test-one-global-cloud-private-status.mjs
+          node scripts/test-one-global-journal-oidc-status.mjs
           node scripts/test-one-global-private-forensic-audit.mjs
           node scripts/test-one-global-private-roundtrip-audit.mjs
           node scripts/test-one-global-cloud-private-recovery.mjs
@@ -331,6 +356,7 @@ jobs:
           node scripts/test-one-global-cloud-workflow-auth.mjs
           node scripts/test-one-global-cloud-dual-eod-fetch.mjs
           node scripts/test-one-global-cloud-settlement.mjs
+          node scripts/test-one-global-r2-paper-control.mjs
           node scripts/test-one-global-alpaca-sip-eod.mjs
           node scripts/test-one-global-alpaca-iex-eod.mjs
           node scripts/test-one-global-eu-delayed-eod.mjs
@@ -341,34 +367,39 @@ jobs:
           node scripts/test-one-global-technical-review.mjs
           node scripts/test-one-global-private-version-cas.mjs
           node scripts/test-one-global-cloud-cycle-report.mjs
-          node scripts/test-one-global-cloud-fallback-schedule.mjs
+          node --experimental-strip-types scripts/test-one-global-cloud-fallback-schedule.mjs
           node scripts/test-one-global-hourly-ci-recovery.mjs
           node scripts/test-one-global-private-input-intake.mjs
           node --experimental-strip-types scripts/test-fenice-owner-session.mjs
       - name: Scan for accidentally committed credentials
         run: node scripts/scan-repository-secrets.mjs
 
-  cloud-original-private-signal-cycle:
-    # Only this job gets a short-lived GitHub identity. Vendor keys and the
-    # owner session stay in Vercel; PRs never acquire a journal-write identity.
+  cloud-r2-prospective-paper:
+    # R2 is the active prospective PAPER campaign, independent of the legacy Blob.
+    # The historical Blob job is explicit read-only; PRs get neither.
     if: >-
       github.ref == 'refs/heads/main' &&
+      !(github.event_name == 'schedule' && contains(fromJSON('["20 6 * * 1-5","30 10-11 * * 1-5","15 13-14 * * 1-5","45 15-16 * * 1-5","30 20-21 * * 1-5"]'), github.event.schedule)) &&
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
        (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.head_branch == 'main' &&
         github.event.workflow_run.head_repository.full_name == github.repository &&
         (github.event.workflow_run.name == 'Fenice Production Deploy' ||
          github.event.workflow_run.name == 'Fenice World V7 EOD Research' ||
+         (github.event.workflow_run.name == 'Fenice World Terminal' && github.event.workflow_run.event == 'workflow_run') ||
          ((github.event.workflow_run.name == 'Fenice Production CI' ||
            github.event.workflow_run.name == 'Fenice Foundation' ||
            github.event.workflow_run.name == 'Fenice ONE GLOBAL — Unified PAPER Evidence' ||
            github.event.workflow_run.name == 'Fenice World Market Collection') &&
           github.event.workflow_run.event == 'schedule'))))
+    outputs:
+      should_invoke: ${{ steps.ci_recovery.outputs.should_invoke }}
     permissions:
       contents: read
+      actions: read
       id-token: write
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
       - name: Checkout trusted main without persisted credentials
         uses: actions/checkout@v5
@@ -378,16 +409,73 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: "22"
+      - name: Verify scheduled Foundation Terminal publication before R2 recovery
+        id: terminal_provenance
+        if: github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Fenice World Terminal'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TERMINAL_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          [[ "$TERMINAL_RUN_ID" =~ ^[0-9]+$ ]]
+          jobs_json="$(gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$TERMINAL_RUN_ID/jobs?filter=latest&per_page=100")"
+          verified="$(jq -r '
+            [.jobs[] | select(.name == "terminal" and .conclusion == "success") | .steps[] |
+              select(.conclusion == "success") | .name] as $steps |
+            ($steps | index("Commit terminal intelligence without touching PAPER state") != null) and
+            ($steps | index("Confirm scheduled Foundation Terminal publication for PAPER") != null)' <<< "$jobs_json")"
+          [[ "$verified" == true || "$verified" == false ]]
+          echo "verified=$verified" >> "$GITHUB_OUTPUT"
       - name: Bound scheduled independent recovery to existing exchange-local postclose windows
         id: ci_recovery
+        if: github.event_name != 'workflow_dispatch' || inputs.journal_status_read_only != true
         env:
           FENICE_WORKFLOW_EVENT: ${{ github.event_name }}
           FENICE_UPSTREAM_WORKFLOW: ${{ github.event.workflow_run.name }}
           FENICE_UPSTREAM_EVENT: ${{ github.event.workflow_run.event }}
+          FENICE_TERMINAL_PUBLICATION_VERIFIED: ${{ steps.terminal_provenance.outputs.verified }}
         run: node scripts/check-one-global-hourly-ci-recovery.mjs
-      - name: Verify original private journal, settle admissible PAPER and run bounded research
-        if: steps.ci_recovery.outputs.should_invoke == 'true'
+      - name: Run owner-authorized R2 prospective PAPER (separate campaign)
+        if: steps.ci_recovery.outputs.should_invoke == 'true' && inputs.journal_status_read_only != true
+        env:
+          FENICE_R2_PROSPECTIVE_ENABLED: "true"
         run: node scripts/invoke-one-global-cloud-signal-cycle.mjs
+      - name: Verify separate encrypted R2 backup after PAPER attempt
+        if: always() && !cancelled() && steps.ci_recovery.outputs.should_invoke == 'true' && inputs.journal_status_read_only != true
+        env:
+          FENICE_R2_BACKUP_ONLY: "true"
+        run: node scripts/invoke-one-global-cloud-signal-cycle.mjs
+      - name: Qualify R2 EU source access separately on weekend release or manual invocation
+        if: always() && !cancelled() && steps.ci_recovery.outputs.should_invoke == 'true' && inputs.journal_status_read_only != true && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.name == 'Fenice Production Deploy')
+        env:
+          FENICE_R2_EU_PREFLIGHT_ONLY: "true"
+        run: node scripts/invoke-one-global-cloud-signal-cycle.mjs
+      - name: Diagnose R2 USA access separately on weekend release or manual invocation
+        if: always() && !cancelled() && steps.ci_recovery.outputs.should_invoke == 'true' && inputs.journal_status_read_only != true && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.name == 'Fenice Production Deploy')
+        env:
+          FENICE_R2_US_PREFLIGHT_ONLY: "true"
+        run: node scripts/invoke-one-global-cloud-signal-cycle.mjs
+  cloud-original-private-signal-cycle:
+    # Owner decision 2026-12-01 (#585): inaccessible legacy Blob remains
+    # historical evidence only. Never invoke its writer automatically.
+    # An explicit signed main-branch read-only probe can inspect it if restored.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.journal_status_read_only == true
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout trusted main without persisted credentials
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - name: Inspect original journal from trusted OIDC (strictly read-only)
+        run: node scripts/invoke-one-global-private-status.mjs
 
   cloud-asx-cba-next-session:
     # Historical 13 Nov CBA evidence window expired. Keep explicit replay
@@ -405,6 +493,7 @@ jobs:
         with:
           node-version: "22"
       - name: Compare actual CBA AU EOD vendor rows without prices in public logs
+        if: inputs.journal_status_read_only != true
         env:
           ALPHA_VANTAGE_API_KEY: ${{ secrets.ALPHA_VANTAGE_API_KEY }}
           EODHD_API_TOKEN: ${{ secrets.EODHD_API_TOKEN }}
@@ -467,7 +556,7 @@ jobs:
   cloud-dual-eod-research:
     # Secrets are accessible only on trusted default-branch schedule or manual
     # dispatch; never on pull requests, no publisher payloads leave this runner.
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.event.schedule == '15 0 * * 2-6')
+    if: (github.event_name == 'workflow_dispatch' && inputs.journal_status_read_only != true) || (github.event_name == 'schedule' && github.event.schedule == '15 0 * * 2-6')
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
@@ -509,7 +598,7 @@ jobs:
   safe-diagnostic-only:
     # Main merges can immediately probe the free ECB reference with no key,
     # but MUST NOT import or publish any licensed equity source.
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    if: (github.event_name == 'schedule' && !contains(fromJSON('["20 6 * * 1-5","30 10-11 * * 1-5","15 13-14 * * 1-5","45 15-16 * * 1-5","30 20-21 * * 1-5"]'), github.event.schedule)) || (github.event_name == 'workflow_dispatch' && inputs.journal_status_read_only != true) || github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
@@ -541,6 +630,7 @@ jobs:
           node scripts/test-one-global-cloud-private-ledger.mjs
           node scripts/test-one-global-vercel-private-blob-store.mjs
           node scripts/test-one-global-cloud-private-status.mjs
+          node scripts/test-one-global-journal-oidc-status.mjs
           node scripts/test-one-global-private-forensic-audit.mjs
           node scripts/test-one-global-private-roundtrip-audit.mjs
           node scripts/test-one-global-cloud-private-recovery.mjs
@@ -557,7 +647,7 @@ jobs:
           node scripts/test-one-global-technical-review.mjs
           node scripts/test-one-global-private-version-cas.mjs
           node scripts/test-one-global-cloud-cycle-report.mjs
-          node scripts/test-one-global-cloud-fallback-schedule.mjs
+          node --experimental-strip-types scripts/test-one-global-cloud-fallback-schedule.mjs
           node scripts/test-one-global-hourly-ci-recovery.mjs
           node scripts/test-one-global-private-input-intake.mjs
           node --experimental-strip-types scripts/test-fenice-owner-session.mjs
@@ -593,3 +683,83 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
           path: ${{ runner.temp }}/fenice-eod-readiness.json
+
+  cloud-world-ai-research:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'schedule' &&
+        (github.event.schedule == '20 7 * * 1-5' ||
+         contains(fromJSON('["20 6 * * 1-5","30 10-11 * * 1-5","15 13-14 * * 1-5","45 15-16 * * 1-5","30 20-21 * * 1-5"]'), github.event.schedule))) ||
+       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.name == 'Fenice Foundation' &&
+        github.event.workflow_run.event == 'schedule' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - name: Check existing AI windows for scheduled Foundation recovery
+        id: ai_recovery
+        if: github.event_name == 'workflow_run'
+        run: |
+          node --experimental-strip-types --input-type=module <<'NODE'
+          import { appendFileSync } from 'node:fs';
+          import { isLegacyWorldAiResearchWindow, isWorldAiResearchWeekday, worldAiResearchSlot } from './lib/ai/fenice-world-ai-slots.mts';
+          const now = Date.now();
+          const shouldInvoke = isWorldAiResearchWeekday(now) &&
+            (worldAiResearchSlot(now) !== null || isLegacyWorldAiResearchWindow(now));
+          appendFileSync(process.env.GITHUB_OUTPUT, 'should_invoke=' + shouldInvoke + '\n');
+          console.log(shouldInvoke ? 'WORLD_AI_RECOVERY_WINDOW_OPEN' : 'WORLD_AI_RECOVERY_WINDOW_CLOSED');
+          NODE
+      - name: Record a private bounded world AI research memo
+        if: github.event_name == 'schedule' || steps.ai_recovery.outputs.should_invoke == 'true'
+        env:
+          FENICE_R2_AI_RESEARCH_ONLY: "true"
+        run: node scripts/invoke-one-global-cloud-signal-cycle.mjs
+
+  cloud-ai-budget-preflight:
+    # Fixed trusted production deploy: initialize conservative cutover once,
+    # verify model metadata without generation. No PAPER operation.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.name == 'Fenice Production Deploy' && github.event.workflow_run.event != 'workflow_dispatch'
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - name: Require actual verified production deployment
+        id: confirmed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          [[ "$DEPLOY_RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$DEPLOY_RUN_ID/jobs?filter=latest&per_page=100" | jq -e '
+            [.jobs[] | select(.name == "deploy" and .conclusion == "success") | .steps[] |
+              select(.conclusion == "success") | .name] as $steps |
+            ($steps | index("Verify production alias points to the new Fenice deployment") != null) and
+            ($steps | index("Verify current broker read-only production endpoint") != null)' >/dev/null
+      - name: Verify R2 budget and model metadata without generation
+        if: steps.confirmed.conclusion == 'success'
+        env:
+          FENICE_R2_AI_BUDGET_PREFLIGHT: "true"
+        run: node scripts/invoke-one-global-cloud-signal-cycle.mjs

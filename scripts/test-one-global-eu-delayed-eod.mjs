@@ -4,7 +4,7 @@ import {deflateRawSync} from 'node:zlib';
 import {readFileSync} from 'node:fs';
 import {
   buildOneGlobalEuDualVenueReport,
-  ONE_GLOBAL_MILAN_INSTRUMENTS,
+  ONE_GLOBAL_MILAN_INSTRUMENTS,ONE_GLOBAL_R2_MILAN_INSTRUMENTS,
   CBOE_POLICY_URL,
   ONE_GLOBAL_EU_RIGHTS_DOCUMENTS,
   MAX_ONE_GLOBAL_EURONEXT_CSV_BYTES,
@@ -18,7 +18,9 @@ import {
   oneGlobalNextReviewedMilanSession2026,
   parseOneGlobalCboeCeux,
   parseOneGlobalEuronextMilan,
+  scanOneGlobalEuDualVenueReports,
 } from '../lib/market/one-global-eu-delayed-eod.mjs';
+import {createProspectiveR2PaperStore} from '../lib/trading/one-global-r2-prospective-paper-store.mjs';
 import {newOneGlobalEodPaperLedger,recordOneGlobalEodSignal,replayOneGlobalEodPaperLedger,
   settleOneGlobalEodSignal} from '../lib/trading/one-global-eod-paper.mjs';
 import {inspectOneGlobalEuSourceAccess,runOneGlobalCloudEuProspectiveCycle,
@@ -26,7 +28,7 @@ import {inspectOneGlobalEuSourceAccess,runOneGlobalCloudEuProspectiveCycle,
 import {ensureOneGlobalEuEvidenceContext,refreshExistingEuRights} from '../lib/trading/one-global-eu-evidence-context.mjs';
 import {oneGlobalReviewSubjectSha256,validOneGlobalEvidenceReview} from '../lib/trading/one-global-technical-review.mjs';
 import {fetchOneGlobalSettlementSource} from '../lib/market/one-global-cloud-settlement-sources.mjs';
-import {runOneGlobalCloudSettlementCycle} from '../lib/trading/one-global-cloud-settlement.mjs';
+import {runOneGlobalCloudSettlementCycle,validateOneGlobalSettlementContext} from '../lib/trading/one-global-cloud-settlement.mjs';
 
 // Every value in this file is synthetic. The test validates the strict parser
 // and official-interface contract; it does not claim a real market observation.
@@ -116,6 +118,54 @@ const report=buildOneGlobalEuDualVenueReport({euronextRaw:zip,cboeRaw:cboe,symbo
   observedAt:'2026-11-13T17:00:00.000Z'});
 assert.equal(report.researchIndicator,'UPTREND_RESEARCH_ONLY');assert(report.closeDifferencePct<.5);
 assert.equal(report.paperSettlementEligible,false);assert.equal(report.certifiedVirtualFills,0);
+const bamiIsin=ONE_GLOBAL_MILAN_INSTRUMENTS.BAMI.isin;
+const multiZip=zipCsv(csv+csv.split('\n').slice(2).join('\n').replaceAll(isin,bamiIsin));
+const multiCboe=Buffer.from(cboeCsv()+cboeCsv().replaceAll(isin,bamiIsin));
+const batchInput={euronextRaw:multiZip,cboeRaw:multiCboe,sessionDate,
+  observedAt:'2026-11-13T17:00:00.000Z'};
+assert.deepEqual(scanOneGlobalEuDualVenueReports({...batchInput,symbols:['BAMI','ISP','ENEL']}),
+  ['BAMI','ENEL'].map(symbol=>buildOneGlobalEuDualVenueReport({...batchInput,symbol})),
+  'Reuse only validated file bytes and preserve independent proofs and listing order');
+assert.deepEqual(scanOneGlobalEuDualVenueReports({...batchInput,euronextRaw:Buffer.from('invalid'),
+  symbols:['ENEL','BAMI']}),[]);
+// The batched scan must exactly equal the single-listing validators, not
+// hide invalid rows or lose duplicates/order. All prices are synthetic.
+{
+  const catalog=Object.values(ONE_GLOBAL_R2_MILAN_INSTRUMENTS);
+  const allPrimary=Buffer.from(csv.split('\n').slice(0,2).join('\n')+'\n'
+    +catalog.map(x=>csv.split('\n').slice(2).join('\n').replaceAll(isin,x.isin)).join(''));
+  const allSecondary=Buffer.from(catalog.map(x=>cboeCsv().replaceAll(isin,x.isin)).join(''));
+  const full={...batchInput,euronextRaw:allPrimary,cboeRaw:allSecondary};
+  const symbols=catalog.map(x=>x.symbol).reverse();
+  assert.deepEqual(scanOneGlobalEuDualVenueReports({...full,symbols}),
+    symbols.map(symbol=>buildOneGlobalEuDualVenueReport({...full,symbol})));
+  const duplicateSymbols=['ENEL','BAMI','ENEL','SPM','UNKNOWN'];
+  assert.deepEqual(scanOneGlobalEuDualVenueReports({...full,symbols:duplicateSymbols}),
+    duplicateSymbols.filter(symbol=>symbol!=='UNKNOWN').map(symbol=>buildOneGlobalEuDualVenueReport({...full,symbol})));
+  // A malformed line can mention a valid ISIN in a non-identity field.
+  // Reject only affected names, never the unrelated market candidates.
+  for(const source of ['euronextRaw','cboeRaw']){
+    // Euronext identity is column 3; Cboe identity is column 2.
+    const malformed=source==='euronextRaw'?'bad,'+isin+',bad\n':'bad,bad,'+isin+'\n';
+    const bad={...full,[source]:Buffer.concat([full[source],Buffer.from(malformed)])};
+    assert.throws(()=>buildOneGlobalEuDualVenueReport({...bad,symbol:'ENEL'}),/ROW_SHAPE_INVALID/);
+    assert.deepEqual(scanOneGlobalEuDualVenueReports({...bad,symbols:['ENEL','BAMI']}),
+      [buildOneGlobalEuDualVenueReport({...bad,symbol:'BAMI'})]);
+  }
+  // Many repeated mentions in a malformed row still affect exactly one
+  // configured identity, and must never suppress unrelated candidates.
+  const repeatedMentions={...full,euronextRaw:Buffer.concat([allPrimary,Buffer.from('bad,'+isin.repeat(100000)+'\n')])};
+  assert.deepEqual(scanOneGlobalEuDualVenueReports({...repeatedMentions,symbols:['ENEL','BAMI']}),
+    [buildOneGlobalEuDualVenueReport({...repeatedMentions,symbol:'BAMI'})]);
+  // Retain repeated actual lines; duplicate mentions within one row must
+  // not double-count. Unrelated garbage remains irrelevant to each listing.
+  const repeated=euronextRow({tradeAt:'2026-11-13T16:29:59.000000Z',price:'9.9600000',quantity:1,id:isin});
+  const repeats={...full,euronextRaw:Buffer.concat([full.euronextRaw,Buffer.from(repeated+'\n'+repeated+'\nunknown malformed row\n')])};
+  assert.deepEqual(scanOneGlobalEuDualVenueReports({...repeats,symbols:['ENEL','BAMI']}),
+    ['ENEL','BAMI'].map(symbol=>buildOneGlobalEuDualVenueReport({...repeats,symbol})));
+  assert.deepEqual(scanOneGlobalEuDualVenueReports({...full,cboeRaw:Buffer.concat([allSecondary,Buffer.from([0xff])]),symbols:['ENEL']}),[]);
+  console.log('PASS synthetic 30-listing indexed batch parity, repeated mentions/rows, malformed row isolation, invalid UTF-8 rejection.');
+}
 // Regression: additional official Milan identities reuse the SAME unchanged
 // dual-venue parser and never become signals from the radar by themselves.
 // Synthetic observations are not license/owner/session evidence.
@@ -277,12 +327,26 @@ function memory(ledger=existing){
   };
 }
 const cycleNow='2026-11-13T17:15:00.000Z';let evidenceCalls=0;
+const radarAsset=(symbol,exchangeMic='XMIL')=>({
+  symbol,name:symbol,assetClass:'Azioni',currency:exchangeMic==='XMIL'?'EUR':'USD',price:20,riskScore:40,
+  technical:{exchangeMic,yahooSymbol:symbol+'.MI',source:'Yahoo Finance chart (synthetic)',
+    observedAt:'2026-11-13T08:00:00.000Z',timestampSemantics:'DAILY_CANDLE_SESSION_BUCKET_NOT_LAST_TRADE',
+    dailyBarCompletion:{status:'RESEARCH_SESSION_COMPLETED'},scores:{dataCompleteness:100,trend:80},
+    indicators:{rsi14:60,sma20:18,sma50:17},returns:{oneMonthPercent:8,threeMonthPercent:12}},
+});
+const radarTerminal=(...assets)=>({generatedAt:cycleNow,assets,
+  worldResearch:{brokerOrdersAllowed:false,paperEligible:0,verifiedExecutableQuotes:0}});
 const ensureEvidenceContext=async input=>{evidenceCalls++;assert.equal(input.sessionDate,'2026-11-16');
   assert.deepEqual(input.observedSymbols,['ENEL']);
   assert.equal(input.rawEvidence.sessionDate,sessionDate);assert.match(input.rawEvidence.euronextHash,/^[a-f0-9]{64}$/);return {changed:true};};
 const cycleStore=memory();
-const cycle=await runOneGlobalCloudEuProspectiveCycle({storage:cycleStore,clock:()=>cycleNow,fetcher,ensureEvidenceContext});
+const cycle=await runOneGlobalCloudEuProspectiveCycle({storage:cycleStore,clock:()=>cycleNow,fetcher,ensureEvidenceContext,
+  readWorldTerminal:async()=>radarTerminal(radarAsset('ENEL'),radarAsset('AAPL','XNAS'))});
 assert.equal(cycle.state,'EU_PROSPECTIVE_SIGNAL_COMMITTED_PRIVATE');assert.equal(cycle.newSignals,1);
+assert.equal(cycle.radarState,'WORLD_RADAR_BUY_PRIORITIZED');
+assert.equal(cycle.radarOpportunities,2);
+assert.equal(cycle.radarMatchedInstruments,1);
+assert.equal(cycle.radarQualifiedBuys,1);
 // SYNTHETIC partial coverage: only ENEL exists in fixture; the other five
 // official identities fail parsing. The successful SIGNAL must still account
 // for ALL six attempted pairs, or the strict public forensic report rejects
@@ -295,7 +359,249 @@ assert.equal(cycle.paperFillsCreated,0);assert.equal(cycleStore.writes,1);assert
 assert.equal(cycleStore.artifacts,3);assert.equal(evidenceCalls,1);
 assert.deepEqual(cycleStore.ledger.events.slice(0,existing.events.length),existing.events);
 assert.equal(cycleStore.ledger.events.at(-1).kind,'SIGNAL');assert.equal(cycleStore.ledger.events.at(-1).key,'XMIL:ENEL');
+const selectedArchive=await cycleStore.readResearchObservation(cycleStore.ledger.events.at(-1).sourceSnapshotHash);
+assert.equal(JSON.parse(selectedArchive.body).radarSelection.isin,isin);
 assert.equal(replayOneGlobalEodPaperLedger(cycleStore.ledger).virtualBuys,0);
+const multiVenueFetcher=(url,init)=>String(url).includes('marketdata.euronext.com')?new Response(allPrimary)
+  :String(url)===discoveryUrl?new Response(allSecondary):fetcher(url,init);
+for(const [readWorldTerminal,inputFetcher,expectedState,expectedKey,matched] of [
+  [async()=>radarTerminal(radarAsset('BAMI')),multiVenueFetcher,'WORLD_RADAR_BUY_PRIORITIZED','XMIL:BAMI',1],
+  [async()=>radarTerminal(radarAsset('BAMI')),fetcher,'WORLD_RADAR_NO_QUALIFIED_BUY','XMIL:ENEL',1],
+  [async()=>radarTerminal({...radarAsset('BAMI'),currency:'USD'}),multiVenueFetcher,'WORLD_RADAR_NO_QUALIFIED_BUY','XMIL:ENEL',0],
+  [async()=>radarTerminal({...radarAsset('BAMI'),globalVenueResearchOnly:true,targetWeightPercent:1}),
+    multiVenueFetcher,'WORLD_RADAR_UNAVAILABLE','XMIL:ENEL',0],
+  [async()=>{throw Error('synthetic terminal failure');},multiVenueFetcher,'WORLD_RADAR_UNAVAILABLE','XMIL:ENEL',0],
+  [async()=>({...radarTerminal(radarAsset('BAMI')),generatedAt:'2026-11-13T08:00:00.000Z'}),multiVenueFetcher,
+    'WORLD_RADAR_STALE','XMIL:ENEL',0],
+]){
+  const storage=memory();
+  const result=await runOneGlobalCloudEuProspectiveCycle({storage,clock:()=>cycleNow,fetcher:inputFetcher,
+    ensureEvidenceContext:async()=>({changed:true}),readWorldTerminal});
+  assert.equal(result.radarState,expectedState);
+  assert.equal(result.radarMatchedInstruments,matched);
+  assert.equal(storage.ledger.events.at(-1).key,expectedKey);
+  assert.equal(result.paperFillsCreated,0);
+  assert.equal(result.liveTradingAllowed,false);
+}
+
+// R2 expansion regression: a candidate outside the six-name legacy set
+// receives a forward signal from the SAME two verified synthetic venue files.
+// Real R2 adapter with memory transport; no genuine trade or rights claimed.
+for(const candidateSymbol of ['A2A','SPM']){
+  const candidateKey='XMIL:'+candidateSymbol;
+  const catalog=Object.values(ONE_GLOBAL_R2_MILAN_INSTRUMENTS);
+  assert.equal(catalog.length,30);
+  assert.equal(new Set(catalog.map(x=>x.isin)).size,30);
+  assert.equal(Object.keys(ONE_GLOBAL_MILAN_INSTRUMENTS).length,6);
+  assert.deepEqual(catalog.slice(6,18).map(x=>[x.symbol,x.isin]),[["A2A","IT0001233417"],["ACE","IT0001207098"],["BGN","IT0001031084"],["BMED","IT0004776628"],["BMPS","IT0005508921"],["FBK","IT0000072170"],["G","IT0000062072"],["HER","IT0001250932"],["PST","IT0003796171"],["PRY","IT0004176001"],["REC","IT0003828271"],["SRG","IT0003153415"]]);
+  assert.deepEqual(catalog.slice(18).map(x=>[x.symbol,x.isin]),[["AZM","IT0003261697"],["BPE","IT0000066123"],["BC","IT0004764699"],["DIA","IT0003492391"],["INW","IT0005090300"],["ITG","IT0005211237"],["LDO","IT0003856405"],["MONC","IT0004965148"],["NEXI","IT0005366767"],["PIRC","IT0005278236"],["SPM","IT0005495657"],["UNI","IT0004810054"]]);
+  const newIsin=ONE_GLOBAL_R2_MILAN_INSTRUMENTS[candidateSymbol].isin;
+  const newPrimary=zipCsv(csv.replaceAll(isin,newIsin));
+  const newSecondary=Buffer.from(cboeCsv().replaceAll(isin,newIsin));
+  const objects=new Map();let version=0,sourceCalls=0,contextCalls=0;
+  const transport=async({method,key,body,condition})=>{
+    const current=objects.get(key);
+    if(method==='GET'){
+      if(condition['if-match']&&current?.etag!==condition['if-match'])return {status:412};
+      return current?{status:200,...current}:{status:404};
+    }
+    if((condition['if-match']&&condition['if-match']!==current?.etag)||(condition['if-none-match']==='*'&&current))return {status:412};
+    objects.set(key,{body:Buffer.from(body),etag:'"r2-eu-'+(++version)+'"'});
+    return {status:200};
+  };
+  let fixtureClock=cycleNow;
+  const r2=createProspectiveR2PaperStore({transport,clock:()=>fixtureClock});
+  await r2.initialize();
+  const qualifiedFetcher=async(url,init)=>{
+    sourceCalls++;
+    const href=String(url);
+    if(href.includes('marketdata.euronext.com'))return new Response(newPrimary);
+    if(href===discoveryUrl)return new Response(newSecondary);
+    return fetcher(url,init);
+  };
+  const result=await runOneGlobalCloudEuProspectiveCycle({storage:r2,clock:()=>cycleNow,
+    fetcher:qualifiedFetcher,readWorldTerminal:async()=>radarTerminal(radarAsset(candidateSymbol)),
+    ensureEvidenceContext:async input=>{contextCalls++;assert.deepEqual(input.observedSymbols,[candidateSymbol]);return {changed:true};}});
+  assert.equal(result.sourcePairsAttempted,30);
+  assert.equal(result.validatedCandidatePairs,1);
+  assert.equal(result.rejectedCandidatePairs,29);
+  assert.equal(result.radarState,'WORLD_RADAR_BUY_PRIORITIZED');
+  assert.equal(result.newSignals,1);
+  assert.equal(result.paperFillsCreated,0);
+  assert.equal(sourceCalls,3,'same shared source calls with expanded universe');
+  assert.equal(contextCalls,1);
+  // Independent R2 campaign: a stronger later catalog entry wins fallback
+  // selection. A fresh qualified radar candidate keeps its existing priority.
+  // Legacy campaign ordering is intentionally unchanged.
+  if(candidateSymbol==='SPM'){
+    const strongCsv=euronextCsv({auctionPrices:['10.2000000']}).replaceAll('9.9600000','10.1500000').replaceAll(isin,newIsin);
+    const weakCsv=csv;
+    const primaryPair=zipCsv(weakCsv+strongCsv.split('\n').slice(2).join('\n'));
+    const secondaryPair=Buffer.from(cboeCsv()+cboeCsv({price:'10.1900'}).replaceAll('9.9800','10.1800').replaceAll(isin,newIsin));
+    const pairFetcher=async(url,init)=>String(url).includes('marketdata.euronext.com')?new Response(primaryPair)
+      :String(url)===discoveryUrl?new Response(secondaryPair):fetcher(url,init);
+    // Exercise opposing metrics and each deterministic tie-break through the
+    // real prospective cycle, not through a duplicate of the ranking logic.
+    const makeRankFetcher=(otherPrimary,otherSecondary,otherIsin=newIsin)=>{
+      const p=zipCsv(weakCsv+otherPrimary.replaceAll(isin,otherIsin).split('\n').slice(2).join('\n'));
+      const s=Buffer.from(cboeCsv()+otherSecondary.replaceAll(isin,otherIsin));
+      return async(url,init)=>String(url).includes('marketdata.euronext.com')?new Response(p)
+        :String(url)===discoveryUrl?new Response(s):fetcher(url,init);
+    };
+    // SPM has higher closing prices and smaller venue divergence, but its
+    // weaker continuous-last/VWAP component must lose to ENEL.
+    const conflicting=euronextCsv({auctionPrices:['10.2000000']}).replaceAll('9.9600000','9.9000000');
+    // Equal weakest strength: a closer independent price wins on divergence.
+    const closer=cboeCsv({price:'10.0000'});
+    // Double every trade quantity; prices and VWAP remain identical.
+    const higherTurnover=weakCsv.replace(/,"(10[0-9]|11[01]|500|1000)","MONE"/g,
+      (_,qty)=>',"'+String(Number(qty)*2)+'","MONE"');
+    assert.notEqual(higherTurnover,weakCsv);
+    // A2A appears later in the catalog but its key sorts before ENEL.
+    const a2aIsin=ONE_GLOBAL_R2_MILAN_INSTRUMENTS.A2A.isin;
+    const cases=[
+      [pairFetcher,undefined,candidateKey],
+      [pairFetcher,async()=>{throw Error('synthetic unavailable radar');},candidateKey],
+      [pairFetcher,async()=>radarTerminal(radarAsset('ENEL')),'XMIL:ENEL'],
+      [makeRankFetcher(conflicting,cboeCsv({price:'10.1900'})),undefined,'XMIL:ENEL'],
+      [makeRankFetcher(weakCsv,closer),undefined,candidateKey],
+      [makeRankFetcher(higherTurnover,cboeCsv()),undefined,candidateKey],
+      [makeRankFetcher(weakCsv,cboeCsv(),a2aIsin),undefined,'XMIL:A2A'],
+    ];
+    for(const [caseFetcher,radarReader,expectedKey] of cases){
+      const isolated=new Map();let seq=0,probes=0;
+      const isolatedTransport=async({method,key,body,condition})=>{
+        const current=isolated.get(key);
+        if(method==='GET'){
+          if(condition['if-match']&&current?.etag!==condition['if-match'])return {status:412};
+          return current?{status:200,...current}:{status:404};
+        }
+        if((condition['if-match']&&condition['if-match']!==current?.etag)||(condition['if-none-match']==='*'&&current))return {status:412};
+        isolated.set(key,{body:Buffer.from(body),etag:'"rank-'+(++seq)+'"'});return {status:200};
+      };
+      const rankStore=createProspectiveR2PaperStore({transport:isolatedTransport,clock:()=>cycleNow});
+      await rankStore.initialize();
+      const rank=await runOneGlobalCloudEuProspectiveCycle({storage:rankStore,clock:()=>cycleNow,readWorldTerminal:radarReader,
+        fetcher:async(...args)=>{probes++;return caseFetcher(...args);},ensureEvidenceContext:async input=>{
+          assert.deepEqual(input.observedSymbols,[expectedKey.split(':')[1]]);return {changed:true};}});
+      assert.equal(rank.eligibleBuyCandidates,2);
+      assert.equal(rank.newSignals,1);assert.equal(rank.paperFillsCreated,0);assert.equal(probes,3);
+      const rankedLedger=JSON.parse((await rankStore.read()).body);
+      assert.equal(rankedLedger.events[0].key,expectedKey);
+      assert.equal(replayOneGlobalEodPaperLedger(rankedLedger).cashEuro,1000);
+    }
+    const legacy=memory();
+    await runOneGlobalCloudEuProspectiveCycle({storage:legacy,clock:()=>cycleNow,fetcher:pairFetcher,
+      ensureEvidenceContext:async()=>({changed:true})});
+    assert.equal(legacy.ledger.events.at(-1).key,'XMIL:ENEL');
+    console.log('PASS synthetic R2 fallback ranks qualified dual-venue BUYs, radar priority retained, no extra requests or fills.');
+  }
+  const ledger=JSON.parse((await r2.read()).body);
+  assert.equal(ledger.events.length,1);
+  assert.equal(ledger.events[0].key,candidateKey);
+  assert.equal(ledger.events[0].sourceRightsIndependentlyCertified,false);
+  assert.equal(replayOneGlobalEodPaperLedger(ledger).virtualBuys,0);
+  const duplicate=await runOneGlobalCloudEuProspectiveCycle({storage:r2,clock:()=>cycleNow,
+    fetcher:async()=>{throw Error('same-day duplicate must not collect');}});
+  assert.equal(duplicate.state,'EU_SESSION_SIGNAL_ALREADY_COMMITTED');
+  assert.equal(duplicate.newSignals,0);
+  assert.equal(JSON.parse((await r2.read()).body).events.length,1);
+  const bearish=buildOneGlobalEuDualVenueReport({euronextRaw:zipCsv(euronextCsv({auctionPrices:['9.1000000']}).replaceAll('9.9600000','9.0000000').replaceAll(isin,newIsin)),
+    cboeRaw:Buffer.from(cboeCsv({price:'9.0900'}).replaceAll(isin,newIsin)),symbol:candidateSymbol,sessionDate,observedAt:cycleNow});
+  assert.equal(isOneGlobalEuConfirmedExitResearch(bearish),true);
+  assert.equal(isOneGlobalEuConfirmedExitResearch({...bearish,key:'XMIL:ENEL'}),false);
+
+  // End-to-end R2 settlement on the reviewed NEXT session, then a confirmed
+  // bearish SELL signal and its following-session FILL. All inputs below
+  // (including owner review documents) are isolated synthetic fixtures.
+  const nextDay='2026-11-16',exitDay='2026-11-17';
+  const docs=[];
+  const doc=(kind,value)=>{
+    const bytes=Buffer.from(typeof value==='string'?value:JSON.stringify(value));
+    const sha256=createHash('sha256').update(bytes).digest('hex');
+    docs.push({kind,sha256,bodyBase64:bytes.toString('base64')});return sha256;
+  };
+  const authorityEvidenceSha256=doc('ORIGINAL_OWNER_PAPER_CONSENT',authority);
+  const identity={key:candidateKey,mic:'XMIL',currency:'EUR'};
+  const context={kind:'ONE_GLOBAL_PRIVATE_SETTLEMENT_CONTEXT',authority,authorityEvidenceSha256,documents:docs,
+    markets:[{...identity,sources:['euronext-mifir','cboe-eu-mifir'].map((providerId,i)=>({
+      providerId,...identity,symbol:newIsin,sourceFamily:i?'cboe-ceux-orderbook':'euronext-mtaa-primary',
+      reviewedByOwner:true,reviewedAt:cycleNow,
+      independenceEvidenceSha256:doc('PROVIDER_UPSTREAM_PROVENANCE','SYNTHETIC '+candidateSymbol+' dual venue proof '+i),
+    })),ownerReviewedRights:syntheticRights.map((right,i)=>({...right,
+      evidenceSha256:doc('ORIGINAL_PROVIDER_USAGE_RIGHTS','SYNTHETIC '+candidateSymbol+' private right '+i)}))}],
+    sessions:[nextDay,exitDay].map(sessionDate=>({mic:'XMIL',sessionDate,...oneGlobalMilanSession(sessionDate),
+      reviewedByOwner:true,reviewedAt:cycleNow,
+      evidenceSha256:doc('ORIGINAL_EXCHANGE_SESSION','SYNTHETIC '+candidateSymbol+' exact session '+sessionDate)}))};
+  await r2.writeSettlementContext({expectedEtag:null,body:JSON.stringify(context,null,2)+'\n'});
+  const providerFixture=({day,down=false})=>{
+    const compact=day.replaceAll('-',''),url=discoveryUrl.replace('20261113',compact);
+    const primary=down?euronextCsv({auctionPrices:['9.1000000']}).replaceAll('9.9600000','9.0000000'):euronextCsv();
+    const primaryBytes=zipCsv(primary.replaceAll(isin,newIsin).replaceAll(sessionDate,day));
+    const secondaryBytes=Buffer.from(cboeCsv(down?{price:'9.0900'}:{}).replaceAll(isin,newIsin).replaceAll(sessionDate,day));
+    return async(input,init)=>{
+      const href=String(input);assert.equal(init.redirect,'error');assert.equal(init.cache,'no-store');
+      if(href.includes('marketdata.euronext.com'))return new Response(primaryBytes);
+      if(href.startsWith('https://www-api.cboe.com/europe/equities/transparency_data/get_file_map?')){
+        assert.equal(new URL(href).searchParams.get('date'),day);
+        return Response.json({daily:[],minute:[{filename:'eqt_trade_CEUX_'+compact+'_1629.csv',serveUrl:url}]});
+      }
+      assert.equal(href,url);return new Response(secondaryBytes);
+    };
+  };
+  // Wrong exact instrument mapping must fail even with a real catalog ISIN.
+  const wrongContext=structuredClone(context);
+  wrongContext.markets[0].sources[0].symbol=ONE_GLOBAL_MILAN_INSTRUMENTS.BAMI.isin;
+  assert.throws(()=>validateOneGlobalSettlementContext({context:wrongContext,signal:ledger.events[0],
+    nowIso:nextDay+'T17:15:00.000Z'}),/MILAN_SOURCE_ISIN_MISMATCH/);
+  fixtureClock=nextDay+'T17:15:00.000Z';
+  const declined=providerFixture({day:nextDay,down:true});
+  const buy=await runOneGlobalCloudSettlementCycle({storage:r2,clock:()=>fixtureClock,fetcher:declined});
+  assert.equal(buy.paperFillsCreated,1,JSON.stringify(buy.settlementBlockers));
+  assert.equal(buy.prospectiveJournalVerified,true);
+  assert.equal(buy.originalJournalVerified,false);
+  const acquired=JSON.parse((await r2.read()).body);
+  assert.deepEqual(acquired.events.slice(0,1),ledger.events);
+  assert.equal(acquired.events.at(-1).kind,'FILL');
+  assert.equal(acquired.events.at(-1).key,candidateKey);
+  assert.equal(acquired.events.at(-1).side,'BUY');
+  assert.equal(acquired.events.at(-1).sessionDate,nextDay);
+  const position=replayOneGlobalEodPaperLedger(acquired).positions[candidateKey];
+  assert(position.quantity>0);
+  fixtureClock=nextDay+'T17:20:00.000Z';
+  const exit=await runOneGlobalCloudEuProspectiveCycle({storage:r2,clock:()=>fixtureClock,fetcher:declined,
+    ensureEvidenceContext:async input=>{assert.deepEqual(input.observedSymbols,[candidateSymbol]);
+      assert.equal(input.sessionDate,exitDay);return {changed:false};}});
+  assert.equal(exit.state,'EU_PROSPECTIVE_EXIT_SIGNAL_COMMITTED_PRIVATE');
+  assert.equal(exit.newSignals,1);assert.equal(exit.paperFillsCreated,0);
+  const exiting=JSON.parse((await r2.read()).body);
+  assert.deepEqual(exiting.events.slice(0,2),acquired.events);
+  assert.equal(exiting.events.at(-1).side,'SELL');
+  assert.equal(exiting.events.at(-1).key,candidateKey);
+  fixtureClock=exitDay+'T17:15:00.000Z';
+  const sale=await runOneGlobalCloudSettlementCycle({storage:r2,clock:()=>fixtureClock,
+    fetcher:providerFixture({day:exitDay,down:true})});
+  assert.equal(sale.paperFillsCreated,1,JSON.stringify(sale.settlementBlockers));
+  const final=JSON.parse((await r2.read()).body),replay=replayOneGlobalEodPaperLedger(final);
+  assert.deepEqual(final.events.slice(0,3),exiting.events);
+  assert.equal(final.events.at(-1).side,'SELL');
+  assert.equal(final.events.at(-1).sessionDate,exitDay);
+  assert.equal(replay.virtualBuys,1);assert.equal(replay.virtualSells,1);
+  assert.equal(replay.closedVirtualRoundTrips,1);
+  assert.equal(replay.positions[candidateKey]?.quantity??0,0);
+  assert.equal(replay.pendingSignals.length,0);
+  assert(Number.isFinite(replay.realizedNetEuro));
+  assert.equal((await r2.verifyCurrentSnapshot()).verified,true);
+  for(const report of [buy,sale]){
+    assert.equal(report.certifiedTrades,0);assert.equal(report.phase9Credit,0);
+    assert.equal(report.liveTradingAllowed,false);assert.equal(report.brokerConnectivityAllowed,false);
+  }
+  assert.equal((await runOneGlobalCloudSettlementCycle({storage:r2,clock:()=>fixtureClock,
+    fetcher:async()=>{throw Error('Closed cycle must never fetch');}})).paperFillsCreated,0);
+  console.log('PASS synthetic R2 '+candidateSymbol+' BUY/FILL/SELL/FILL, exact next sessions and net result, no real or certified trades.');
+
+}
+
 // Before the EU journal CAS, re-read the immutable original bytes and
 // authoritative provider HEAD timestamp. All failures refuse a SIGNAL.
 const negativeEnsureContext=async()=>({changed:true});
@@ -445,7 +751,9 @@ const mondayFetcher=async(url,init)=>{
 const mondayClock='2026-11-16T17:15:00.000Z'; // 18:15 CET
 const mondayStore=memory();let mondayEvidenceCalls=0;
 const mondaySignal=await runOneGlobalCloudEuProspectiveCycle({storage:mondayStore,
-  clock:()=>mondayClock,fetcher:mondayFetcher,ensureEvidenceContext:async x=>{
+  clock:()=>mondayClock,fetcher:mondayFetcher,
+  readWorldTerminal:async()=>({...radarTerminal(radarAsset('ENEL')),generatedAt:mondayClock}),
+  ensureEvidenceContext:async x=>{
     mondayEvidenceCalls++;
     assert.equal(x.sessionDate,tuesday,'Tuesday next session must be checked BEFORE signal CAS');
     assert.equal(x.rawEvidence.sessionDate,monday);
@@ -453,6 +761,7 @@ const mondaySignal=await runOneGlobalCloudEuProspectiveCycle({storage:mondayStor
     return {changed:true};
   }});
 assert.equal(mondaySignal.state,'EU_PROSPECTIVE_SIGNAL_COMMITTED_PRIVATE');
+assert.equal(mondaySignal.radarState,'WORLD_RADAR_BUY_PRIORITIZED');
 assert.equal(mondaySignal.newSignals,1);
 assert.equal(mondaySignal.paperFillsCreated,0);
 assert.equal(mondayEvidenceCalls,1);
@@ -501,6 +810,23 @@ const mondayOriginalContext={kind:'ONE_GLOBAL_PRIVATE_SETTLEMENT_CONTEXT',author
     evidenceSha256:originalDoc('ORIGINAL_EXCHANGE_SESSION','SYNTHETIC ONLY exact Tuesday exchange session')}],
 };
 const originalContextBody=JSON.stringify(mondayOriginalContext);
+// A valid ISIN from the same venue can still identify the wrong instrument.
+// Check both provider mappings before the next session or any price request.
+for(const providerId of ['euronext-mifir','cboe-eu-mifir']){
+  const context=structuredClone(mondayOriginalContext);
+  const source=context.markets[0].sources.find(item=>item.providerId===providerId);
+  source.symbol=ONE_GLOBAL_MILAN_INSTRUMENTS.BAMI.isin;
+  for(const nowIso of ['2026-11-17T17:15:00.000Z',mondayClock]){
+    assert.throws(()=>validateOneGlobalSettlementContext({
+      context,signal:mondayStore.ledger.events.at(-1),nowIso,
+    }),/CLOUD_SETTLEMENT_MILAN_SOURCE_ISIN_MISMATCH/,providerId);
+  }
+}
+{
+  assert.throws(()=>validateOneGlobalSettlementContext({
+    context:mondayOriginalContext,signal:mondayStore.ledger.events.at(-1),nowIso:mondayClock,
+  }),/CLOUD_SETTLEMENT_NEXT_SESSION_NOT_COMPLETED/);
+}
 // An authenticating storage double exercises the context importer. Only the
 // instrument with two agreeing reports may receive a new provenance mapping.
 {

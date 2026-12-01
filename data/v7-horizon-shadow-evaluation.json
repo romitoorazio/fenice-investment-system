@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-21T04:01:18.044Z",
+  "generatedAt": "2026-12-01T11:55:57.489Z",
   "purpose": "Forward-only scorecard for V7 staged shadow accumulation versus remaining in cash/waiting.",
   "safety": {
     "diagnosticOnly": true,
@@ -42,48 +42,48 @@
   },
   "sourceState": {
     "sourceFresh": true,
-    "horizonGeneratedAt": "2026-11-21T03:54:53.428Z",
-    "committeeGeneratedAt": "2026-11-21T02:19:37.654Z",
+    "horizonGeneratedAt": "2026-12-01T11:42:54.123Z",
+    "committeeGeneratedAt": "2026-11-30T22:40:50.764Z",
     "selectedNow": [],
     "quoteVerifiedForMarks": [],
     "excludedMissingOrStalePriceEvidence": [
+      "NESN",
       "ASML",
       "600519",
-      "AMZN",
-      "NESN",
-      "TSM",
-      "CBA",
       "TLT",
-      "ENEL",
+      "AMZN",
       "SPY",
-      "IWM",
-      "RELIANCE",
-      "BAMI",
+      "ENEL",
+      "CBA",
+      "TSM",
       "7203",
-      "SIE",
-      "QQQ",
       "RY",
-      "META",
-      "NVDA",
-      "HSBA",
-      "RXRX",
+      "RELIANCE",
+      "IWM",
+      "QQQ",
       "DTE",
+      "BAMI",
+      "META",
+      "RXRX",
+      "SIE",
+      "MC",
       "AAPL",
       "GLD",
       "PETR4",
       "CRSP",
+      "HSBA",
       "BIOX",
-      "MC",
       "MSFT",
+      "NVDA",
       "NTLA",
+      "0700",
       "GOOGL",
       "BTC",
-      "0700",
       "NPN",
       "ETH"
     ]
   },
-  "activeRecords": 9,
+  "activeRecords": 3,
   "totalRecords": 9,
   "matured7d": {
     "checkpoint": "7d",
@@ -397,9 +397,9 @@
       "symbol": "SPY",
       "observationDate": "2026-10-07",
       "referencePrice": 777.58,
-      "lastPrice": 767.93,
-      "stagedMarkToMarketPercent": -0.59,
-      "lumpSumMarkToMarketPercent": -1.24,
+      "lastPrice": 715.26,
+      "stagedMarkToMarketPercent": -7.4,
+      "lumpSumMarkToMarketPercent": -8.01,
       "executedTrancheCount": 2,
       "trancheStates": [
         {
@@ -417,7 +417,7 @@
         {
           "number": 3,
           "targetOffsetDays": 14,
-          "status": "PENDING",
+          "status": "SKIPPED_SIGNAL_INVALIDATED",
           "price": null
         }
       ],
@@ -436,16 +436,21 @@
         "worstObservedStagedReturnPercent": -1.21,
         "resultVsWait": "LAGS_WAIT"
       },
-      "checkpoint30d": null
+      "checkpoint30d": {
+        "status": "MISSED",
+        "targetOffsetDays": 30,
+        "resolvedAt": "2026-11-25T18:47:56.790Z",
+        "reason": "No fresh evaluation mark arrived inside the checkpoint window."
+      }
     },
     {
       "id": "2026-10-07:QQQ",
       "symbol": "QQQ",
       "observationDate": "2026-10-07",
       "referencePrice": 757.48,
-      "lastPrice": 728.13,
-      "stagedMarkToMarketPercent": -1.91,
-      "lumpSumMarkToMarketPercent": -3.88,
+      "lastPrice": 629.71,
+      "stagedMarkToMarketPercent": -15.17,
+      "lumpSumMarkToMarketPercent": -16.87,
       "executedTrancheCount": 2,
       "trancheStates": [
         {
@@ -463,7 +468,7 @@
         {
           "number": 3,
           "targetOffsetDays": 14,
-          "status": "PENDING",
+          "status": "SKIPPED_SIGNAL_INVALIDATED",
           "price": null
         }
       ],
@@ -482,7 +487,12 @@
         "worstObservedStagedReturnPercent": -3.8,
         "resultVsWait": "LAGS_WAIT"
       },
-      "checkpoint30d": null
+      "checkpoint30d": {
+        "status": "MISSED",
+        "targetOffsetDays": 30,
+        "resolvedAt": "2026-11-25T18:47:56.790Z",
+        "reason": "No fresh evaluation mark arrived inside the checkpoint window."
+      }
     },
     {
       "id": "2026-10-07:TSM",
@@ -535,9 +545,9 @@
       "symbol": "SPY",
       "observationDate": "2026-10-13",
       "referencePrice": 777.74,
-      "lastPrice": 767.93,
-      "stagedMarkToMarketPercent": -1.26,
-      "lumpSumMarkToMarketPercent": -1.26,
+      "lastPrice": 715.26,
+      "stagedMarkToMarketPercent": -8.03,
+      "lumpSumMarkToMarketPercent": -8.03,
       "executedTrancheCount": 1,
       "trancheStates": [
         {
@@ -549,27 +559,37 @@
         {
           "number": 2,
           "targetOffsetDays": 7,
-          "status": "PENDING",
+          "status": "SKIPPED_SIGNAL_INVALIDATED",
           "price": null
         },
         {
           "number": 3,
           "targetOffsetDays": 14,
-          "status": "PENDING",
+          "status": "SKIPPED_SIGNAL_INVALIDATED",
           "price": null
         }
       ],
-      "checkpoint7d": null,
-      "checkpoint30d": null
+      "checkpoint7d": {
+        "status": "MISSED",
+        "targetOffsetDays": 7,
+        "resolvedAt": "2026-11-25T18:47:56.790Z",
+        "reason": "No fresh evaluation mark arrived inside the checkpoint window."
+      },
+      "checkpoint30d": {
+        "status": "MISSED",
+        "targetOffsetDays": 30,
+        "resolvedAt": "2026-11-25T18:47:56.790Z",
+        "reason": "No fresh evaluation mark arrived inside the checkpoint window."
+      }
     },
     {
       "id": "2026-10-13:QQQ",
       "symbol": "QQQ",
       "observationDate": "2026-10-13",
       "referencePrice": 740.1,
-      "lastPrice": 728.13,
-      "stagedMarkToMarketPercent": -1.62,
-      "lumpSumMarkToMarketPercent": -1.62,
+      "lastPrice": 629.71,
+      "stagedMarkToMarketPercent": -14.92,
+      "lumpSumMarkToMarketPercent": -14.92,
       "executedTrancheCount": 1,
       "trancheStates": [
         {
@@ -581,18 +601,28 @@
         {
           "number": 2,
           "targetOffsetDays": 7,
-          "status": "PENDING",
+          "status": "SKIPPED_SIGNAL_INVALIDATED",
           "price": null
         },
         {
           "number": 3,
           "targetOffsetDays": 14,
-          "status": "PENDING",
+          "status": "SKIPPED_SIGNAL_INVALIDATED",
           "price": null
         }
       ],
-      "checkpoint7d": null,
-      "checkpoint30d": null
+      "checkpoint7d": {
+        "status": "MISSED",
+        "targetOffsetDays": 7,
+        "resolvedAt": "2026-11-25T18:47:56.790Z",
+        "reason": "No fresh evaluation mark arrived inside the checkpoint window."
+      },
+      "checkpoint30d": {
+        "status": "MISSED",
+        "targetOffsetDays": 30,
+        "resolvedAt": "2026-11-25T18:47:56.790Z",
+        "reason": "No fresh evaluation mark arrived inside the checkpoint window."
+      }
     },
     {
       "id": "2026-10-13:ASML",
@@ -631,9 +661,9 @@
       "symbol": "SPY",
       "observationDate": "2026-10-14",
       "referencePrice": 775.42,
-      "lastPrice": 767.93,
-      "stagedMarkToMarketPercent": -0.97,
-      "lumpSumMarkToMarketPercent": -0.97,
+      "lastPrice": 715.26,
+      "stagedMarkToMarketPercent": -7.76,
+      "lumpSumMarkToMarketPercent": -7.76,
       "executedTrancheCount": 1,
       "trancheStates": [
         {
@@ -645,27 +675,37 @@
         {
           "number": 2,
           "targetOffsetDays": 7,
-          "status": "PENDING",
+          "status": "SKIPPED_SIGNAL_INVALIDATED",
           "price": null
         },
         {
           "number": 3,
           "targetOffsetDays": 14,
-          "status": "PENDING",
+          "status": "SKIPPED_SIGNAL_INVALIDATED",
           "price": null
         }
       ],
-      "checkpoint7d": null,
-      "checkpoint30d": null
+      "checkpoint7d": {
+        "status": "MISSED",
+        "targetOffsetDays": 7,
+        "resolvedAt": "2026-11-25T18:47:56.790Z",
+        "reason": "No fresh evaluation mark arrived inside the checkpoint window."
+      },
+      "checkpoint30d": {
+        "status": "MISSED",
+        "targetOffsetDays": 30,
+        "resolvedAt": "2026-11-25T18:47:56.790Z",
+        "reason": "No fresh evaluation mark arrived inside the checkpoint window."
+      }
     },
     {
       "id": "2026-10-14:QQQ",
       "symbol": "QQQ",
       "observationDate": "2026-10-14",
       "referencePrice": 739.06,
-      "lastPrice": 728.13,
-      "stagedMarkToMarketPercent": -1.48,
-      "lumpSumMarkToMarketPercent": -1.48,
+      "lastPrice": 629.71,
+      "stagedMarkToMarketPercent": -14.8,
+      "lumpSumMarkToMarketPercent": -14.8,
       "executedTrancheCount": 1,
       "trancheStates": [
         {
@@ -677,18 +717,28 @@
         {
           "number": 2,
           "targetOffsetDays": 7,
-          "status": "PENDING",
+          "status": "SKIPPED_SIGNAL_INVALIDATED",
           "price": null
         },
         {
           "number": 3,
           "targetOffsetDays": 14,
-          "status": "PENDING",
+          "status": "SKIPPED_SIGNAL_INVALIDATED",
           "price": null
         }
       ],
-      "checkpoint7d": null,
-      "checkpoint30d": null
+      "checkpoint7d": {
+        "status": "MISSED",
+        "targetOffsetDays": 7,
+        "resolvedAt": "2026-11-25T18:47:56.790Z",
+        "reason": "No fresh evaluation mark arrived inside the checkpoint window."
+      },
+      "checkpoint30d": {
+        "status": "MISSED",
+        "targetOffsetDays": 30,
+        "resolvedAt": "2026-11-25T18:47:56.790Z",
+        "reason": "No fresh evaluation mark arrived inside the checkpoint window."
+      }
     }
   ]
 }

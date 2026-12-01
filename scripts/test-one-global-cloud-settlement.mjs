@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
+import {createProspectiveR2PaperStore} from '../lib/trading/one-global-r2-prospective-paper-store.mjs';
 import {oneGlobalReviewSubjectSha256} from '../lib/trading/one-global-technical-review.mjs';
 import {createHash} from 'node:crypto';
 import {newOneGlobalEodPaperLedger,recordOneGlobalEodSignal,replayOneGlobalEodPaperLedger} from '../lib/trading/one-global-eod-paper.mjs';
-import {runOneGlobalCloudSettlementCycle as run,collectOneGlobalSettlementPair,validateOneGlobalSettlementContext} from '../lib/trading/one-global-cloud-settlement.mjs';
+import {runOneGlobalCloudSettlementCycle as run,collectOneGlobalSettlementPair,validateOneGlobalSettlementContext,inspectOneGlobalSettlementOriginals} from '../lib/trading/one-global-cloud-settlement.mjs';
 import {fetchOneGlobalSettlementSource} from '../lib/market/one-global-cloud-settlement-sources.mjs';
 import {selectOneGlobalEcbCurrencyReference} from '../lib/market/one-global-cloud-ecb-reference.mjs';
 import {runOneGlobalCloudPaperCycle} from '../lib/trading/one-global-cloud-paper-cycle.mjs';
+import {pinOneGlobalRecoveredOriginalStore} from '../lib/trading/one-global-cloud-prospective-cycle.mjs';
 
 // Entirely synthetic fixtures; never the owner's journal, prices or approvals.
 const sha=x=>createHash('sha256').update(x).digest('hex');
@@ -62,6 +64,28 @@ function memory(f=fixture(),context=f.context){
     get ledger(){return JSON.parse(ledger);},get reads(){return reads;}};
   return store;
 }
+// A larger reviewed universe must not exhaust the old 40-document cap.
+// Preserve individual document hashes, aggregate size, unique identity and
+// owner consent checks. All additional documents here are synthetic.
+{
+  const {context}=fixture();
+  const extraDoc=i=>{
+    const body=Buffer.from('SYNTHETIC bounded document '+i);
+    return {kind:'PROVIDER_UPSTREAM_PROVENANCE',sha256:sha(body),bodyBase64:body.toString('base64')};
+  };
+  while(context.documents.length<192)context.documents.push(extraDoc(context.documents.length));
+  assert.equal(inspectOneGlobalSettlementOriginals({context,nowIso:now}).documents.size,192);
+  const beyond=structuredClone(context);beyond.documents.push(extraDoc(192));
+  assert.throws(()=>inspectOneGlobalSettlementOriginals({context:beyond,nowIso:now}),/ORIGINAL_CONTEXT_SCHEMA_INVALID/);
+  const duplicate=structuredClone(context);duplicate.documents[191]=duplicate.documents[190];
+  assert.throws(()=>inspectOneGlobalSettlementOriginals({context:duplicate,nowIso:now}),/DUPLICATE_ORIGINAL_DOCUMENT/);
+  const tampered=structuredClone(context);tampered.documents[191].bodyBase64=Buffer.from('different synthetic document').toString('base64');
+  assert.throws(()=>inspectOneGlobalSettlementOriginals({context:tampered,nowIso:now}),/ORIGINAL_DOCUMENT_HASH_MISMATCH/);
+  const oversized=structuredClone(context);oversized.documents[191].bodyBase64='A'.repeat(500000);
+  assert.throws(()=>inspectOneGlobalSettlementOriginals({context:oversized,nowIso:now}),/ORIGINAL_CONTEXT_SCHEMA_INVALID/);
+  const expired=structuredClone(context);
+  assert.throws(()=>inspectOneGlobalSettlementOriginals({context:expired,nowIso:'2026-12-02T00:00:00.000Z'}),/ORIGINAL_OWNER_CONSENT_INVALID_OR_EXPIRED/);
+}
 // A session still in progress is a time blocker, not missing data rights.
 // The reporting fix must never acquire prices or mutate the original journal.
 {
@@ -92,13 +116,14 @@ function network(f,options={}){
       (u.hostname==='www.alphavantage.co'?'alpha-vantage':u.hostname==='eodhd.com'?'eodhd':'twelve-data'));
     assert.ok(src,'unknown hosts are never contacted');
     if(options.deny===src.providerId)return new Response('not allowed',{status:403});
-    const close=options.diverge&&src.providerId==='eodhd'?11:10;
+    const close=options.diverge&&src.providerId==='eodhd'?11:(options.close??10);
+    const exactDate=options.sessionDate??sessionDate;
     let body;
-    if(src.providerId==='alpha-vantage')body={'Meta Data':{'2. Symbol':options.wrongSymbol?'OTHER':src.symbol},'Time Series (Daily)':{[sessionDate]:{'4. close':String(close)}}};
-    else if(src.providerId==='eodhd')body=[{date:sessionDate,close,adjusted_close:1}];
+    if(src.providerId==='alpha-vantage')body={'Meta Data':{'2. Symbol':options.wrongSymbol?'OTHER':src.symbol},'Time Series (Daily)':{[exactDate]:{'4. close':String(close)}}};
+    else if(src.providerId==='eodhd')body=[{date:exactDate,close,adjusted_close:1}];
     else{
       assert.equal(u.searchParams.get('adjust'),'none');assert.equal(u.searchParams.get('mic_code'),f.signal.mic);
-      body={meta:{symbol:src.symbol,mic_code:f.signal.mic,currency:f.signal.currency,interval:'1day'},values:[{datetime:sessionDate,close:String(close)}]};
+      body={meta:{symbol:src.symbol,mic_code:f.signal.mic,currency:f.signal.currency,interval:'1day'},values:[{datetime:exactDate,close:String(close)}]};
     }
     if(options.duplicate&&Array.isArray(body))body.push({...body[0]});
     return Response.json(body);
@@ -107,7 +132,7 @@ function network(f,options={}){
 }
 const execute=(store,f=fixture(),opts={})=>{
   const net=network(f,opts);
-  return {net,promise:run({storage:store,clock:()=>now,fetcher:net.fetcher,
+  return {net,promise:run({storage:store,clock:opts.clock??(()=>now),wait:opts.wait??(async()=>{}),fetcher:net.fetcher,
     collect:args=>collectOneGlobalSettlementPair({...args,env})})};
 };
 const f=fixture(),store=memory(f),first=execute(store,f);
@@ -182,6 +207,28 @@ assert.equal(futureBlocked.state,'SETTLEMENT_BLOCKED');
 assert(futureBlocked.settlementBlockers.includes(
   'CLOUD_SETTLEMENT_PRECOMMIT_ARCHIVE_TIMESTAMP_AFTER_FILL_CLOCK'));
 assert.equal(futureClock.writes,0,'Clock skew must fail closed, never backdate an original FILL');
+// A small future control-plane timestamp may converge after a real bounded wait.
+const converging=memory(f),readConverging=converging.readResearchObservation.bind(converging);
+const archiveTime='2026-11-13T18:00:01.000Z';
+converging.readResearchObservation=async hash=>({...await readConverging(hash),uploadedAt:new Date(archiveTime)});
+let currentClock=now,waits=[];
+const convergence=await execute(converging,f,{clock:()=>currentClock,wait:async ms=>{
+  waits.push(ms);currentClock='2026-11-13T18:00:01.050Z';
+}}).promise;
+assert.deepEqual(waits,[1000]);
+assert.equal(convergence.paperFillsCreated,1);
+assert.equal(converging.writes,1);
+assert.equal(converging.ledger.events.at(-1).recordedAt,currentClock);
+assert(Date.parse(currentClock)>=Date.parse(archiveTime));
+// Large skew is refused without sleeping or entering CAS.
+const largeSkew=memory(f),readLarge=largeSkew.readResearchObservation.bind(largeSkew);
+largeSkew.readResearchObservation=async hash=>({...await readLarge(hash),uploadedAt:new Date('2026-11-13T18:00:05.001Z')});
+let largeWaits=0;
+const largeBlocked=await execute(largeSkew,f,{wait:async()=>{largeWaits++;}}).promise;
+assert.equal(largeWaits,0);
+assert.equal(largeBlocked.paperFillsCreated,0);
+assert.equal(largeSkew.writes,0);
+assert(largeBlocked.settlementBlockers.includes('CLOUD_SETTLEMENT_PRECOMMIT_ARCHIVE_TIMESTAMP_AFTER_FILL_CLOCK'));
 const equalClock=memory(f),readEqual=equalClock.readResearchObservation.bind(equalClock);
 equalClock.readResearchObservation=async hash=>({...await readEqual(hash),
   uploadedAt:new Date(now)});
@@ -351,6 +398,31 @@ for(const mode of ['ARCHIVE','CAS']){
 }
 
 
+// Stage observer diagnoses a failing original read without changing the error
+// or invoking research or a write; the live path stays fail-closed.
+{
+  const failed=memory(f,null),seen=[];
+  const originalError=Error('CLOUD_BLOB_PRIVATE_BLOB_VERSION_METADATA_UNAVAILABLE');
+  failed.read=async()=>{throw originalError;};
+  await assert.rejects(runOneGlobalCloudPaperCycle({storage:failed,clock:()=>now,
+    collect:async()=>{assert.fail('unexpected research');},onOriginalStage:step=>seen.push(step)}),
+    error=>error===originalError);
+  assert.deepEqual(seen,['ORIGINAL_SETTLEMENT','ORIGINAL_SETTLEMENT_JOURNAL_READ']);
+  assert.equal(failed.writes,0);
+}
+// The pinned reader validates the recovered prefix before returning. Its
+// origin failure must remain JOURNAL_READ; validation failure is JOURNAL_REPLAY.
+for(const originFails of [true,false]){
+  const failed=memory(f,null),seen=[];
+  if(originFails)failed.read=async()=>{throw Error('SYNTHETIC_ORIGIN_FAILURE');};
+  const storage=pinOneGlobalRecoveredOriginalStore(failed);
+  await assert.rejects(runOneGlobalCloudPaperCycle({storage,clock:()=>now,
+    collect:async()=>{assert.fail('unexpected research');},onOriginalStage:step=>seen.push(step)}),
+    originFails?/SYNTHETIC_ORIGIN_FAILURE/:/RECOVERED_ORIGINAL_PREFIX_MISMATCH/);
+  assert.deepEqual(seen,originFails?['ORIGINAL_SETTLEMENT','ORIGINAL_SETTLEMENT_JOURNAL_READ']:
+    ['ORIGINAL_SETTLEMENT','ORIGINAL_SETTLEMENT_JOURNAL_READ','ORIGINAL_SETTLEMENT_JOURNAL_REPLAY']);
+  assert.equal(failed.writes,0);
+}
 const noContext=memory(f,null);let research=0;
 const combined=await runOneGlobalCloudPaperCycle({storage:noContext,clock:()=>now,
   collect:async()=>{research++;throw Error('unexpected research outside NY window');}});
@@ -479,3 +551,71 @@ console.log('PASS delegated settlement: synthetic original evidence supports att
   }),/CLOUD_SETTLEMENT_EXACT_NEXT_EXCHANGE_SESSION_ORIGINAL_EVIDENCE_MISSING/);
   console.log('PASS synthetic XNAS Thanksgiving official-session boundary: Nov 25 -> Nov 30, no holiday FILL.');
 }
+
+ // Isolated R2 roundtrip: genuine engine and CAS adapter; entirely synthetic receipts and consent.
+ {
+ const f=fixture(),objects=new Map();let version=0,clockValue='2026-11-12T18:00:00.000Z';
+ const transport=async ({method,key,body,condition})=>{
+   const current=objects.get(key);
+   if(method==='GET'){
+     if(condition['if-match']&&current?.etag!==condition['if-match'])return {status:412};
+     return current?{status:200,...current}:{status:404};
+   }
+   if((condition['if-match']&&condition['if-match']!==current?.etag)||(condition['if-none-match']==='*'&&current))return {status:412};
+   const bytes=Buffer.from(body);
+   const etag=key==='evidence/settlement-inputs.json'?'"'+sha(bytes)+'"':'"r2-roundtrip-'+(++version)+'"';
+   objects.set(key,{body:bytes,etag});
+   return {status:200};
+ };
+ let r2=createProspectiveR2PaperStore({transport,clock:()=>clockValue});
+ await r2.initialize();
+ const genesis=await r2.read();
+ assert.equal(JSON.parse(genesis.body).cashEuro,1000);
+ assert.equal(JSON.parse(genesis.body).events.length,0);
+ await r2.compareAndSwap({expectedEtag:genesis.etag,body:JSON.stringify(f.ledger),contentType:'application/json'});
+ clockValue=now;
+ const context=structuredClone(f.context),doc=Buffer.from('SYNTHETIC TEST ONLY next exchange session November 16');
+ const hash=sha(doc);
+ context.documents.push({kind:'ORIGINAL_EXCHANGE_SESSION',sha256:hash,bodyBase64:doc.toString('base64')});
+ context.sessions.push({...context.sessions[0],sessionDate:'2026-11-16',sessionOpenedAt:'2026-11-16T08:00:00.000Z',
+   sessionClosedAt:'2026-11-16T16:40:00.000Z',evidenceSha256:hash});
+ const savedContext=await r2.writeSettlementContext({expectedEtag:null,body:JSON.stringify(context)});
+ const sameContext=await r2.writeSettlementContext({expectedEtag:savedContext.etag,body:JSON.stringify(context)});
+ assert.equal(sameContext.etag,savedContext.etag);
+ const buy=await execute(r2,f,{clock:()=>clockValue}).promise;
+ assert.equal(buy.paperFillsCreated,1,JSON.stringify(buy.settlementBlockers));
+ assert.equal(buy.originalJournalVerified,false);
+ assert.equal(buy.prospectiveJournalVerified,true);
+ // Reload from persistent objects, not process memory.
+ r2=createProspectiveR2PaperStore({transport,clock:()=>clockValue});
+ const opened=await r2.read(),openLedger=JSON.parse(opened.body),openState=replayOneGlobalEodPaperLedger(openLedger);
+ assert.equal(openState.virtualBuys,1);
+ assert.ok(openState.positions[f.signal.key].quantity>0);
+ assert.equal((await execute(r2,f,{clock:()=>clockValue}).promise).paperFillsCreated,0);
+ const buyFill=openLedger.events.at(-1);
+ const archived=await r2.readResearchObservation(buyFill.settlementEvidenceArchiveSha256);
+ assert.equal(archived.uploadedAt,null);
+ assert.equal(archived.uploadedAtSource,'R2_PRIVATE_READBACK_ONLY');
+ clockValue='2026-11-13T18:10:00.000Z';
+ const sellSignal=recordOneGlobalEodSignal({previousLedger:openLedger,nowIso:clockValue,signal:{
+   signalId:'synthetic-r2-roundtrip-sell',key:f.signal.key,mic:f.signal.mic,currency:f.signal.currency,side:'SELL',
+   decisionAt:clockValue,referenceSessionDate:'2026-11-13',referenceCloseAt:'2026-11-13T16:40:00.000Z',
+   referencePublishedAt:'2026-11-13T17:00:00.000Z',sourceSnapshotHash:'c'.repeat(64),maxNotionalEuro:50,
+   strategyReason:'DOWNTREND_EXIT',researchSignalOnly:true,sourceRightsIndependentlyCertified:false}}).ledger;
+ await r2.compareAndSwap({expectedEtag:opened.etag,body:JSON.stringify(sellSignal),contentType:'application/json'});
+ clockValue='2026-11-16T18:00:00.000Z';
+ const sell=await execute(r2,f,{clock:()=>clockValue,sessionDate:'2026-11-16',close:11}).promise;
+ assert.equal(sell.paperFillsCreated,1,JSON.stringify(sell.settlementBlockers));
+ const final=await r2.read(),ledger=JSON.parse(final.body),state=replayOneGlobalEodPaperLedger(ledger);
+ assert.equal(final.originId,genesis.originId);
+ assert.equal(state.closedVirtualRoundTrips,1);
+ assert.equal(state.virtualBuys,1);assert.equal(state.virtualSells,1);
+ assert.equal(state.pendingSignals.length,0);
+ assert.equal(state.positions[f.signal.key]?.quantity??0,0);
+ assert.ok(Math.abs(state.cashEuro-1000-state.realizedNetEuro)<0.0002);
+ assert.equal(ledger.events.length,4);
+ assert.equal(sell.certifiedTrades,0);assert.equal(sell.liveTradingAllowed,false);
+ assert.equal((await r2.verifyCurrentSnapshot()).verified,true);
+ assert.equal((await execute(r2,f,{clock:()=>clockValue,sessionDate:'2026-11-16',close:11}).promise).paperFillsCreated,0);
+ console.log('PASS isolated synthetic R2 BUY -> reload -> SELL -> reconciled P&L; no certification or LIVE.');
+ }

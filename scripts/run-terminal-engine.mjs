@@ -1,7 +1,9 @@
+import {loadFoundationInput,foundationInputProof,TERMINAL_FOUNDATION_FILES} from '../lib/intelligence/research-foundation-consumer.mjs';
+import { completedBarResearch } from '../lib/intelligence/one-global-emerging-research.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { yahooRegularSessionResearchQuote } from '../lib/intelligence/yahoo-regular-research-quote.mjs';
+import { yahooRegularSessionResearchQuote, yahooWorldIntradayResearchQuote } from '../lib/intelligence/yahoo-regular-research-quote.mjs';
 import { selectCompletedYahooDailyCandles } from '../lib/intelligence/yahoo-completed-daily-candles.mjs';
 import { worldResearchTerminalDefinitions,verifiesWorldYahooResearchMeta,normalizeWorldYahooResearchPrice } from '../lib/intelligence/world-terminal-universe.mjs';
 
@@ -308,7 +310,8 @@ async function fetchTechnical(definition) {
     const high = normalizeWorldYahooResearchPrice(quote.high?.[index] ?? rawClose,definition);
     const low = normalizeWorldYahooResearchPrice(quote.low?.[index] ?? rawClose,definition);
     if (!Number.isFinite(close) || close <= 0 || !Number.isFinite(high) || !Number.isFinite(low)) continue;
-    rows.push({ timestamp: Number(timestamps[index]), close, high, low });
+    rows.push({ timestamp: Number(timestamps[index]), close, high, low, volume: quote.volume?.[index],
+      adjustedResearchClose: normalizeWorldYahooResearchPrice(result.indicators?.adjclose?.[0]?.adjclose?.[index], definition) });
   }
   // Prevent in-progress worldwide market candles from entering momentum,
   // daily RSI, later-bar research outcomes or valuation/committee signals.
@@ -394,11 +397,16 @@ async function fetchTechnical(definition) {
       independentExchangeCloseCertified:false,
       paperEligible:false,brokerOrderAllowed:false,liveTradingAllowed:false,
     },
+    completedBarResearch: completedBarResearch(rows, result.events?.splits),
     researchQuote,
+    worldIntradayResearchQuote: worldResearch?.researchOnly === true
+      ? yahooWorldIntradayResearchQuote(result.meta, definition, now) : null,
     status: dataCompleteness >= 80 ? 'operativo' : 'parziale',
     price: round(price, price < 1 ? 6 : 2),
     returns: {
       oneMonthPercent: round(oneMonth, 1),
+      // Full-precision derived research input; never used to rerank or authorize orders.
+      oneMonthResearchPercent: Number.isFinite(oneMonth) ? oneMonth : undefined,
       threeMonthPercent: round(threeMonth, 1),
       sixMonthPercent: round(sixMonth, 1),
       oneYearPercent: round(oneYear, 1),
@@ -618,8 +626,9 @@ function allocateAssets(assets, buckets) {
 }
 
 const previous = await readJson(reportPath, { assets: [] });
-const fundamental = await readJson(fundamentalPath, { companies: [] });
-const snapshot = await readJson(snapshotPath, {});
+const foundationInput = await loadFoundationInput();
+const fundamental = foundationInput ? foundationInput.data['fundamental-research.json'] : await readJson(fundamentalPath, { companies: [] });
+const snapshot = foundationInput ? foundationInput.data['latest-snapshot.json'] : await readJson(snapshotPath, {});
 const previousBySymbol = new Map((previous.assets || []).map((asset) => [asset.symbol, asset]));
 const technicalAssets = [];
 const failures = [];
@@ -653,6 +662,7 @@ const technicalCompleteness = average(assets.map((asset) => asset.technical.scor
 const dataQuality = Math.round(clamp(technicalCompleteness * 0.55 + Number(fundamental.coveragePercent || 0) * 0.25 + snapshotQuality * 0.2));
 const state = coveragePercent >= 85 ? 'operativo' : assets.length ? 'parziale' : 'errore';
 const report = {
+  ...(foundationInput ? {foundationInput:foundationInputProof(foundationInput,TERMINAL_FOUNDATION_FILES)} : {}),
   version: Number(previous.version || 0) + 1,
   generatedAt: now.toISOString(),
   mode: coveragePercent >= 85 && dataQuality >= 65 ? 'research' : assets.length ? 'partial' : 'bootstrap',
