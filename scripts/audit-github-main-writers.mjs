@@ -36,22 +36,64 @@ export function classifyWorkflowText(text, path = "<fixture>") {
   };
 }
 
+// Conservative static candidate inventory: follow literal local scripts and npm aliases.
+// Dynamic shell commands and imports still require manual review; never certify cutover here.
+export function inspectInvokedScripts(text, {read, npmScripts = {}}) {
+  const queue = [{path: "<workflow>", text: String(text)}];
+  const visited = new Set(), aliases = new Set(), missing = new Set(), candidates = [];
+  while (queue.length) {
+    const source = queue.shift();
+    for (const match of source.text.matchAll(/\bnpm\s+run(?:-script)?\s+([\w:.-]+)/g)) {
+      const name = match[1];
+      if (aliases.has(name)) continue;
+      aliases.add(name);
+      if (typeof npmScripts[name] === "string") queue.push({path:"npm:" + name, text:npmScripts[name]});
+      else missing.add("npm:" + name);
+    }
+    for (const match of source.text.matchAll(/(?:^|[\s"'(])((?:scripts|\.github\/scripts)\/[\w./-]+\.(?:mjs|cjs|js|ts|sh|py))(?=$|[\s"')])/gm)) {
+      const path = match[1];
+      if (path.split("/").includes("..") || visited.has(path)) continue;
+      visited.add(path);
+      let body;
+      try { body = read(path); } catch { missing.add(path); continue; }
+      if (typeof body !== "string") { missing.add(path); continue; }
+      const lines = body.split(/\r?\n/);
+      const writeLines = [], dataLines = [];
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (/\bgit\s+push\b|\bgh\s+(?:api|pr\s+(?:create|merge))\b|\/git\/refs\b|\/contents\/|createOrUpdateFileContents|updateRef|createCommit/i.test(line)) writeLines.push(i+1);
+        if (/\b(?:writeFile(?:Sync)?|appendFile(?:Sync)?|rename(?:Sync)?|createWriteStream|putObject)\s*\(/i.test(line)) dataLines.push(i+1);
+      }
+      candidates.push({path, writeLines, dataLines});
+      queue.push({path,text:body});
+    }
+  }
+  return {scripts:candidates.sort((a,b)=>a.path.localeCompare(b.path)), unresolved:[...missing].sort()};
+}
+
 export function inventoryWorkflows(directory = workflowDir) {
+  const npmScripts = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts || {};
+  const read = path => readFileSync(join(root, path), 'utf8');
   return readdirSync(directory)
     .filter(name => /\.ya?ml$/.test(name))
     .sort()
-    .map(name => classifyWorkflowText(readFileSync(join(directory, name), "utf8"),
-      ".github/workflows/" + name));
+    .map(name => {
+      const text = readFileSync(join(directory, name), "utf8");
+      return {...classifyWorkflowText(text, ".github/workflows/" + name),
+        invoked: inspectInvokedScripts(text, {read, npmScripts})};
+    });
 }
 
 export function assessCompatibility(rows) {
   const direct = rows.filter(row => row.directMainPush.length > 0);
   const unclassified = rows.filter(row =>
     row.otherGitPush.length > 0 || row.privilegedOperations.length > 0 ||
-    (row.contentsWrite && row.directMainPush.length === 0));
+    (row.contentsWrite && row.directMainPush.length === 0) ||
+    row.invoked?.unresolved.length > 0 || row.invoked?.scripts.some(s => s.writeLines.length > 0 || s.dataLines.length > 0));
   return {
     mode: "READ_ONLY_DIAGNOSTIC",
     workflowCount: rows.length,
+    invokedScriptCandidates: rows.filter(row => row.invoked).map(row => ({path:row.path, ...row.invoked})),
     directMainWriterCount: direct.length,
     directMainWriters: direct.map(row => ({
       path: row.path,
@@ -72,7 +114,7 @@ export function assessCompatibility(rows) {
     restrictions: [
       "Does not determine active workflow status, write necessity or runtime dependencies",
       "Cannot prove that a PR created by GITHUB_TOKEN triggers required checks",
-      "Does not inspect scripts invoked by workflows or dynamic GitHub API writes",
+      "Follows literal script paths and npm aliases only; dynamic commands, imports, consumers and provider runtime still require manual review",
       "Never activate ruleset without independent tests and owner approval",
     ],
   };
