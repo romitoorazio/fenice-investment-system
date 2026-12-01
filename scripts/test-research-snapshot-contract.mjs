@@ -230,6 +230,38 @@ await assert.rejects(()=>publishScheduledResearchSnapshot(adapterArgs),/UPSTREAM
 assert.equal(adapterObjects.get(terminalPointer),beforeMismatch);
 console.log('Scheduled publication adapter, opt-in, exact checkout, strict UTF-8 and isolated provider fixture: PASS');
 
+// End-to-end synthetic recovery: exact failed run, R2 staging, input proof and
+// downstream CAS. No successful legacy push or PAPER provenance is substituted.
+import {prepareFoundationInput} from './stage-research-foundation-input.mjs';
+import {verifyFoundationInput,foundationInputProof,TERMINAL_FOUNDATION_FILES} from '../lib/intelligence/research-foundation-consumer.mjs';
+adapterObjects.clear();
+responses.set(122,failedPrior);
+responses.set(125,{...currentRun,path:'.github/workflows/research-terminal-legacy-recovery.yml'});
+const recoveryRunEnv={...runnerEnv,...recoveryEnv};
+const recoveryRunArgs={...adapterArgs,env:recoveryRunEnv,eventPayload:recoveryEvent,fetchImpl:recoveryFetch};
+await assert.rejects(()=>prepareFoundationInput(recoveryRunArgs),/SNAPSHOT_MISSING/);
+const recoveryFoundationFiles={...files,'latest-snapshot.json':'{"dataQuality":87}'};
+assert.equal((await upstreamStore.publish({origin:upstreamOrigin,files:recoveryFoundationFiles,now,maxAgeMs})).status,'SHADOW_PUBLISHED_VERIFIED');
+const staged=await prepareFoundationInput(recoveryRunArgs);
+const verifiedInput=verifyFoundationInput(staged,staged.digest,{upstream,now:Date.parse(now)});
+const inputProof=foundationInputProof(verifiedInput,TERMINAL_FOUNDATION_FILES);
+await assert.rejects(()=>publishScheduledResearchSnapshot(recoveryRunArgs),/CONSUMPTION_REQUIRED/);
+const recoveryPublishArgs={...recoveryRunArgs,
+  env:{...recoveryRunEnv,FENICE_RESEARCH_FOUNDATION_INPUT_REQUIRED:'true',FENICE_RESEARCH_FOUNDATION_DIGEST:staged.digest},
+  readData:async name=>datedData(['terminal-intelligence.json','investment-committee.json'].includes(name)?JSON.stringify({foundationInput:inputProof}):'{}')};
+await assert.rejects(()=>publishScheduledResearchSnapshot({...recoveryPublishArgs,readData:async()=>datedData('{}')}),/CONSUMPTION_UNCONFIRMED/);
+assert.equal(await upstreamStore.read('terminal'),null);
+const recovered=await publishScheduledResearchSnapshot(recoveryPublishArgs);
+assert.equal(recovered.status,'SHADOW_PUBLISHED_VERIFIED');
+assert.equal(recovered.marketProof,false);
+assert.equal(recovered.certificationCredit,0);
+assert.equal(recovered.liveTradingAllowed,false);
+assert.equal((await upstreamStore.read('terminal')).snapshot.digest,recovered.digest);
+responses.set(122,prior);
+responses.set(125,currentRun);
+console.log('Failed-legacy Research chain, staging, mandatory consumed digest and isolated CAS: PASS (synthetic)');
+
+
 import {readFileSync as readWorkflow} from 'node:fs';
 for(const [path,producer,legacyMarker] of [
   ['.github/workflows/autonomy.yml','foundation','Commit data history without touching PAPER state'],
