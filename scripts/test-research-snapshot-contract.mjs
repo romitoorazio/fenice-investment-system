@@ -138,6 +138,7 @@ const recoveryFetch=async(url,options)=>{
   return fetchImpl(url,options);
 };
 responses.set(122,failedPrior);
+responses.set(125,{...currentRun,path:'.github/workflows/research-terminal-legacy-recovery.yml'});
 const recoveryArgs={...args,env:recoveryEnv,eventPayload:recoveryEvent,fetchImpl:recoveryFetch};
 assert.equal(await createResearchRunAuthenticator(recoveryArgs)(terminalOrigin),true);
 assert.equal(await createResearchRunAuthenticator({...recoveryArgs,env:{...recoveryEnv,FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED:'false'}})(terminalOrigin),false);
@@ -148,6 +149,8 @@ for(const steps of [recoverySteps.slice(0,2),recoverySteps.map(s=>s.number===2?{
   assert.equal(await createResearchRunAuthenticator(recoveryArgs)(terminalOrigin),false);
 }
 recoveryJobs=originalRecoveryJobs;
+responses.set(125,currentRun);
+assert.equal(await createResearchRunAuthenticator(recoveryArgs)(terminalOrigin),false);
 responses.set(122,prior);
 assert.equal(await createResearchRunAuthenticator(recoveryArgs)(terminalOrigin),false);
 responses.set(125,{...currentRun,head_repository:{full_name:'other/repo'}});
@@ -248,7 +251,9 @@ for(const [path,producer,legacyMarker] of [
 }
 console.log('Opt-in scheduled shadow wiring and legacy publication preservation: PASS');
 
-const recoveryWorkflow=readWorkflow(new URL('../.github/workflows/terminal.yml',import.meta.url),'utf8').split('  research-shadow-after-legacy-failure:')[1];
+const recoveryWorkflow=readWorkflow(new URL('../.github/workflows/research-terminal-legacy-recovery.yml',import.meta.url),'utf8');
+assert.match(recoveryWorkflow,/^name: Fenice Research Terminal Legacy Recovery$/m);
+assert.match(recoveryWorkflow,/workflow_run:\n\s+workflows: \["Fenice Foundation"\]/);
 assert.ok(recoveryWorkflow);
 for(const condition of ["vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true'","vars.FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED == 'true'","github.event.workflow_run.conclusion == 'failure'","github.event.workflow_run.event == 'schedule'","github.event.workflow_run.head_repository.full_name == github.repository","contents: read","persist-credentials: false","FENICE_RESEARCH_FOUNDATION_INPUT_REQUIRED: 'true'"])assert.ok(recoveryWorkflow.includes(condition));
 assert.doesNotMatch(recoveryWorkflow,/git push|contents: write|Confirm scheduled Foundation Terminal publication for PAPER|run-one-global-forward-research/);
