@@ -1,4 +1,4 @@
-/** Safety contract: retries only via the pre-existing trusted ONE GLOBAL cloud writer. */
+/** Safety contract: R2 retries on trusted origins; historical Blob explicitly read-only. */
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {isLegacyWorldAiResearchWindow,isWorldAiResearchWeekday,worldAiResearchSlot} from '../lib/ai/fenice-world-ai-slots.mts';
@@ -35,7 +35,7 @@ assert.equal(isWorldAiResearchWeekday(scheduledFoundationCompletion),true);
 assert.equal(isWorldAiResearchWeekday(Date.parse('2026-11-29T17:26:59Z')),false);
 const originalJob=workflow.split('\n  cloud-original-private-signal-cycle:\n')[1]
   ?.split(/\n  (?:cloud-|safe-)[a-z-]+:\n/)[0];
-assert(originalJob,'trusted original cloud cycle job must exist');
+assert(originalJob,'trusted original read-only job must exist');
 const r2Job=workflow.split('\n  cloud-r2-prospective-paper:\n')[1]?.split('\n  cloud-original-private-signal-cycle:\n')[0];
 assert(r2Job,'R2 must report a distinct job result');
 assert.match(r2Job,/FENICE_R2_PROSPECTIVE_ENABLED: "true"/);
@@ -67,10 +67,9 @@ for(const trustedGate of [
   "github.event.workflow_run.event == 'schedule'"
 ])assert(r2Job.includes(trustedGate),'Missing R2 trust gate: '+trustedGate);
 assert.doesNotMatch(r2Job,/secrets\.|DIRECTA|continue-on-error/);
-assert.match(originalJob,/needs: cloud-r2-prospective-paper/);
-assert.match(originalJob,/always\(\) && !cancelled\(\)/);
-assert.match(originalJob,/FENICE_R2_PROSPECTIVE_ENABLED: "false"/);
-assert.doesNotMatch(originalJob,/FENICE_R2_PROSPECTIVE_ENABLED: "true"|continue-on-error/);
+assert.match(originalJob,/^    if: github\.ref == 'refs\/heads\/main' && github\.event_name == 'workflow_dispatch' && inputs\.journal_status_read_only == true$/m);
+assert.match(originalJob,/node scripts\/invoke-one-global-private-status\.mjs/);
+assert.doesNotMatch(originalJob,/invoke-one-global-cloud-signal-cycle|FENICE_R2_PROSPECTIVE_ENABLED|continue-on-error|github\.event\.workflow_run|needs:/);
 
 
 // Preserve the original EU post-close windows, with exactly one extra set of
@@ -97,9 +96,9 @@ assert.equal(canProbe('2026-07-13T23:00:00.000Z'),false,'19:00 EDT old close mus
 const recovery=trigger.split("  workflow_run:\n")[1];
 assert(recovery,"workflow_run fallback trigger must exist");
 assert.match(recovery,/workflows: \["Fenice Production Deploy", "Fenice World V7 EOD Research", "Fenice Production CI", "Fenice Foundation", "Fenice ONE GLOBAL — Unified PAPER Evidence", "Fenice World Market Collection", "Fenice World Terminal"\]/);
-assert.match(originalJob,/github\.event\.workflow_run\.name == 'Fenice Foundation'/);
-assert.match(originalJob,/github\.event\.workflow_run\.name == 'Fenice ONE GLOBAL — Unified PAPER Evidence'/);
-assert.match(originalJob,/github\.event\.workflow_run\.name == 'Fenice World Market Collection'/);
+assert.match(r2Job,/github\.event\.workflow_run\.name == 'Fenice Foundation'/);
+assert.match(r2Job,/github\.event\.workflow_run\.name == 'Fenice ONE GLOBAL — Unified PAPER Evidence'/);
+assert.match(r2Job,/github\.event\.workflow_run\.name == 'Fenice World Market Collection'/);
 const autonomous=readFileSync('.github/workflows/autonomy.yml','utf8');
 const unified=readFileSync('.github/workflows/fenice-unica-paper-cycle.yml','utf8');
 assert.match(autonomous,/name: Fenice Foundation/);
@@ -114,25 +113,10 @@ assert.match(research,/name: Fenice World V7 EOD Research/);
 assert.match(research,/- cron: "40 23 \* \* 1-5"/,
   'the independent late-night recovery must remain scheduled');
 
-assert.match(originalJob,/github\.ref == 'refs\/heads\/main'/);
-assert.match(originalJob,/github\.event_name == 'schedule'/);
-assert.match(originalJob,/github\.event_name == 'workflow_dispatch'/);
-assert.match(originalJob,/github\.event_name == 'workflow_run' && github\.event\.workflow_run\.conclusion == 'success'/);
-assert.match(originalJob,/github\.event\.workflow_run\.head_branch == 'main'/);
-assert.match(originalJob,/github\.event\.workflow_run\.head_repository\.full_name == github\.repository/);
-assert.match(originalJob,/github\.event\.workflow_run\.name == 'Fenice Production CI'/);
-assert.match(originalJob,/github\.event\.workflow_run\.event == 'schedule'/);
-assert.match(originalJob,/needs\.cloud-r2-prospective-paper\.outputs\.should_invoke == 'true'/);
 assert.match(r2Job,/scripts\/check-one-global-hourly-ci-recovery\.mjs/);
 assert.match(originalJob,/id-token: write/);
 assert.match(originalJob,/ref: main/);
 assert.match(originalJob,/persist-credentials: false/);
-assert.match(originalJob,/node scripts\/invoke-one-global-cloud-signal-cycle\.mjs/);
-const replayPolicy=originalJob.split('FENICE_RECHECK_HISTORICAL_FILLS: ')[1]?.split('\n')[0];
-assert(replayPolicy?.includes("github.event_name == 'workflow_dispatch'"));
-assert(!replayPolicy.includes("workflow_run"),"no workflow completion may trigger historical fill replay");
-assert.equal(replayPolicy.trim(),"${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.event.schedule == '15 0 * * 2-6') }}","only explicit dispatch and the daily audit slot may replay historical fills");
-assert(replayPolicy.includes("github.event_name == 'schedule' && github.event.schedule == '15 0 * * 2-6'"));
 assert(workflow.includes('cron: "15 0 * * 2-6"'));
 
 assert.doesNotMatch(originalJob,/secrets\.|ALPHA_VANTAGE_API_KEY|EODHD_API_TOKEN|DIRECTA/);
@@ -153,7 +137,7 @@ const settlement=readFileSync('lib/trading/one-global-cloud-settlement.mjs','utf
 assert.match(cycle,/runOneGlobalCloudSettlementCycle/);
 assert.match(settlement,/STRICT_NEXT_SESSION_48H_WINDOW_ELAPSED/);
 assert.match(settlement,/atomicCompareAndSwap/);
-console.log('PASS ONE GLOBAL: independent EU and overnight recovery, main-only OIDC, original ledger/CAS and strict 48h gates retained; no Directa.');
+console.log('PASS ONE GLOBAL: R2 EU/overnight recovery, historical read-only, main-only OIDC, strict 48h/CAS gates retained; no Directa.');
 
 const historicalCba=workflow.split('  cloud-asx-cba-next-session:')[1].split('    runs-on:')[0];
 assert.match(historicalCba,/if: github.ref == 'refs\/heads\/main' && github.event_name == 'workflow_dispatch'\s*$/);
