@@ -35,7 +35,8 @@ export function classifyWorkflowText(text, path = "<fixture>") {
   }
   return {
     path,
-    contentsWrite: /^\s*contents:\s*write\s*(?:#.*)?$/m.test(text) || /^\s*permissions:\s*write-all\s*(?:#.*)?$/m.test(text),
+    contentsWrite: /^\s*['"]?contents['"]?:\s*['"]?write['"]?\s*(?:#.*)?$/m.test(text) || /^\s*['"]?permissions['"]?:\s*['"]?write-all['"]?\s*(?:#.*)?$/m.test(text) ||
+      /^\s*['"]?permissions['"]?:\s*\{\s*(?:[^}]*?,\s*)?['"]?contents['"]?:\s*['"]?write['"]?\s*(?=[,}])/m.test(text),
     directMainPush,
     otherGitPush,
     privilegedOperations,
