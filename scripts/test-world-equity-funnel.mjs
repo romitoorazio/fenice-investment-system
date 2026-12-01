@@ -99,3 +99,14 @@ console.log("FENICE WORLD 10K synthetic stocks, strict common equity, MIC, fairn
  assert.equal(w1.selected.filter(x=>firstWindowTickers.has(x.ticker)).length,0,"Next window must discover different listings when quota and catalogue are stable");
  assert(w1.selected.every(x=>x.paperAllowed===false&&x.liveAllowed===false&&x.brokerOrderAllowed===false));
  console.log("FENICE WORLD reference rotation: PASS");
+
+ // Valid ISO timestamps before 1970 must not produce negative ring indices.
+ const preEpoch=atWindow(Date.parse("1969-12-31T12:00:00.000Z"));
+ assert.equal(preEpoch.summary.rotationEpoch,-1);
+ assert.equal(preEpoch.selected.length,500);
+ assert.equal(new Set(preEpoch.selected.map(x=>x.ticker)).size,500);
+ const preEpochMixed=screen({stocks:[...tenThousand,...stocks],exchanges,world,activeMics,at:"1969-12-31T12:00:00.000Z",limit:5});
+ assert.equal(preEpochMixed.selected.length,5);
+ assert.equal(new Set(preEpochMixed.selected.map(x=>x.mic)).size,5);
+ assert(preEpochMixed.selected.every(x=>x.paperAllowed===false&&x.liveAllowed===false&&x.brokerOrderAllowed===false));
+ console.log("FENICE WORLD pre-epoch reference rotation: PASS");
