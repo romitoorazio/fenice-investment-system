@@ -122,7 +122,7 @@ for(const trustedGate of [
 ])assert(r2Job.includes(trustedGate),'Missing R2 trust gate: '+trustedGate);
 assert.doesNotMatch(r2Job,/secrets\.|DIRECTA|continue-on-error/);
 assert.match(writer,/^    if: github\.ref == 'refs\/heads\/main' && github\.event_name == 'workflow_dispatch' && inputs\.journal_status_read_only == true$/m);
-assert.match(writer,/node scripts\/invoke-one-global-private-status\.mjs/);
+assert.deepEqual([...writer.matchAll(/^[ \t]+run:[ \t]*(.*)$/gm)].map(([,command])=>command.trim()),['node scripts/invoke-one-global-private-status.mjs']);
 assert.doesNotMatch(writer,/invoke-one-global-cloud-signal-cycle|FENICE_R2_PROSPECTIVE_ENABLED|continue-on-error|github\.event\.workflow_run|needs:/);
 
 assert.match(header,/workflows: \["Fenice Production Deploy", "Fenice World V7 EOD Research", "Fenice Production CI", "Fenice Foundation", "Fenice ONE GLOBAL — Unified PAPER Evidence", "Fenice World Market Collection", "Fenice World Terminal"\]/);
