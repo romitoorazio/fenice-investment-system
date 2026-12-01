@@ -86,7 +86,7 @@ const yaml=readFileSync('.github/workflows/one-global-eod-private-paper.yml','ut
 const header=yaml.split('\njobs:\n')[0];
 const writer=yaml.split('\n  cloud-original-private-signal-cycle:\n')[1]
   ?.split(/\n  (?:cloud-|safe-)[a-z-]+:\n/)[0];
-assert(writer,'Only existing original private OIDC writer can be triggered');
+assert(writer,'Historical original journal read-only job must exist');
 const r2Job=yaml.split('\n  cloud-r2-prospective-paper:\n')[1]?.split('\n  cloud-original-private-signal-cycle:\n')[0];
 assert(r2Job,'R2 must report a distinct job result');
 assert.match(r2Job,/FENICE_R2_PROSPECTIVE_ENABLED: "true"/);
@@ -121,10 +121,9 @@ for(const trustedGate of [
   "github.event.workflow_run.event == 'schedule'"
 ])assert(r2Job.includes(trustedGate),'Missing R2 trust gate: '+trustedGate);
 assert.doesNotMatch(r2Job,/secrets\.|DIRECTA|continue-on-error/);
-assert.match(writer,/needs: cloud-r2-prospective-paper/);
-assert.match(writer,/always\(\) && !cancelled\(\)/);
-assert.match(writer,/FENICE_R2_PROSPECTIVE_ENABLED: "false"/);
-assert.doesNotMatch(writer,/FENICE_R2_PROSPECTIVE_ENABLED: "true"|continue-on-error/);
+assert.match(writer,/^    if: github\.ref == 'refs\/heads\/main' && github\.event_name == 'workflow_dispatch' && inputs\.journal_status_read_only == true$/m);
+assert.deepEqual([...writer.matchAll(/^[ \t]+run:[ \t]*(.*)$/gm)].map(([,command])=>command.trim()),['node scripts/invoke-one-global-private-status.mjs']);
+assert.doesNotMatch(writer,/invoke-one-global-cloud-signal-cycle|FENICE_R2_PROSPECTIVE_ENABLED|continue-on-error|github\.event\.workflow_run|needs:/);
 
 assert.match(header,/workflows: \["Fenice Production Deploy", "Fenice World V7 EOD Research", "Fenice Production CI", "Fenice Foundation", "Fenice ONE GLOBAL — Unified PAPER Evidence", "Fenice World Market Collection", "Fenice World Terminal"\]/);
 const foundation=readFileSync('.github/workflows/autonomy.yml','utf8');
@@ -136,16 +135,7 @@ assert.match(unified,/name: Fenice ONE GLOBAL — Unified PAPER Evidence/);
 assert.match(unified,/- cron: "25 22 \* \* \*"/);
 assert.match(worldCollection,/name: Fenice World Market Collection/);
 assert.match(worldCollection,/- cron: "23 \* \* \* \*"/);
-assert.match(writer,/github\.event\.workflow_run\.name == 'Fenice Production CI'/);
-assert.match(writer,/github\.event\.workflow_run\.name == 'Fenice Foundation'/);
-assert.match(writer,/github\.event\.workflow_run\.name == 'Fenice ONE GLOBAL — Unified PAPER Evidence'/);
-assert.match(writer,/github\.event\.workflow_run\.name == 'Fenice World Market Collection'/);
-assert.match(writer,/github\.event\.workflow_run\.event == 'schedule'/);
-assert.match(writer,/github\.event\.workflow_run\.head_repository\.full_name == github\.repository/);
-assert.match(writer,/github\.event\.workflow_run\.head_branch == 'main'/);
-assert.match(writer,/needs\.cloud-r2-prospective-paper\.outputs\.should_invoke == 'true'/);
 assert.match(r2Job,/scripts\/check-one-global-hourly-ci-recovery\.mjs/);
-assert.match(writer,/scripts\/invoke-one-global-cloud-signal-cycle\.mjs/);
 assert.match(writer,/id-token: write/);
 assert.doesNotMatch(writer,/secrets\.|ALPHA_VANTAGE_API_KEY|EODHD_API_TOKEN|DIRECTA/);
-console.log('PASS original PAPER recovery: existing CI/Foundation/unified/hourly-world scheduled origins only, exchange-local windows, no private writes or expanded windows.');
+console.log('PASS active R2 recovery: trusted scheduled origins and exchange-local windows; historical Blob explicit read-only, no expanded windows.');
