@@ -146,3 +146,36 @@ const raceStore=createResearchShadowStore({transport:fakeTransport,authenticateO
 assert.equal((await raceStore.publish({origin:laterOrigin,files:mutable,now,maxAgeMs})).digest,expected.digest);
 assert.equal((await raceStore.read('foundation')).snapshot.files['latest-snapshot.json'],files['latest-snapshot.json']);
 console.log('Byte integrity and asynchronous input mutation regression: PASS');
+
+import {buildScheduledResearchOrigin,publishScheduledResearchSnapshot} from './run-research-shadow-publication.mjs';
+const runnerEnv={...env,FENICE_RESEARCH_SHADOW_ENABLED:'true',GITHUB_TOKEN:'synthetic-fixture-token'};
+const runnerArgs={producer:'terminal',env:runnerEnv,checkoutSha:terminalOrigin.commit,eventPayload,clock:()=>Date.parse(now),
+  readData:async name=>Buffer.from(terminalFiles[name]),transport:fakeTransport,fetchImpl};
+assert.deepEqual(buildScheduledResearchOrigin({...runnerArgs,generatedAt:terminalOrigin.generatedAt}),terminalOrigin);
+assert.throws(()=>buildScheduledResearchOrigin({...runnerArgs,generatedAt:now,checkoutSha:'c'.repeat(40)}),/RUNNER_CONTEXT_INVALID/);
+assert.throws(()=>buildScheduledResearchOrigin({...runnerArgs,generatedAt:now,env:{...runnerEnv,GITHUB_EVENT_NAME:'push'}}),/EVENT_NOT_ELIGIBLE/);
+assert.throws(()=>buildScheduledResearchOrigin({...runnerArgs,generatedAt:now,eventPayload:{...eventPayload,workflow_run:{...prior,conclusion:'failure'}}}),/EVENT_NOT_ELIGIBLE/);
+const countBeforeRunner=writes.length;
+await assert.rejects(()=>publishScheduledResearchSnapshot({...runnerArgs,env:{...runnerEnv,FENICE_RESEARCH_SHADOW_ENABLED:'false'}}),/NOT_ENABLED/);
+await assert.rejects(()=>publishScheduledResearchSnapshot({...runnerArgs,readData:async()=>Buffer.from([0xc3,0x28])}),/DATA_UTF8_INVALID/);
+assert.equal(writes.length,countBeforeRunner);
+// Isolated fixture store for the adapter: the same run must not rewrite a different manifest.
+const adapterObjects=new Map();
+const adapterTransport=async({method,key,body,condition={}})=>{
+  const previous=adapterObjects.get(key);
+  if(method==='GET')return previous??{status:404};
+  if(condition['if-none-match']==='*'&&previous)return {status:412};
+  if(condition['if-match']&&condition['if-match']!==previous?.etag)return {status:412};
+  adapterObjects.set(key,{status:200,etag:'"adapter'+adapterObjects.size+'"',body:Buffer.from(body)});
+  return {status:200};
+};
+const adapterArgs={...runnerArgs,transport:adapterTransport};
+const outcome=await publishScheduledResearchSnapshot(adapterArgs);
+assert.equal(outcome.status,'SHADOW_PUBLISHED_VERIFIED');
+assert.equal(outcome.marketProof,false);
+assert.equal(outcome.certificationCredit,0);
+assert.equal(outcome.liveTradingAllowed,false);
+assert.equal((await publishScheduledResearchSnapshot(adapterArgs)).status,'NOOP');
+const foundationRunnerArgs={...adapterArgs,producer:'foundation',env:{...runnerEnv,GITHUB_EVENT_NAME:'schedule',GITHUB_RUN_ID:'123'},checkoutSha:origin.commit,eventPayload:undefined,readData:async name=>Buffer.from(files[name])};
+assert.equal((await publishScheduledResearchSnapshot(foundationRunnerArgs)).status,'SHADOW_PUBLISHED_VERIFIED');
+console.log('Scheduled publication adapter, opt-in, exact checkout, strict UTF-8 and isolated provider fixture: PASS');
