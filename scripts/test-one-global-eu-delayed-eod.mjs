@@ -145,11 +145,18 @@ assert.deepEqual(scanOneGlobalEuDualVenueReports({...batchInput,euronextRaw:Buff
   // A malformed line can mention a valid ISIN in a non-identity field.
   // Reject only affected names, never the unrelated market candidates.
   for(const source of ['euronextRaw','cboeRaw']){
-    const bad={...full,[source]:Buffer.concat([full[source],Buffer.from('bad,'+isin+','+isin+'\n')])};
+    // Euronext identity is column 3; Cboe identity is column 2.
+    const malformed=source==='euronextRaw'?'bad,'+isin+',bad\n':'bad,bad,'+isin+'\n';
+    const bad={...full,[source]:Buffer.concat([full[source],Buffer.from(malformed)])};
     assert.throws(()=>buildOneGlobalEuDualVenueReport({...bad,symbol:'ENEL'}),/ROW_SHAPE_INVALID/);
     assert.deepEqual(scanOneGlobalEuDualVenueReports({...bad,symbols:['ENEL','BAMI']}),
       [buildOneGlobalEuDualVenueReport({...bad,symbol:'BAMI'})]);
   }
+  // Many repeated mentions in a malformed row still affect exactly one
+  // configured identity, and must never suppress unrelated candidates.
+  const repeatedMentions={...full,euronextRaw:Buffer.concat([allPrimary,Buffer.from('bad,'+isin.repeat(100000)+'\n')])};
+  assert.deepEqual(scanOneGlobalEuDualVenueReports({...repeatedMentions,symbols:['ENEL','BAMI']}),
+    [buildOneGlobalEuDualVenueReport({...repeatedMentions,symbol:'BAMI'})]);
   // Retain repeated actual lines; duplicate mentions within one row must
   // not double-count. Unrelated garbage remains irrelevant to each listing.
   const repeated=euronextRow({tradeAt:'2026-11-13T16:29:59.000000Z',price:'9.9600000',quantity:1,id:isin});
