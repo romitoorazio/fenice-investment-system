@@ -24,8 +24,10 @@ export function buildScheduledResearchOrigin({producer,env,eventPayload,checkout
     if(event!=='schedule')fail('EVENT_NOT_ELIGIBLE');
   }else{
     const p=eventPayload?.workflow_run;
+    const legacyRecovery=env.FENICE_RESEARCH_FAILED_LEGACY_SHADOW==='true'&&
+      env.FENICE_RESEARCH_SHADOW_ENABLED==='true'&&env.FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED==='true';
     if(event!=='workflow_run'||eventPayload?.action!=='completed'||p?.event!=='schedule'
-      ||p?.status!=='completed'||p?.conclusion!=='success')fail('EVENT_NOT_ELIGIBLE');
+      ||p?.status!=='completed'||p?.conclusion!==(legacyRecovery?'failure':'success'))fail('EVENT_NOT_ELIGIBLE');
     origin.upstream={runId:id(p.id),runAttempt:id(p.run_attempt),commit:sha(p.head_sha),event:'schedule',completedAt:iso(p.updated_at)};
   }
   return origin;
@@ -67,6 +69,7 @@ export async function publishScheduledResearchSnapshot({producer,env=process.env
         fail('UPSTREAM_SHADOW_UNCONFIRMED');
       // When the independent consumer experiment is selected, presence alone is insufficient.
       const expected=env.FENICE_RESEARCH_FOUNDATION_DIGEST;
+      if(env.FENICE_RESEARCH_FAILED_LEGACY_SHADOW==='true'&&(!expected||env.FENICE_RESEARCH_FOUNDATION_INPUT_REQUIRED!=='true'))fail('CONSUMPTION_REQUIRED');
       if(env.FENICE_RESEARCH_FOUNDATION_INPUT_REQUIRED==='true'||expected){
         const input=verifyFoundationInput(foundation.snapshot,expected,{upstream,now:clock()});
         for(const name of ['terminal-intelligence.json','investment-committee.json'])
