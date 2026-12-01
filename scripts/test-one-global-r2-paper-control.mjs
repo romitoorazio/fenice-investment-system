@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {recordOneGlobalEodSignal,replayOneGlobalEodPaperLedger} from '../lib/trading/one-global-eod-paper.mjs';
 import {createProspectiveR2PaperStore} from '../lib/trading/one-global-r2-prospective-paper-store.mjs';
 import {authorizeR2Paper,readR2PaperControl,runAuthorizedR2PaperCycle,validateR2PublicCycleSummary,runR2EuSourcePreflight,validateR2EuPreflightSummary,runR2UsSourcePreflight,validateR2UsPreflightSummary} from '../lib/trading/one-global-r2-paper-control.mjs';
 const objects=new Map();let n=0;
@@ -204,3 +205,41 @@ assert.equal(divergentCalls,9);
 assert.equal(divergent.symbols.every(x=>!x.numericalAgreement&&x.eodhd==='NOT_REQUESTED'&&x.twelve==='NOT_REQUESTED'),true);
 assert.equal(n,writesBefore);
 console.log('PASS synthetic R2 US source diagnostic: three symbols, fallback, no writes or approval, weekday and authority guards.');
+
+ // Synthetic R2 expiration: strict calendar deadline, consent, CAS, replay,
+ // preservation of cash/positions and no source calls on the retirement cycle.
+ {
+   t='2026-11-27T20:01:00.000Z';
+   const initial=await storage.read(),prior=JSON.parse(initial.body);
+   const signal=recordOneGlobalEodSignal({previousLedger:prior,nowIso:t,signal:{
+     signalId:'fenice-xmil-enel-20261127-dual-venue-eod',key:'XMIL:ENEL',mic:'XMIL',currency:'EUR',side:'BUY',
+     decisionAt:t,referenceSessionDate:'2026-11-27',referenceCloseAt:'2026-11-27T16:35:00.000Z',
+     referencePublishedAt:'2026-11-27T19:59:00.000Z',sourceSnapshotHash:'f'.repeat(64),
+     maxNotionalEuro:50,strategyReason:'UPTREND_CONFIRMATION'
+   }});
+   await storage.compareAndSwap({expectedEtag:initial.etag,body:JSON.stringify(signal.ledger),contentType:'application/json'});
+   let engineCalls=0;
+   const ordinary=async()=>{engineCalls++;return {state:'R2_PROSPECTIVE_VERIFIED_OUTSIDE_POSTCLOSE_WINDOW',
+     originalJournalVerified:false,prospectiveJournalVerified:true,newSignals:0,paperFillsCreated:0,
+     certifiedTrades:0,phase9Credit:0,brokerConnectivityAllowed:false,liveTradingAllowed:false};};
+   t='2026-12-02T16:40:00.000Z';
+   const atDeadline=await runAuthorizedR2PaperCycle({storage,clock,run:ordinary});
+   assert.equal(atDeadline.pendingSignalCount,1);assert.equal(engineCalls,1);
+   t='2026-12-02T16:40:00.001Z';
+   const retired=await runAuthorizedR2PaperCycle({storage,clock,run:async()=>{throw Error('retirement must not run market engine');}});
+   assert.equal(retired.state,'R2_PAPER_EXPIRED_MILAN_SIGNAL_RETIRED');
+   assert.equal(retired.pendingSignalCount,0);assert.equal(retired.paperFillsCreated,0);assert.equal(retired.newSignals,0);
+   assert.equal(retired.journalEventCount,2);assert.equal(retired.virtualFillCount,0);
+   const ledger=JSON.parse((await storage.read()).body);
+   assert.deepEqual(ledger.events.slice(0,1),signal.ledger.events);
+   assert.equal(ledger.events.at(-1).kind,'EXPIRE');
+   assert.equal(ledger.events.at(-1).signalHash,signal.signalHash);
+   const replay=replayOneGlobalEodPaperLedger(ledger);
+   assert.equal(replay.cashEuro,1000);assert.deepEqual(replay.positions,prior.positions);
+   assert.equal((await storage.verifyCurrentSnapshot()).verified,true);
+   const next=await runAuthorizedR2PaperCycle({storage,clock,run:ordinary});
+   assert.equal(engineCalls,2);assert.equal(next.journalEventCount,2);
+   assert.throws(()=>validateR2PublicCycleSummary({...retired,newSignals:1}));
+   assert.throws(()=>validateR2PublicCycleSummary({...retired,journalEventCount:0}));
+   console.log('PASS synthetic R2 elapsed Milan SIGNAL retirement: exact deadline, immutable chain, no fills or duplicate retirement.');
+ }
