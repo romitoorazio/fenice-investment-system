@@ -1,8 +1,8 @@
 // Read-only inventory for compatibility planning BEFORE activating GitHub rulesets.
 // Intentionally no GitHub API calls, credentials, branch mutations or trading activity.
 // A static scan is NOT a substitute for end-to-end workflow validation.
-import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { basename, dirname, join, resolve, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -13,11 +13,17 @@ export function classifyWorkflowText(text, path = "<fixture>") {
   const directMainPush = [];
   const otherGitPush = [];
   const privilegedOperations = [];
+  const checkoutRefCandidates = [];
   const mainRef = /(?:HEAD:(?:refs\/heads\/)?main\b|(?:^|\s)refs\/heads\/main\b|(?:^|\s)main(?:\s|;|$))/;
 
   for (let i = 0; i < lines.length; i++) {
     const command = lines[i].trim();
     if (!command || command.startsWith("#")) continue;
+    const refMatch = command.match(/^ref:\s*(.+)$/);
+    if (refMatch) {
+      const value = refMatch[1].replace(/^['"]|['"]$/g, "");
+      checkoutRefCandidates.push({line:i+1, ref:/^[\w./-]+$/.test(value)?value:"<dynamic-or-complex>"});
+    }
     if (/\bgit\s+push\b/.test(command)) {
       const record = { line: i + 1, command };
       if (mainRef.test(command)) directMainPush.push(record);
@@ -33,6 +39,7 @@ export function classifyWorkflowText(text, path = "<fixture>") {
     directMainPush,
     otherGitPush,
     privilegedOperations,
+    checkoutRefCandidates,
   };
 }
 
@@ -64,8 +71,10 @@ export function inspectInvokedScripts(text, {read, npmScripts = {}}) {
         if (/\bgit\s+push\b|\bgh\s+(?:api|pr\s+(?:create|merge))\b|\/git\/refs\b|\/contents\/|createOrUpdateFileContents|updateRef|createCommit/i.test(line)) writeLines.push(i+1);
         if (/\b(?:writeFile(?:Sync)?|appendFile(?:Sync)?|rename(?:Sync)?|createWriteStream|putObject)\s*\(/i.test(line)) dataLines.push(i+1);
       }
-      candidates.push({path, writeLines, dataLines});
-      queue.push({path,text:body});
+      const fixtureOrDiagnostic = /(?:^|\/)(?:test-|audit-)/.test(path);
+      candidates.push({path, writeLines, dataLines, fixtureOrDiagnostic});
+      // Do not mistake quoted synthetic commands in test/audit fixtures for real script invocations.
+      if (!fixtureOrDiagnostic) queue.push({path,text:body});
     }
   }
   return {scripts:candidates.sort((a,b)=>a.path.localeCompare(b.path)), unresolved:[...missing].sort()};
@@ -84,6 +93,71 @@ export function inventoryWorkflows(directory = workflowDir) {
     });
 }
 
+// Static dataset-to-source index. File names only, never reads or publishes dataset contents.
+// A reference is a candidate dependency, not proof of actual runtime consumption.
+export function classifyDataReferences(sourcePath, source, datasets) {
+  const index = new Map();
+  for (const path of datasets) {
+    const name=basename(path);
+    if (!index.has(name)) index.set(name, []);
+    index.get(name).push(path);
+  }
+  const lines=String(source).split(/\r?\n/), refs=new Map();
+  const canWrite=/\b(?:writeFile(?:Sync)?|appendFile(?:Sync)?|createWriteStream|putObject|rename(?:Sync)?|to_csv|json\.dump)\s*\(|open\([^,\n]+,\s*['"](?:w|a)/.test(source);
+  const canRead=/\b(?:readFile(?:Sync)?|createReadStream|readJson|readDataFile|read_csv|json\.load)\s*\(|\bimport\b|\brequire\s*\(/.test(source);
+  for (let i=0;i<lines.length;i++) {
+    for (const match of lines[i].matchAll(/(?:[\w.-]+\/)*[\w.-]+\.(?:jsonl?|ndjson|csv)\b/g)) {
+      const literal=match[0], matches=index.get(basename(literal)) || [];
+      const dataSuffix=literal.match(/(?:^|\/)(data\/.+)$/)?.[1];
+      const exact=dataSuffix?matches.filter(path=>path===dataSuffix):[];
+      const selected=exact.length?exact:matches;
+      for (const dataset of selected) {
+        const previous=refs.get(dataset);
+        if (!previous) refs.set(dataset,{dataset,firstLine:i+1,ambiguous:!exact.length&&selected.length>1});
+        else if (!exact.length&&selected.length>1) previous.ambiguous=true;
+      }
+    }
+  }
+  return {sourcePath, context:/(?:^|\/)(?:test-|audit-)|(?:^|\/)(?:tests?|__tests__)\//.test(sourcePath)?"fixture-or-diagnostic":"runtime-candidate",
+    mayRead:canRead,mayWrite:canWrite, references:[...refs.values()].sort((a,b)=>a.dataset.localeCompare(b.dataset)),
+    dynamicPathReview: /\bdata\b/.test(source)&&(canWrite||canRead)&&refs.size===0};
+}
+export function inventoryDataReferences(repositoryRoot=root) {
+  const skipped=[], datasets=[], sources=[];
+  const excluded=new Set(["node_modules",".git",".next",".venv","venv","__pycache__","coverage","dist","build"]);
+  const relativePath=path=>relative(repositoryRoot,path).split(sep).join("/");
+  function walk(dir, callback) {
+    let entries;
+    try { entries=readdirSync(dir,{withFileTypes:true}); } catch (error) {
+      if(error?.code!=="ENOENT")skipped.push(relativePath(dir));
+      return;
+    }
+    for(const entry of entries.sort((a,b)=>a.name.localeCompare(b.name))) {
+      if(excluded.has(entry.name))continue;
+      const path=join(dir,entry.name);
+      if(entry.isDirectory())walk(path,callback);
+      else if(entry.isFile())callback(path);
+      else skipped.push(relativePath(path));
+    }
+  }
+  walk(join(repositoryRoot,"data"),path=>{if(/\.(?:jsonl?|ndjson|csv)$/.test(path))datasets.push(relativePath(path));});
+  for(const name of ["app","components","lib","scripts","python_financial_data",".github/workflows"]) {
+    walk(join(repositoryRoot,name),path=>{if(/\.(?:[cm]?js|jsx|tsx?|py|sh|ya?ml)$/.test(path))sources.push(path);});
+  }
+  const referenceCandidates=[];
+  for(const path of sources) {
+    try {
+      if(statSync(path).size>1_000_000){skipped.push(relativePath(path));continue;}
+      const found=classifyDataReferences(relativePath(path),readFileSync(path,"utf8"),datasets);
+      if(found.references.length||found.dynamicPathReview)referenceCandidates.push(found);
+    } catch {skipped.push(relativePath(path));}
+  }
+  return {kind:"STATIC_DATASET_DEPENDENCY_CANDIDATES",datasetCount:datasets.length,sourceFileCount:sources.length,
+    referenceCandidates,skipped,completeRuntimeInventory:false,
+    restrictions:["Literal names only; role flags are source-level hints, not verified per-dataset reads/writes.",
+      "Alternate workflow checkout refs, dynamically created files, API endpoints, R2 keys and imports need runtime tracing."]};
+}
+
 export function assessCompatibility(rows) {
   const direct = rows.filter(row => row.directMainPush.length > 0);
   const unclassified = rows.filter(row =>
@@ -93,7 +167,7 @@ export function assessCompatibility(rows) {
   return {
     mode: "READ_ONLY_DIAGNOSTIC",
     workflowCount: rows.length,
-    invokedScriptCandidates: rows.filter(row => row.invoked).map(row => ({path:row.path, ...row.invoked})),
+    invokedScriptCandidates: rows.filter(row => row.invoked).map(row => ({path:row.path, checkoutRefCandidates:row.checkoutRefCandidates || [], ...row.invoked})),
     directMainWriterCount: direct.length,
     directMainWriters: direct.map(row => ({
       path: row.path,
@@ -114,14 +188,14 @@ export function assessCompatibility(rows) {
     restrictions: [
       "Does not determine active workflow status, write necessity or runtime dependencies",
       "Cannot prove that a PR created by GITHUB_TOKEN triggers required checks",
-      "Follows literal script paths and npm aliases only; dynamic commands, imports, consumers and provider runtime still require manual review",
-      "Never activate ruleset without independent tests and owner approval",
+      "Follows literal script paths and npm aliases in the checked-out tree only; alternate refs, dynamic commands/imports and provider runtime require manual review",
+      "Never authorize writer cutover or ruleset changes from this static report",
     ],
   };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const report = assessCompatibility(inventoryWorkflows());
+  const report = {...assessCompatibility(inventoryWorkflows()), dataArtifactReferences: inventoryDataReferences()};
   console.log(JSON.stringify(report, null, 2));
   // Diagnostic-only by default: must not block CURRENT PAPER collection.
   // --require-compatible is for a future, explicitly authorized pre-activation gate.

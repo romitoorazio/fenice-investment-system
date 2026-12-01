@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  classifyWorkflowText, inventoryWorkflows, assessCompatibility, inspectInvokedScripts,
+  classifyWorkflowText, inventoryWorkflows, assessCompatibility, inspectInvokedScripts, classifyDataReferences,
 } from "./audit-github-main-writers.mjs";
 
 test("identifies direct main pushes, including refs/heads/main", () => {
@@ -99,4 +99,35 @@ test("missing npm alias remains unresolved rather than declaring compatibility",
   const invoked = inspectInvokedScripts("run: npm run absent", {read:()=>{throw Error("unexpected")}});
   assert.deepEqual(invoked.unresolved, ["npm:absent"]);
   assert.equal(assessCompatibility([{...classifyWorkflowText("run: npm run absent"),invoked}]).staticYamlBlockersAbsent,false);
+});
+
+
+test("reports alternate checkout refs and keeps fixture strings out of invocation traversal", () => {
+  const text="  - uses: actions/checkout@v4\n    with:\n      ref: legacy/research\n  - run: node scripts/test-fixture.mjs";
+  const row=classifyWorkflowText(text);
+  assert.deepEqual(row.checkoutRefCandidates,[{line:3,ref:"legacy/research"}]);
+  const result=inspectInvokedScripts(text,{read:path=>{
+    assert.equal(path,"scripts/test-fixture.mjs");
+    return 'const fixture = "node scripts/not-a-real-writer.mjs";';
+  }});
+  assert.equal(result.scripts[0].fixtureOrDiagnostic,true);
+  assert.deepEqual(result.unresolved,[]);
+});
+
+test("maps data candidates without treating same basenames as exact runtime consumers", () => {
+  const datasets=["data/report.json","data/history/report.json","data/only.json"];
+  const row=classifyDataReferences("lib/report.mjs",[
+    'const p = "data/history/report.json";',
+    'const value = readFile("only.json");',
+    'writeFile("report.json", value);'
+  ].join("\n"),datasets);
+  assert.equal(row.mayRead,true);
+  assert.equal(row.mayWrite,true);
+  assert.equal(row.context,"runtime-candidate");
+  assert.deepEqual(row.references.map(r=>r.dataset),["data/history/report.json","data/only.json","data/report.json"]);
+  assert.equal(row.references.find(r=>r.dataset==="data/report.json").ambiguous,true);
+  assert.equal(row.references.find(r=>r.dataset==="data/only.json").ambiguous,false);
+  const dynamic=classifyDataReferences("scripts/test-fixture.mjs",'writeFile(join("data", name), body)',datasets);
+  assert.equal(dynamic.context,"fixture-or-diagnostic");
+  assert.equal(dynamic.dynamicPathReview,true);
 });
