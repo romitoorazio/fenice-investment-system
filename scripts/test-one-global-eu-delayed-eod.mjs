@@ -369,7 +369,8 @@ for(const [readWorldTerminal,inputFetcher,expectedState,expectedKey,matched] of 
     objects.set(key,{body:Buffer.from(body),etag:'"r2-eu-'+(++version)+'"'});
     return {status:200};
   };
-  const r2=createProspectiveR2PaperStore({transport,clock:()=>cycleNow});
+  let fixtureClock=cycleNow;
+  const r2=createProspectiveR2PaperStore({transport,clock:()=>fixtureClock});
   await r2.initialize();
   const qualifiedFetcher=async(url,init)=>{
     sourceCalls++;
@@ -403,7 +404,96 @@ for(const [readWorldTerminal,inputFetcher,expectedState,expectedKey,matched] of 
     cboeRaw:Buffer.from(cboeCsv({price:'9.0900'}).replaceAll(isin,newIsin)),symbol:'A2A',sessionDate,observedAt:cycleNow});
   assert.equal(isOneGlobalEuConfirmedExitResearch(bearish),true);
   assert.equal(isOneGlobalEuConfirmedExitResearch({...bearish,key:'XMIL:ENEL'}),false);
-  console.log('PASS R2 18-candidate synthetic Milan expansion: shared source files, exact ISIN, radar priority, no duplicate, exit qualification, no FILL.');
+
+  // End-to-end R2 settlement on the reviewed NEXT session, then a confirmed
+  // bearish SELL signal and its following-session FILL. All inputs below
+  // (including owner review documents) are isolated synthetic fixtures.
+  const nextDay='2026-11-16',exitDay='2026-11-17';
+  const docs=[];
+  const doc=(kind,value)=>{
+    const bytes=Buffer.from(typeof value==='string'?value:JSON.stringify(value));
+    const sha256=createHash('sha256').update(bytes).digest('hex');
+    docs.push({kind,sha256,bodyBase64:bytes.toString('base64')});return sha256;
+  };
+  const authorityEvidenceSha256=doc('ORIGINAL_OWNER_PAPER_CONSENT',authority);
+  const identity={key:'XMIL:A2A',mic:'XMIL',currency:'EUR'};
+  const context={kind:'ONE_GLOBAL_PRIVATE_SETTLEMENT_CONTEXT',authority,authorityEvidenceSha256,documents:docs,
+    markets:[{...identity,sources:['euronext-mifir','cboe-eu-mifir'].map((providerId,i)=>({
+      providerId,...identity,symbol:newIsin,sourceFamily:i?'cboe-ceux-orderbook':'euronext-mtaa-primary',
+      reviewedByOwner:true,reviewedAt:cycleNow,
+      independenceEvidenceSha256:doc('PROVIDER_UPSTREAM_PROVENANCE','SYNTHETIC A2A dual venue proof '+i),
+    })),ownerReviewedRights:syntheticRights.map((right,i)=>({...right,
+      evidenceSha256:doc('ORIGINAL_PROVIDER_USAGE_RIGHTS','SYNTHETIC A2A private right '+i)}))}],
+    sessions:[nextDay,exitDay].map(sessionDate=>({mic:'XMIL',sessionDate,...oneGlobalMilanSession(sessionDate),
+      reviewedByOwner:true,reviewedAt:cycleNow,
+      evidenceSha256:doc('ORIGINAL_EXCHANGE_SESSION','SYNTHETIC A2A exact session '+sessionDate)}))};
+  await r2.writeSettlementContext({expectedEtag:null,body:JSON.stringify(context,null,2)+'\n'});
+  const providerFixture=({day,down=false})=>{
+    const compact=day.replaceAll('-',''),url=discoveryUrl.replace('20261113',compact);
+    const primary=down?euronextCsv({auctionPrices:['9.1000000']}).replaceAll('9.9600000','9.0000000'):euronextCsv();
+    const primaryBytes=zipCsv(primary.replaceAll(isin,newIsin).replaceAll(sessionDate,day));
+    const secondaryBytes=Buffer.from(cboeCsv(down?{price:'9.0900'}:{}).replaceAll(isin,newIsin).replaceAll(sessionDate,day));
+    return async(input,init)=>{
+      const href=String(input);assert.equal(init.redirect,'error');assert.equal(init.cache,'no-store');
+      if(href.includes('marketdata.euronext.com'))return new Response(primaryBytes);
+      if(href.startsWith('https://www-api.cboe.com/europe/equities/transparency_data/get_file_map?')){
+        assert.equal(new URL(href).searchParams.get('date'),day);
+        return Response.json({daily:[],minute:[{filename:'eqt_trade_CEUX_'+compact+'_1629.csv',serveUrl:url}]});
+      }
+      assert.equal(href,url);return new Response(secondaryBytes);
+    };
+  };
+  // Wrong exact instrument mapping must fail even with a real catalog ISIN.
+  const wrongContext=structuredClone(context);
+  wrongContext.markets[0].sources[0].symbol=ONE_GLOBAL_MILAN_INSTRUMENTS.BAMI.isin;
+  assert.throws(()=>validateOneGlobalSettlementContext({context:wrongContext,signal:ledger.events[0],
+    nowIso:nextDay+'T17:15:00.000Z'}),/MILAN_SOURCE_ISIN_MISMATCH/);
+  fixtureClock=nextDay+'T17:15:00.000Z';
+  const declined=providerFixture({day:nextDay,down:true});
+  const buy=await runOneGlobalCloudSettlementCycle({storage:r2,clock:()=>fixtureClock,fetcher:declined});
+  assert.equal(buy.paperFillsCreated,1,JSON.stringify(buy.settlementBlockers));
+  assert.equal(buy.prospectiveJournalVerified,true);
+  assert.equal(buy.originalJournalVerified,false);
+  const acquired=JSON.parse((await r2.read()).body);
+  assert.deepEqual(acquired.events.slice(0,1),ledger.events);
+  assert.equal(acquired.events.at(-1).kind,'FILL');
+  assert.equal(acquired.events.at(-1).key,'XMIL:A2A');
+  assert.equal(acquired.events.at(-1).side,'BUY');
+  assert.equal(acquired.events.at(-1).sessionDate,nextDay);
+  const position=replayOneGlobalEodPaperLedger(acquired).positions['XMIL:A2A'];
+  assert(position.quantity>0);
+  fixtureClock=nextDay+'T17:20:00.000Z';
+  const exit=await runOneGlobalCloudEuProspectiveCycle({storage:r2,clock:()=>fixtureClock,fetcher:declined,
+    ensureEvidenceContext:async input=>{assert.deepEqual(input.observedSymbols,['A2A']);
+      assert.equal(input.sessionDate,exitDay);return {changed:false};}});
+  assert.equal(exit.state,'EU_PROSPECTIVE_EXIT_SIGNAL_COMMITTED_PRIVATE');
+  assert.equal(exit.newSignals,1);assert.equal(exit.paperFillsCreated,0);
+  const exiting=JSON.parse((await r2.read()).body);
+  assert.deepEqual(exiting.events.slice(0,2),acquired.events);
+  assert.equal(exiting.events.at(-1).side,'SELL');
+  assert.equal(exiting.events.at(-1).key,'XMIL:A2A');
+  fixtureClock=exitDay+'T17:15:00.000Z';
+  const sale=await runOneGlobalCloudSettlementCycle({storage:r2,clock:()=>fixtureClock,
+    fetcher:providerFixture({day:exitDay,down:true})});
+  assert.equal(sale.paperFillsCreated,1,JSON.stringify(sale.settlementBlockers));
+  const final=JSON.parse((await r2.read()).body),replay=replayOneGlobalEodPaperLedger(final);
+  assert.deepEqual(final.events.slice(0,3),exiting.events);
+  assert.equal(final.events.at(-1).side,'SELL');
+  assert.equal(final.events.at(-1).sessionDate,exitDay);
+  assert.equal(replay.virtualBuys,1);assert.equal(replay.virtualSells,1);
+  assert.equal(replay.closedVirtualRoundTrips,1);
+  assert.equal(replay.positions['XMIL:A2A']?.quantity??0,0);
+  assert.equal(replay.pendingSignals.length,0);
+  assert(Number.isFinite(replay.realizedNetEuro));
+  assert.equal((await r2.verifyCurrentSnapshot()).verified,true);
+  for(const report of [buy,sale]){
+    assert.equal(report.certifiedTrades,0);assert.equal(report.phase9Credit,0);
+    assert.equal(report.liveTradingAllowed,false);assert.equal(report.brokerConnectivityAllowed,false);
+  }
+  assert.equal((await runOneGlobalCloudSettlementCycle({storage:r2,clock:()=>fixtureClock,
+    fetcher:async()=>{throw Error('Closed cycle must never fetch');}})).paperFillsCreated,0);
+  console.log('PASS synthetic R2 A2A BUY/FILL/SELL/FILL, exact next sessions and net result, no real or certified trades.');
+
 }
 
 // Before the EU journal CAS, re-read the immutable original bytes and
