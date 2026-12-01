@@ -84,3 +84,18 @@ assert.equal(worldwide.summary.byVenue.XNAS.total,10_001);
 assert.equal(worldwide.summary.byVenue.XNAS.selected,1);
 assert.equal(worldwide.summary.byVenue.XSAU.selected,1);
 console.log("FENICE WORLD 10K synthetic stocks, strict common equity, MIC, fairness, de-dup and LIVE lock: PASS");
+
+ // Rotation regression: a stable catalogue and per-venue quota should visit
+ // consecutive disjoint windows before wrapping, without increasing the cap.
+ const windowMs=10*86400_000;
+ const epochStart=Math.floor(Date.parse(at)/windowMs)*windowMs;
+ const atWindow=ms=>screen({stocks:tenThousand,exchanges,world,activeMics,at:new Date(ms).toISOString(),limit:500});
+ const w0=atWindow(epochStart), w0Late=atWindow(epochStart+windowMs-1), w1=atWindow(epochStart+windowMs);
+ assert.equal(w0.summary.rotationWindowDays,10);
+ assert.equal(w1.summary.rotationEpoch,w0.summary.rotationEpoch+1);
+ assert.deepEqual(w0.selected.map(x=>x.ticker),w0Late.selected.map(x=>x.ticker),"Sample must be stable within a history window");
+ assert.equal(w1.selected.length,500);
+ const firstWindowTickers=new Set(w0.selected.map(x=>x.ticker));
+ assert.equal(w1.selected.filter(x=>firstWindowTickers.has(x.ticker)).length,0,"Next window must discover different listings when quota and catalogue are stable");
+ assert(w1.selected.every(x=>x.paperAllowed===false&&x.liveAllowed===false&&x.brokerOrderAllowed===false));
+ console.log("FENICE WORLD reference rotation: PASS");
