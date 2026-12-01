@@ -175,6 +175,13 @@ await assert.rejects(()=>publishScheduledResearchSnapshot({...adapterArgs,readDa
 await assert.rejects(()=>publishScheduledResearchSnapshot({...adapterArgs,readData:async()=>datedData('{}','2026-12-01T19:11:00.000Z')}),/DATA_TIMESTAMP_INVALID/);
 await assert.rejects(()=>publishScheduledResearchSnapshot({...adapterArgs,readData:async()=>datedData('{}','2026-12-01T18:58:30.000Z')}),/ORIGIN_NOT_AUTHENTICATED/);
 assert.equal(adapterObjects.size,0);
+// A successful upstream Actions run alone does not prove its optional R2 step.
+await assert.rejects(()=>publishScheduledResearchSnapshot(adapterArgs),/UPSTREAM_SHADOW_UNCONFIRMED/);
+assert.equal(adapterObjects.size,0);
+const upstreamStore=createResearchShadowStore({transport:adapterTransport,authenticateOrigin:async()=>true});
+const upstreamOrigin={producer:'foundation',commit:upstream.commit,runId:upstream.runId,
+  runAttempt:upstream.runAttempt,event:'schedule',generatedAt:'2026-12-01T18:57:00.000Z'};
+assert.equal((await upstreamStore.publish({origin:upstreamOrigin,files,now,maxAgeMs})).status,'SHADOW_PUBLISHED_VERIFIED');
 const outcome=await publishScheduledResearchSnapshot(adapterArgs);
 assert.equal(outcome.status,'SHADOW_PUBLISHED_VERIFIED');
 assert.equal(outcome.marketProof,false);
@@ -183,6 +190,10 @@ assert.equal(outcome.liveTradingAllowed,false);
 assert.equal((await publishScheduledResearchSnapshot({...adapterArgs,clock:()=>Date.parse(now)+1000})).status,'NOOP');
 const foundationRunnerArgs={...adapterArgs,producer:'foundation',env:{...runnerEnv,GITHUB_EVENT_NAME:'schedule',GITHUB_RUN_ID:'123'},checkoutSha:origin.commit,eventPayload:undefined,readData:async name=>datedData(files[name])};
 assert.equal((await publishScheduledResearchSnapshot(foundationRunnerArgs)).status,'SHADOW_PUBLISHED_VERIFIED');
+const terminalPointer='research-snapshots/v1/shadow/terminal/latest.json';
+const beforeMismatch=adapterObjects.get(terminalPointer);
+await assert.rejects(()=>publishScheduledResearchSnapshot(adapterArgs),/UPSTREAM_SHADOW_UNCONFIRMED/);
+assert.equal(adapterObjects.get(terminalPointer),beforeMismatch);
 console.log('Scheduled publication adapter, opt-in, exact checkout, strict UTF-8 and isolated provider fixture: PASS');
 
 import {readFileSync as readWorkflow} from 'node:fs';
