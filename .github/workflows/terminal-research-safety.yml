@@ -1,6 +1,12 @@
 name: Fenice Terminal Research Safety
 
 on:
+  workflow_dispatch:
+    inputs:
+      research_r2_probe:
+        description: Run isolated real Research R2 provider diagnostic (not market proof)
+        type: boolean
+        default: false
   pull_request:
     branches: [main]
   push:
@@ -22,6 +28,8 @@ jobs:
         run: node scripts/test-research-snapshot-contract.mjs
       - name: Verified Foundation consumption and fail-closed provenance
         run: node scripts/test-research-foundation-consumer.mjs
+      - name: Test isolated Research R2 provider diagnostic offline
+        run: node scripts/test-research-r2-provider-diagnostic.mjs
       - name: Verify free issuer LEI source discovery cannot fake fundamental ratios
         run: node scripts/test-one-global-esef-discovery.mjs
       - name: Verify IFRS source facts have exact entity, period, currency and context
@@ -46,3 +54,31 @@ jobs:
         run: node scripts/test-world-terminal-universe.mjs
       - name: Verify missing DCF values never become fictitious zero estimates
         run: node scripts/test-committee-valuation-numbers.mjs
+
+  real-research-r2-probe:
+    # Only trusted main, explicit owner dispatch or reviewed merge marker. No PR secrets.
+    if: >-
+      github.repository == 'romitoorazio/fenice-investment-system' &&
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.research_r2_probe == true) ||
+       (github.event_name == 'push' && contains(github.event.head_commit.message, '[research-r2-probe]')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Verify configured Research R2 credentials and actual conditional writes
+        env:
+          FENICE_RESEARCH_R2_DIAGNOSTIC_RUN: 'true'
+          R2_RESEARCH_ENDPOINT: ${{ secrets.R2_RESEARCH_ENDPOINT }}
+          R2_RESEARCH_BUCKET_NAME: ${{ secrets.R2_RESEARCH_BUCKET_NAME }}
+          R2_RESEARCH_ACCESS_KEY_ID: ${{ secrets.R2_RESEARCH_ACCESS_KEY_ID }}
+          R2_RESEARCH_SECRET_ACCESS_KEY: ${{ secrets.R2_RESEARCH_SECRET_ACCESS_KEY }}
+        run: node scripts/run-research-r2-provider-diagnostic.mjs
