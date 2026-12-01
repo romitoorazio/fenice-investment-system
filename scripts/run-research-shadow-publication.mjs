@@ -50,8 +50,23 @@ export async function publishScheduledResearchSnapshot({producer,env=process.env
   // The Actions authenticator rejects it if it predates the current run.
   // Retrying identical data in the same attempt preserves the manifest digest.
   origin.generatedAt=new Date(earliest).toISOString();
-  const authenticateOrigin=createResearchRunAuthenticator({env,checkoutSha,eventPayload,token:env.GITHUB_TOKEN,fetchImpl,clock});
-  const store=createResearchShadowStore({env,transport,authenticateOrigin});
+  const authenticateRun=createResearchRunAuthenticator({env,checkoutSha,eventPayload,token:env.GITHUB_TOKEN,fetchImpl,clock});
+  // A green Foundation workflow may have a failed optional shadow step.
+  // Never publish downstream shadow evidence without the exact upstream R2
+  // manifest and all its objects having passed integrity readback.
+  const store=createResearchShadowStore({env,transport,authenticateOrigin:async claim=>{
+    if(await authenticateRun(claim)!==true)return false;
+    if(claim.producer==='terminal'){
+      const foundation=await store.read('foundation');
+      const actual=foundation&&JSON.parse(foundation.snapshot.body).origin;
+      const upstream=claim.upstream;
+      if(!actual||actual.runId!==upstream.runId||actual.runAttempt!==upstream.runAttempt
+        ||actual.commit!==upstream.commit||actual.event!=='schedule'
+        ||Date.parse(actual.generatedAt)>Date.parse(upstream.completedAt))
+        fail('UPSTREAM_SHADOW_UNCONFIRMED');
+    }
+    return true;
+  }});
   const result=await store.publish({origin,files,now:new Date(clock()).toISOString(),maxAgeMs:(producer==='foundation'?45:25)*60*1000});
   if(!['SHADOW_PUBLISHED_VERIFIED','NOOP'].includes(result.status))fail('PUBLICATION_NOT_CONFIRMED');
   return {status:result.status,digest:result.digest,producer,marketProof:false,certificationCredit:0,liveTradingAllowed:false};
