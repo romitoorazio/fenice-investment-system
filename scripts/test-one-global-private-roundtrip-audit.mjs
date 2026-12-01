@@ -13,6 +13,8 @@ const expectedTitles={ENEL:'Enel',BAMI:'Banco BPM',UCG:'UniCredit',
   A2A:'A2A',ACE:'Acea',BGN:'Banca Generali',BMED:'Banca Mediolanum',
   BMPS:'Banca Monte dei Paschi di Siena',FBK:'FinecoBank',G:'Generali',HER:'Hera',
   PST:'Poste Italiane',PRY:'Prysmian',REC:'Recordati',SRG:'Snam',
+  AZM:'Azimut', BPE:'BPER Banca', BC:'Brunello Cucinelli', DIA:'DiaSorin', INW:'Inwit', ITG:'Italgas',
+  LDO:'Leonardo', MONC:'Moncler', NEXI:'Nexi', PIRC:'Pirelli', SPM:'Saipem', UNI:'Unipol',
 };
 assert.deepEqual(Object.keys(ONE_GLOBAL_R2_MILAN_INSTRUMENTS).sort(),
   Object.keys(expectedTitles).sort(),'forensic titles cover every configured Milan security');

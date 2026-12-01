@@ -3,7 +3,7 @@ import {createProspectiveR2PaperStore} from '../lib/trading/one-global-r2-prospe
 import {oneGlobalReviewSubjectSha256} from '../lib/trading/one-global-technical-review.mjs';
 import {createHash} from 'node:crypto';
 import {newOneGlobalEodPaperLedger,recordOneGlobalEodSignal,replayOneGlobalEodPaperLedger} from '../lib/trading/one-global-eod-paper.mjs';
-import {runOneGlobalCloudSettlementCycle as run,collectOneGlobalSettlementPair,validateOneGlobalSettlementContext} from '../lib/trading/one-global-cloud-settlement.mjs';
+import {runOneGlobalCloudSettlementCycle as run,collectOneGlobalSettlementPair,validateOneGlobalSettlementContext,inspectOneGlobalSettlementOriginals} from '../lib/trading/one-global-cloud-settlement.mjs';
 import {fetchOneGlobalSettlementSource} from '../lib/market/one-global-cloud-settlement-sources.mjs';
 import {selectOneGlobalEcbCurrencyReference} from '../lib/market/one-global-cloud-ecb-reference.mjs';
 import {runOneGlobalCloudPaperCycle} from '../lib/trading/one-global-cloud-paper-cycle.mjs';
@@ -63,6 +63,28 @@ function memory(f=fixture(),context=f.context){
     async compareAndSwap(x){assert.equal(x.expectedEtag,etag);this.writes++;ledger=x.body;etag='"ledger-'+(this.writes+1)+'"';return {committed:true,etag};},
     get ledger(){return JSON.parse(ledger);},get reads(){return reads;}};
   return store;
+}
+// A larger reviewed universe must not exhaust the old 40-document cap.
+// Preserve individual document hashes, aggregate size, unique identity and
+// owner consent checks. All additional documents here are synthetic.
+{
+  const {context}=fixture();
+  const extraDoc=i=>{
+    const body=Buffer.from('SYNTHETIC bounded document '+i);
+    return {kind:'PROVIDER_UPSTREAM_PROVENANCE',sha256:sha(body),bodyBase64:body.toString('base64')};
+  };
+  while(context.documents.length<192)context.documents.push(extraDoc(context.documents.length));
+  assert.equal(inspectOneGlobalSettlementOriginals({context,nowIso:now}).documents.size,192);
+  const beyond=structuredClone(context);beyond.documents.push(extraDoc(192));
+  assert.throws(()=>inspectOneGlobalSettlementOriginals({context:beyond,nowIso:now}),/ORIGINAL_CONTEXT_SCHEMA_INVALID/);
+  const duplicate=structuredClone(context);duplicate.documents[191]=duplicate.documents[190];
+  assert.throws(()=>inspectOneGlobalSettlementOriginals({context:duplicate,nowIso:now}),/DUPLICATE_ORIGINAL_DOCUMENT/);
+  const tampered=structuredClone(context);tampered.documents[191].bodyBase64=Buffer.from('different synthetic document').toString('base64');
+  assert.throws(()=>inspectOneGlobalSettlementOriginals({context:tampered,nowIso:now}),/ORIGINAL_DOCUMENT_HASH_MISMATCH/);
+  const oversized=structuredClone(context);oversized.documents[191].bodyBase64='A'.repeat(500000);
+  assert.throws(()=>inspectOneGlobalSettlementOriginals({context:oversized,nowIso:now}),/ORIGINAL_CONTEXT_SCHEMA_INVALID/);
+  const expired=structuredClone(context);
+  assert.throws(()=>inspectOneGlobalSettlementOriginals({context:expired,nowIso:'2026-12-02T00:00:00.000Z'}),/ORIGINAL_OWNER_CONSENT_INVALID_OR_EXPIRED/);
 }
 // A session still in progress is a time blocker, not missing data rights.
 // The reporting fix must never acquire prices or mutate the original journal.
