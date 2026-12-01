@@ -54,7 +54,7 @@ assert.match(workflow,/node scripts\/invoke-one-global-private-status\.mjs/);
 const archivedJob=workflow.split('\n  cloud-original-private-signal-cycle:\n')[1]?.split('\n  cloud-asx-cba-next-session:\n')[0];
 assert(archivedJob);
 assert.match(archivedJob,/^    if: github\.ref == 'refs\/heads\/main' && github\.event_name == 'workflow_dispatch' && inputs\.journal_status_read_only == true$/m);
-assert.match(archivedJob,/node scripts\/invoke-one-global-private-status\.mjs/);
+assert.deepEqual([...archivedJob.matchAll(/^[ \t]+run:[ \t]*(.*)$/gm)].map(([,command])=>command.trim()),['node scripts/invoke-one-global-private-status.mjs']);
 assert.doesNotMatch(archivedJob,/invoke-one-global-cloud-signal-cycle|FENICE_R2_PROSPECTIVE_ENABLED|continue-on-error|github\.event\.workflow_run|needs:/);
 assert.match(archivedJob,/id-token: write/);
 assert.match(workflow,/cloud-asx-cba-next-session:[\s\S]*?inputs\.journal_status_read_only != true/);
