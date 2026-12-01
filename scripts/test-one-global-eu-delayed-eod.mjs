@@ -392,6 +392,48 @@ for(const candidateSymbol of ['A2A','SPM']){
   assert.equal(result.paperFillsCreated,0);
   assert.equal(sourceCalls,3,'same shared source calls with expanded universe');
   assert.equal(contextCalls,1);
+  // Independent R2 campaign: a stronger later catalog entry wins fallback
+  // selection. A fresh qualified radar candidate keeps its existing priority.
+  // Legacy campaign ordering is intentionally unchanged.
+  if(candidateSymbol==='SPM'){
+    const strongCsv=euronextCsv({auctionPrices:['10.2000000']}).replaceAll('9.9600000','10.1500000').replaceAll(isin,newIsin);
+    const weakCsv=csv;
+    const primaryPair=zipCsv(weakCsv+strongCsv.split('\n').slice(2).join('\n'));
+    const secondaryPair=Buffer.from(cboeCsv()+cboeCsv({price:'10.1900'}).replaceAll('9.9800','10.1800').replaceAll(isin,newIsin));
+    const pairFetcher=async(url,init)=>String(url).includes('marketdata.euronext.com')?new Response(primaryPair)
+      :String(url)===discoveryUrl?new Response(secondaryPair):fetcher(url,init);
+    for(const [radarReader,expectedKey] of [
+      [undefined,candidateKey],
+      [async()=>{throw Error('synthetic unavailable radar');},candidateKey],
+      [async()=>radarTerminal(radarAsset('ENEL')),'XMIL:ENEL'],
+    ]){
+      const isolated=new Map();let seq=0,probes=0;
+      const isolatedTransport=async({method,key,body,condition})=>{
+        const current=isolated.get(key);
+        if(method==='GET'){
+          if(condition['if-match']&&current?.etag!==condition['if-match'])return {status:412};
+          return current?{status:200,...current}:{status:404};
+        }
+        if((condition['if-match']&&condition['if-match']!==current?.etag)||(condition['if-none-match']==='*'&&current))return {status:412};
+        isolated.set(key,{body:Buffer.from(body),etag:'"rank-'+(++seq)+'"'});return {status:200};
+      };
+      const rankStore=createProspectiveR2PaperStore({transport:isolatedTransport,clock:()=>cycleNow});
+      await rankStore.initialize();
+      const rank=await runOneGlobalCloudEuProspectiveCycle({storage:rankStore,clock:()=>cycleNow,readWorldTerminal:radarReader,
+        fetcher:async(...args)=>{probes++;return pairFetcher(...args);},ensureEvidenceContext:async input=>{
+          assert.deepEqual(input.observedSymbols,[expectedKey.split(':')[1]]);return {changed:true};}});
+      assert.equal(rank.eligibleBuyCandidates,2);
+      assert.equal(rank.newSignals,1);assert.equal(rank.paperFillsCreated,0);assert.equal(probes,3);
+      const rankedLedger=JSON.parse((await rankStore.read()).body);
+      assert.equal(rankedLedger.events[0].key,expectedKey);
+      assert.equal(replayOneGlobalEodPaperLedger(rankedLedger).cashEuro,1000);
+    }
+    const legacy=memory();
+    await runOneGlobalCloudEuProspectiveCycle({storage:legacy,clock:()=>cycleNow,fetcher:pairFetcher,
+      ensureEvidenceContext:async()=>({changed:true})});
+    assert.equal(legacy.ledger.events.at(-1).key,'XMIL:ENEL');
+    console.log('PASS synthetic R2 fallback ranks qualified dual-venue BUYs, radar priority retained, no extra requests or fills.');
+  }
   const ledger=JSON.parse((await r2.read()).body);
   assert.equal(ledger.events.length,1);
   assert.equal(ledger.events[0].key,candidateKey);
