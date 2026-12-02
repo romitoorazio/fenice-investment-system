@@ -40,8 +40,18 @@ assert.match(dataLab, /run: node scripts\/run-market-data-validation-lab\.mjs/);
 
 assert.match(engineering, /Skip repeated evidence commits for unchanged tested code/);
 assert.match(engineering, /node scripts\/decide-engineering-evidence-publication\.mjs/);
-assert.equal((engineering.match(/steps\.publication\.outputs\.publish == 'true'/g) || []).length, 2,
-  "Both evidence generation and persistence must be controlled");
+const evidencePublicationGate = "if: steps.applicability.outputs.eligible == 'true' && steps.publication.outputs.publish == 'true'";
+const evidencePublicationSteps = [
+  "Write fail-closed engineering evidence",
+  "Archive generated engineering evidence for protected handoff",
+  "Persist evidence only",
+];
+for (const name of evidencePublicationSteps) {
+  assert.ok(engineering.includes("- name: " + name + "\n        " + evidencePublicationGate),
+    name + " must require both eligibility and publication authorization");
+}
+assert.equal((engineering.match(/steps\.publication\.outputs\.publish == 'true'/g) || []).length,
+  evidencePublicationSteps.length, "Every publication-gated step must be explicitly audited");
 assert.match(engineering, /Confirm tested code still matches main/);
 assert.match(engineering, /git merge-base --is-ancestor "\$TESTED_SHA" HEAD/);
 assert.ok(!/ignoreCommand|commandForIgnoringBuildStep/.test(foundation + ci + engineering),
