@@ -108,3 +108,19 @@ test('billing, quota, network and reservation errors never trigger fallback',asy
     assert.equal(out.final.state,s);assert.equal(out.fallbackAttempted,false);assert.equal(calls,1);
   }
 });
+
+test('all primary providers have distinct fallback reservations within the daily caps',async()=>{
+ const {freeIntelligenceFallback}=await import('../lib/ai/fenice-free-intelligence-cycle.mjs');
+ const {FREE_RESEARCH_DAILY_LIMITS:limits}=await import('../lib/ai/fenice-free-intelligence-network.mjs');
+ const seen=new Set();
+ for(const provider of ['gemini','openrouter','groq','cloudflare'])for(let slot=0;slot<6;slot++){
+  const alternate=freeIntelligenceFallback(provider,slot);assert.ok(alternate);assert.notEqual(alternate.provider,provider);
+  assert.ok(alternate.slot>=6&&alternate.slot<limits[alternate.provider]);
+  const key=alternate.provider+':'+alternate.slot;assert.ok(!seen.has(key));seen.add(key);
+  const calls=[];
+  const out=await analyzeFreeIntelligenceSlot({env,slot:{provider,analysisSlot:slot},analyze:async args=>{calls.push([args.provider,args.slot]);return {state:calls.length===1?'INVALID_MODEL_OUTPUT':'UNVERIFIED_ANALYSIS'};}});
+  assert.equal(out.final.state,'UNVERIFIED_ANALYSIS');assert.equal(out.provider,alternate.provider);assert.equal(calls.length,2);
+  assert.deepEqual(calls[1],[alternate.provider,alternate.slot]);
+ }
+ assert.equal(seen.size,24);
+});
