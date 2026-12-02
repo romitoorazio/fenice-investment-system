@@ -74,6 +74,17 @@ jobs:
           CI_WORKFLOW_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: node --experimental-strip-types scripts/write-engineering-validation-evidence.mjs
 
+      # Retain exact CI-generated evidence for a protected evidence-only PR when
+      # main rejects the legacy writer. An artifact alone grants no release authority.
+      - name: Archive generated engineering evidence for protected handoff
+        if: steps.applicability.outputs.eligible == 'true' && steps.publication.outputs.publish == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: engineering-validation-evidence-${{ github.event.workflow_run.head_sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: data/engineering-validation-evidence.json
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Persist evidence only
         if: steps.applicability.outputs.eligible == 'true' && steps.publication.outputs.publish == 'true'
         env:
@@ -125,8 +136,14 @@ jobs:
               exit 0
             fi
             git commit -m "data: record engineering validation evidence"
-            if git push origin HEAD:main; then
+            if git push origin HEAD:main >"$generated_dir/push.log" 2>&1; then
+              cat "$generated_dir/push.log"
               exit 0
+            fi
+            cat "$generated_dir/push.log"
+            if grep -Fq 'GH013:' "$generated_dir/push.log"; then
+              echo "::error::Protected main rejected engineering evidence publication (GH013). Use the exact CI-generated artifact through a reviewed evidence-only PR; no release authority has been granted."
+              exit 1
             fi
             echo "::warning::Concurrent data push; retrying guarded evidence publication ($attempt/3)."
             sleep $((attempt * 2))
