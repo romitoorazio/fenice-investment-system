@@ -69,6 +69,6 @@ jobs:
               console.log('ANALYSIS_STATE: '+result.analysisState);
               console.log('SOURCE_COUNT: '+result.sourceCount);
               if(result.analysisState!=='UNVERIFIED_ANALYSIS')process.exitCode=1;
-            }else if(!['ATTEMPT_NOT_RESERVED','NO_DISCOVERY'].includes(result.state))process.exitCode=1;
+            }else if(!['ATTEMPT_ALREADY_CLAIMED','NO_DISCOVERY'].includes(result.state))process.exitCode=1;
           }catch{console.log('FREE_INTELLIGENCE_CYCLE_FAILED');process.exitCode=1;}
           JS
