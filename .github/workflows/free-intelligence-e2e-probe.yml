@@ -21,7 +21,7 @@ jobs:
       - run: node --test scripts/test-free-intelligence-network.mjs scripts/test-free-intelligence-cycle.mjs
   isolated-live-research:
     needs: contracts
-    if: github.ref == 'refs/heads/feature/free-global-intelligence-network' && github.run_attempt == '1'
+    if: github.ref == 'refs/heads/feature/free-global-intelligence-network' && github.run_attempt <= 2
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -52,8 +52,8 @@ jobs:
           import {createFreeIntelligenceR2Archive} from './lib/ai/fenice-free-intelligence-r2.mjs';
           import {runFreeIntelligenceCycle} from './lib/ai/fenice-free-intelligence-cycle.mjs';
           try {
-            // Do not touch the previous real probe's already-consumed UTC 20 slot.
-            if(Date.now()<Date.parse('2026-12-02T21:00:00Z')){console.log('E2E_FRESH_SLOT_NOT_AVAILABLE');process.exit(1);}
+            // A premature attempt cannot consume a slot; R2 claims prevent any duplicate inference on a rerun.
+            if(Date.now()<Date.parse('2026-12-02T22:00:00Z')){console.log('E2E_FRESH_SLOT_NOT_AVAILABLE');process.exit(1);}
             const result=await runFreeIntelligenceCycle({env:process.env,archive:createFreeIntelligenceR2Archive()});
             console.log('E2E_STATE: '+result.state);
             if(result.state==='RESEARCH_REPORT_ARCHIVED'){
@@ -63,6 +63,8 @@ jobs:
               console.log('E2E_ANALYSIS_STATE: '+result.analysisState);
               console.log('E2E_PRIMARY_STATE: '+result.primaryAnalysisState);
               console.log('E2E_FALLBACK_ATTEMPTED: '+result.fallbackAttempted);
+              console.log('E2E_PRIMARY_OUTPUT_ISSUE: '+(result.primaryOutputIssue??'NONE'));
+              console.log('E2E_FINAL_OUTPUT_ISSUE: '+(result.finalOutputIssue??'NONE'));
             }
             if(result.state!=='RESEARCH_REPORT_ARCHIVED'||result.analysisState!=='UNVERIFIED_ANALYSIS')process.exitCode=1;
             else console.log('E2E_RESEARCH_R2_READBACK_OK');
