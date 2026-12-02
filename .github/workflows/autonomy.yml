@@ -49,8 +49,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ (vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true' && github.event_name == 'schedule') && github.sha || 'main' }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
+
+      - name: Require exact current main before source collection
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "romitoorazio/fenice-investment-system"
+          test "$GITHUB_REF" = "refs/heads/main"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
@@ -124,74 +133,39 @@ jobs:
         if: ${{ always() && steps.research_shadow.outcome == 'failure' }}
         run: echo "::warning::Research shadow publication unconfirmed; no cutover or PAPER credit"
 
+      # Exclude data/paper-*|data/execution-market-* through the strict handoff validator.
+      - name: Stage bounded Foundation research handoff
+        run: node scripts/foundation-protected-handoff.mjs stage "$RUNNER_TEMP/foundation-handoff"
+
+      - name: Retain verified Foundation handoff before publication
+        uses: actions/upload-artifact@v4
+        with:
+          name: foundation-handoff-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/foundation-handoff/
+          if-no-files-found: error
+          retention-days: 7
+
+      # Keep the legacy failure marker for the isolated Terminal research recovery.
+      # This job is not successful while authoritative publication is pending.
       - name: Commit data history without touching PAPER state
         shell: bash
         run: |
           set -euo pipefail
+          [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ && "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          test "$GITHUB_REPOSITORY" = "romitoorazio/fenice-investment-system"
+          test "$GITHUB_REF" = "refs/heads/main"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          branch="data/foundation-handoff-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          test -z "$(git ls-remote origin "refs/heads/$branch")"
+          node scripts/foundation-protected-handoff.mjs verify-and-stage "$RUNNER_TEMP/foundation-handoff"
           git config user.name "fenice-foundation-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          generated_dir="$(mktemp -d)"
-          mapfile -t changed_data < <(
-            {
-              git diff --name-only -- data
-              git ls-files --others --exclude-standard -- data
-            } | sort -u
-          )
-
-          generated_files=()
-          for file in "${changed_data[@]}"; do
-            [ -n "$file" ] || continue
-            case "$file" in
-              data/paper-*|data/execution-market-*)
-                echo "Protected PAPER dataset not published by Foundation: $file"
-                continue
-                ;;
-            esac
-            if [ -f "$file" ]; then
-              generated_files+=("$file")
-              mkdir -p "$generated_dir/$(dirname "$file")"
-              cp "$file" "$generated_dir/$file"
-            fi
-          done
-
-          if [ "${#generated_files[@]}" -eq 0 ]; then
-            echo "No Foundation data changes to publish"
-            exit 0
-          fi
-
-          printf 'Foundation will publish only:\n'
-          printf ' - %s\n' "${generated_files[@]}"
-
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git reset --hard origin/main
-
-            for file in "${generated_files[@]}"; do
-              mkdir -p "$(dirname "$file")"
-              cp "$generated_dir/$file" "$file"
-            done
-            git add -- "${generated_files[@]}"
-
-            if git diff --cached --quiet; then
-              echo "No data changes to commit"
-              exit 0
-            fi
-
-            git commit -m "Update Fenice Foundation data"
-            if push_output=$(git push origin HEAD:main 2>&1); then
-              printf '%s\n' "$push_output"
-              exit 0
-            fi
-            printf '%s\n' "$push_output"
-            if [[ "$push_output" == *GH013* ]]; then
-              echo "::error::LEGACY_MAIN_WRITER_RULESET_BLOCKED: migrate dataset and consumers; do not bypass branch protection"
-              exit 1
-            fi
-
-            echo "Push failed, retrying ($attempt/3)"
-            sleep $((attempt * 2))
-          done
-
-          echo "Unable to publish Foundation data after 3 attempts"
+          git commit -m "data: Foundation research handoff $GITHUB_RUN_ID"
+          test "$(git rev-parse HEAD^)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          git push origin "HEAD:refs/heads/$branch"
+          test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$(git rev-parse HEAD)"
+          echo "FOUNDATION_HANDOFF_BRANCH=$branch"
+          echo "::error::FOUNDATION_PROTECTED_PUBLICATION_PENDING: authorized reviewed data-only PR required; no PAPER credit"
           exit 1

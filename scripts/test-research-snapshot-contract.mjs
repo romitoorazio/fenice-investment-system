@@ -301,7 +301,10 @@ for(const [path,producer,legacyMarker] of [
   assert.ok(step.includes('R2_RESEARCH_SECRET_ACCESS_KEY:'));
   assert.doesNotMatch(step,/secrets\.R2_(?:ACCESS_KEY_ID|SECRET_ACCESS_KEY|BACKUP_)/);
   assert.match(workflow,/ref: .*github\.sha/);
-  assert.match(workflow,/git push origin HEAD:main/);
+  if(producer==='foundation'){
+    assert.doesNotMatch(workflow,/git push origin HEAD:(?:refs\/heads\/)?main/);
+    assert.match(workflow,/git push origin "HEAD:refs\/heads\/\$branch"/);
+  }else assert.match(workflow,/git push origin HEAD:main/);
 }
 console.log('Opt-in scheduled shadow wiring and legacy publication preservation: PASS');
 
@@ -337,32 +340,19 @@ assert.match(runEligibility('schedule','false','false'),/RESEARCH_SHADOW_DISABLE
 assert.match(runEligibility('schedule','true','true'),/RESEARCH_SHADOW_ELIGIBLE/);
 assert.match(runEligibility('push','true','true'),/RESEARCH_SHADOW_NOT_ELIGIBLE_EVENT/);
 assert.match(runEligibility('schedule','true','false'),/RESEARCH_CONSUMPTION_SHADOW_DISABLED/);
-const pushStart=foundationWorkflow.indexOf('if push_output=$(git push origin HEAD:main 2>&1); then');
-const pushEnd=foundationWorkflow.indexOf('done',pushStart);
-assert.ok(pushStart>=0&&pushEnd>pushStart);
-const pushShell=foundationWorkflow.slice(pushStart,pushEnd).trim();
-function runPushStub(message,status){
-  const harness='set -euo pipefail\nattempt=0\ngit(){ printf "%s\\n" "$STUB_MESSAGE"; return "$STUB_STATUS"; }\nsleep(){ printf "SLEEP:%s\\n" "$1"; }\nfor attempt in 1 2 3; do\n'+pushShell+'\ndone\nexit 1';
-  return spawnSync('bash',['-c',harness],{encoding:'utf8',env:{...process.env,STUB_MESSAGE:message,STUB_STATUS:String(status)}});
-}
-const rejected=runPushStub('remote: error: GH013: Repository rule violations',1);
-assert.equal(rejected.status,1);
-assert.match(rejected.stdout,/LEGACY_MAIN_WRITER_RULESET_BLOCKED/);
-assert.equal((rejected.stdout.match(/remote: error: GH013/g)||[]).length,1);
-assert.doesNotMatch(rejected.stdout,/Push failed, retrying|SLEEP:/);
-const transient=runPushStub('non-fast-forward',1);
-assert.equal(transient.status,1);
-assert.equal((transient.stdout.match(/non-fast-forward/g)||[]).length,3);
-for(const attempt of [1,2,3]){
-  assert.ok(transient.stdout.includes('Push failed, retrying ('+attempt+'/3)'));
-  assert.ok(transient.stdout.includes('SLEEP:'+(attempt*2)));
-}
-assert.doesNotMatch(transient.stdout,/LEGACY_MAIN_WRITER_RULESET_BLOCKED/);
-const pushed=runPushStub('published',0);
-assert.equal(pushed.status,0);
-assert.equal((pushed.stdout.match(/published/g)||[]).length,1);
-assert.doesNotMatch(pushed.stdout,/Push failed, retrying|SLEEP:|LEGACY_MAIN_WRITER_RULESET_BLOCKED/);
-console.log('Foundation shadow eligibility and GH013 fail-fast shell behavior: PASS (offline regression)');
+const stagedAt=foundationWorkflow.indexOf('- name: Stage bounded Foundation research handoff');
+const archivedAt=foundationWorkflow.indexOf('- name: Retain verified Foundation handoff before publication');
+const publicationAt=foundationWorkflow.indexOf('- name: Commit data history without touching PAPER state');
+assert.ok(stagedAt>=0&&archivedAt>stagedAt&&publicationAt>archivedAt);
+const handoffShell=foundationWorkflow.slice(publicationAt);
+assert.match(handoffShell,/branch="data\/foundation-handoff-\$GITHUB_RUN_ID-\$GITHUB_RUN_ATTEMPT"/);
+assert.match(handoffShell,/verify-and-stage/);
+assert.match(handoffShell,/FOUNDATION_PROTECTED_PUBLICATION_PENDING/);
+assert.match(handoffShell,/exit 1\s*$/);
+assert.doesNotMatch(handoffShell,/--force|git reset|gh pr merge|git push origin HEAD:main/);
+assert.equal((handoffShell.match(/git push origin "HEAD:refs\/heads\/\$branch"/g)||[]).length,1);
+await import('./test-foundation-protected-handoff.mjs');
+console.log('Foundation protected handoff and shadow eligibility: PASS');
 
 const incidentBytes=3_605_296;
 const paddedJson=(size)=>{
