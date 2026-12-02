@@ -1,5 +1,7 @@
-import test from 'node:test';
+import test,{mock} from 'node:test';
+mock.timers.enable({apis:['Date'],now:Date.UTC(2026,11,2,12)});
 import assert from 'node:assert/strict';
+import {searchFreeMarketNews} from '../lib/ai/fenice-free-intelligence-network.mjs';
 import {createHash} from 'node:crypto';
 import {freeIntelligenceHour,runFreeIntelligenceCycle,analyzeFreeIntelligenceSlot} from '../lib/ai/fenice-free-intelligence-cycle.mjs';
 import {createFreeIntelligenceR2Archive} from '../lib/ai/fenice-free-intelligence-r2.mjs';
@@ -40,6 +42,8 @@ test('archive binds key, kind and safety flags and requires identical readback',
   await assert.rejects(archive.createResearchObservation({hash:'a'.repeat(64),body}),/ARCHIVE_HASH/);
   await assert.rejects(archive.createResearchObservation({hash,body:JSON.stringify({kind:'FREE_INTEL_ATTEMPT',provider,day,slot,...scope,liveTradingAllowed:true})}),/ARCHIVE_SCOPE/);
   assert.equal(values.size,1);
+  await assert.rejects(archive.createResearchObservation({hash,body:JSON.stringify({kind:'FREE_INTEL_ATTEMPT',provider,day,slot,...scope,extra:'conflict'})}),/ARCHIVE_READBACK/);
+  assert.equal(values.get('free-intelligence/v1/'+hash+'.json').toString(),body);
   values.set('free-intelligence/v1/'+hash+'.json',Buffer.from('corrupt'));
   await assert.rejects(archive.createResearchObservation({hash,body}),/ARCHIVE_READBACK/);
 });
@@ -74,12 +78,12 @@ test('cycle archives research only, does not repeat hourly calls, drops raw snip
   const report=records.find(x=>x.kind==='FREE_INTEL_REPORT');
   assert.equal(report.sources[0].verified,false);assert.equal(report.sources[0].url,'https://example.com/filing');
   assert.ok(!JSON.stringify(records).includes('RAW_PRIVATE_TEST_MARKER'));
-  const prior=calls;assert.equal((await runFreeIntelligenceCycle({env,archive,fetchImpl,now})).state,'ATTEMPT_NOT_RESERVED');assert.equal(calls,prior);
+  const prior=calls;assert.equal((await runFreeIntelligenceCycle({env,archive,fetchImpl,now})).state,'ATTEMPT_ALREADY_CLAIMED');assert.equal(calls,prior);
 });
 
 test('invalid OpenRouter final output falls back once to distinct Groq slot',async()=>{
   const {archive,values}=memory(),calls=[],now=Date.now();
-  const evidence=[{id:'S1',title:'Public news',excerpt:'Synthetic financial disclosure',source:'TAVILY_DISCOVERY',verified:false}];
+  const evidence=(await searchFreeMarketNews({env,region:'italy',theme:0,slot:0,archive:memory().archive,now,fetchImpl:async()=>reply({usage:{credits:1},results:[{url:'https://example.com/news',title:'Public news',content:'Synthetic financial disclosure'}]})})).evidence;
   const fetchImpl=async(url,opts)=>{
     calls.push(url);
     if(url.endsWith('/key'))return reply({data:{is_free_tier:true}});
@@ -95,10 +99,10 @@ test('invalid OpenRouter final output falls back once to distinct Groq slot',asy
   const claims=[...values.values()].map(b=>JSON.parse(b.toString()));
   assert.deepEqual(claims.map(x=>[x.provider,x.slot]),[['openrouter',2],['groq',8]]);
   const repeat=await analyzeFreeIntelligenceSlot({env,archive,slot:{provider:'openrouter',analysisSlot:2},evidence,now,fetchImpl});
-  assert.equal(repeat.final.state,'ATTEMPT_NOT_RESERVED');assert.equal(calls.length,3);
+  assert.equal(repeat.final.state,'ATTEMPT_ALREADY_CLAIMED');assert.equal(calls.length,3);
 });
 test('billing, quota, network and reservation errors never trigger fallback',async()=>{
-  for(const s of ['ZERO_COST_NOT_CONFIRMED','QUOTA_OR_BILLING_BLOCKED','PROVIDER_UNAVAILABLE','ATTEMPT_NOT_RESERVED','FREE_ACCOUNT_NOT_CONFIRMED','UNVERIFIED_ANALYSIS']){
+  for(const s of ['ZERO_COST_NOT_CONFIRMED','QUOTA_OR_BILLING_BLOCKED','PROVIDER_UNAVAILABLE','ATTEMPT_ALREADY_CLAIMED','ATTEMPT_RESERVATION_FAILED','FREE_ACCOUNT_NOT_CONFIRMED','UNVERIFIED_ANALYSIS']){
     let calls=0;
     const out=await analyzeFreeIntelligenceSlot({env,slot:{provider:'openrouter',analysisSlot:1},analyze:async()=>{calls++;return {state:s};}});
     assert.equal(out.final.state,s);assert.equal(out.fallbackAttempted,false);assert.equal(calls,1);
