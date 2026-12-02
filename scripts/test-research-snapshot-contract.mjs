@@ -121,6 +121,47 @@ assert.equal(await auth({...terminalOrigin,upstream:{...upstream,runAttempt:2}})
 responses.set(122,{...prior,conclusion:'failure'});
 assert.equal(await auth(terminalOrigin),false);
 responses.set(122,prior);
+const failedPrior={...prior,conclusion:'failure'};
+const recoveryEnv={...env,FENICE_RESEARCH_FAILED_LEGACY_SHADOW:'true',FENICE_RESEARCH_SHADOW_ENABLED:'true',FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED:'true'};
+const recoveryEvent={...eventPayload,workflow_run:failedPrior};
+const recoverySteps=[
+  {name:'Validate generated files',number:1,status:'completed',conclusion:'success'},
+  {name:'Publish foundation research snapshot to isolated R2 shadow',number:2,status:'completed',conclusion:'success'},
+  {name:'Report unsuccessful research shadow publication',number:3,status:'completed',conclusion:'skipped'},
+  {name:'Commit data history without touching PAPER state',number:4,status:'completed',conclusion:'failure'}
+];
+let recoveryJobs={total_count:1,jobs:[{name:'collect',run_id:upstream.runId,status:'completed',conclusion:'failure',steps:recoverySteps}]};
+const recoveryFetch=async(url,options)=>{
+  if(url.endsWith('/jobs?per_page=100')){
+    assert.equal(url,'https://api.github.com/repos/'+repo+'/actions/runs/'+upstream.runId+'/attempts/'+upstream.runAttempt+'/jobs?per_page=100');
+    return {ok:true,json:async()=>recoveryJobs};
+  }
+  return fetchImpl(url,options);
+};
+responses.set(122,failedPrior);
+responses.set(125,{...currentRun,path:'.github/workflows/research-terminal-legacy-recovery.yml'});
+const recoveryArgs={...args,env:recoveryEnv,eventPayload:recoveryEvent,fetchImpl:recoveryFetch};
+assert.equal(await createResearchRunAuthenticator(recoveryArgs)(terminalOrigin),true);
+assert.equal(await createResearchRunAuthenticator({...recoveryArgs,env:{...recoveryEnv,FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED:'false'}})(terminalOrigin),false);
+assert.equal(await createResearchRunAuthenticator({...args,eventPayload:recoveryEvent})(terminalOrigin),false);
+const originalRecoveryJobs=recoveryJobs;
+for(const steps of [
+  recoverySteps.slice(0,3),
+  recoverySteps.filter(s=>s.number!==3),
+  recoverySteps.map(s=>s.number===2?{...s,conclusion:'failure'}:s),
+  recoverySteps.map(s=>s.number===2?{...s,outcome:'failure'}:s),
+  recoverySteps.map(s=>s.number===3?{...s,conclusion:'success'}:s),
+  recoverySteps.map(s=>s.number===3?{...s,number:5}:s),
+  [...recoverySteps,{name:'unexpected',number:5,status:'completed',conclusion:'failure'}]
+]){
+  recoveryJobs={...originalRecoveryJobs,jobs:[{...originalRecoveryJobs.jobs[0],steps}]};
+  assert.equal(await createResearchRunAuthenticator(recoveryArgs)(terminalOrigin),false);
+}
+recoveryJobs=originalRecoveryJobs;
+responses.set(125,currentRun);
+assert.equal(await createResearchRunAuthenticator(recoveryArgs)(terminalOrigin),false);
+responses.set(122,prior);
+assert.equal(await createResearchRunAuthenticator(recoveryArgs)(terminalOrigin),false);
 responses.set(125,{...currentRun,head_repository:{full_name:'other/repo'}});
 assert.equal(await auth(terminalOrigin),false);
 responses.set(125,currentRun);
@@ -153,6 +194,8 @@ const datedData=(body,generatedAt=origin.generatedAt)=>Buffer.from(JSON.stringif
 const runnerArgs={producer:'terminal',env:runnerEnv,checkoutSha:terminalOrigin.commit,eventPayload,clock:()=>Date.parse(now),
   readData:async name=>datedData(terminalFiles[name]),transport:fakeTransport,fetchImpl};
 assert.deepEqual(buildScheduledResearchOrigin({...runnerArgs,generatedAt:terminalOrigin.generatedAt}),terminalOrigin);
+assert.deepEqual(buildScheduledResearchOrigin({...runnerArgs,env:recoveryEnv,eventPayload:recoveryEvent,generatedAt:terminalOrigin.generatedAt}),terminalOrigin);
+assert.throws(()=>buildScheduledResearchOrigin({...runnerArgs,env:{...recoveryEnv,FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED:'false'},eventPayload:recoveryEvent,generatedAt:terminalOrigin.generatedAt}),/EVENT_NOT_ELIGIBLE/);
 assert.throws(()=>buildScheduledResearchOrigin({...runnerArgs,generatedAt:now,checkoutSha:'c'.repeat(40)}),/RUNNER_CONTEXT_INVALID/);
 assert.throws(()=>buildScheduledResearchOrigin({...runnerArgs,generatedAt:now,env:{...runnerEnv,GITHUB_EVENT_NAME:'push'}}),/EVENT_NOT_ELIGIBLE/);
 assert.throws(()=>buildScheduledResearchOrigin({...runnerArgs,generatedAt:now,eventPayload:{...eventPayload,workflow_run:{...prior,conclusion:'failure'}}}),/EVENT_NOT_ELIGIBLE/);
@@ -196,6 +239,38 @@ await assert.rejects(()=>publishScheduledResearchSnapshot(adapterArgs),/UPSTREAM
 assert.equal(adapterObjects.get(terminalPointer),beforeMismatch);
 console.log('Scheduled publication adapter, opt-in, exact checkout, strict UTF-8 and isolated provider fixture: PASS');
 
+// End-to-end synthetic recovery: exact failed run, R2 staging, input proof and
+// downstream CAS. No successful legacy push or PAPER provenance is substituted.
+import {prepareFoundationInput} from './stage-research-foundation-input.mjs';
+import {verifyFoundationInput,foundationInputProof,TERMINAL_FOUNDATION_FILES} from '../lib/intelligence/research-foundation-consumer.mjs';
+adapterObjects.clear();
+responses.set(122,failedPrior);
+responses.set(125,{...currentRun,path:'.github/workflows/research-terminal-legacy-recovery.yml'});
+const recoveryRunEnv={...runnerEnv,...recoveryEnv};
+const recoveryRunArgs={...adapterArgs,env:recoveryRunEnv,eventPayload:recoveryEvent,fetchImpl:recoveryFetch};
+await assert.rejects(()=>prepareFoundationInput(recoveryRunArgs),/SNAPSHOT_MISSING/);
+const recoveryFoundationFiles={...files,'latest-snapshot.json':'{"dataQuality":87}'};
+assert.equal((await upstreamStore.publish({origin:upstreamOrigin,files:recoveryFoundationFiles,now,maxAgeMs})).status,'SHADOW_PUBLISHED_VERIFIED');
+const staged=await prepareFoundationInput(recoveryRunArgs);
+const verifiedInput=verifyFoundationInput(staged,staged.digest,{upstream,now:Date.parse(now)});
+const inputProof=foundationInputProof(verifiedInput,TERMINAL_FOUNDATION_FILES);
+await assert.rejects(()=>publishScheduledResearchSnapshot(recoveryRunArgs),/CONSUMPTION_REQUIRED/);
+const recoveryPublishArgs={...recoveryRunArgs,
+  env:{...recoveryRunEnv,FENICE_RESEARCH_FOUNDATION_INPUT_REQUIRED:'true',FENICE_RESEARCH_FOUNDATION_DIGEST:staged.digest},
+  readData:async name=>datedData(['terminal-intelligence.json','investment-committee.json'].includes(name)?JSON.stringify({foundationInput:inputProof}):'{}')};
+await assert.rejects(()=>publishScheduledResearchSnapshot({...recoveryPublishArgs,readData:async()=>datedData('{}')}),/CONSUMPTION_UNCONFIRMED/);
+assert.equal(await upstreamStore.read('terminal'),null);
+const recovered=await publishScheduledResearchSnapshot(recoveryPublishArgs);
+assert.equal(recovered.status,'SHADOW_PUBLISHED_VERIFIED');
+assert.equal(recovered.marketProof,false);
+assert.equal(recovered.certificationCredit,0);
+assert.equal(recovered.liveTradingAllowed,false);
+assert.equal((await upstreamStore.read('terminal')).snapshot.digest,recovered.digest);
+responses.set(122,prior);
+responses.set(125,currentRun);
+console.log('Failed-legacy Research chain, staging, mandatory consumed digest and isolated CAS: PASS (synthetic)');
+
+
 import {readFileSync as readWorkflow} from 'node:fs';
 for(const [path,producer,legacyMarker] of [
   ['.github/workflows/autonomy.yml','foundation','Commit data history without touching PAPER state'],
@@ -216,3 +291,17 @@ for(const [path,producer,legacyMarker] of [
   assert.match(workflow,/git push origin HEAD:main/);
 }
 console.log('Opt-in scheduled shadow wiring and legacy publication preservation: PASS');
+
+const recoveryWorkflow=readWorkflow(new URL('../.github/workflows/research-terminal-legacy-recovery.yml',import.meta.url),'utf8');
+assert.match(recoveryWorkflow,/^name: Fenice Research Terminal Legacy Recovery$/m);
+assert.match(recoveryWorkflow,/workflow_run:\n\s+workflows: \["Fenice Foundation"\]/);
+assert.ok(recoveryWorkflow);
+for(const condition of ["vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true'","vars.FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED == 'true'","github.event.workflow_run.conclusion == 'failure'","github.event.workflow_run.event == 'schedule'","github.event.workflow_run.head_repository.full_name == github.repository","contents: read","persist-credentials: false","FENICE_RESEARCH_FOUNDATION_INPUT_REQUIRED: 'true'"])assert.ok(recoveryWorkflow.includes(condition));
+assert.doesNotMatch(recoveryWorkflow,/git push|contents: write|Confirm scheduled Foundation Terminal publication for PAPER|run-one-global-forward-research/);
+const stageIndex=recoveryWorkflow.indexOf('run: node scripts/stage-research-foundation-input.mjs');
+const terminalIndex=recoveryWorkflow.indexOf('run: npm run terminal');
+const publicationIndex=recoveryWorkflow.indexOf('run: node scripts/run-research-shadow-publication.mjs terminal');
+assert.ok(stageIndex>=0&&terminalIndex>stageIndex&&publicationIndex>terminalIndex);
+const foundationWorkflow=readWorkflow(new URL('../.github/workflows/autonomy.yml',import.meta.url),'utf8');
+assert.match(foundationWorkflow,/name: Report unsuccessful research shadow publication\s+if: \$\{\{ always\(\) && steps\.research_shadow\.outcome == 'failure' \}\}/);
+console.log('Legacy-only failure recovery is isolated, opt-in and not PAPER: PASS (static contract)');
