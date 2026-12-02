@@ -52,6 +52,8 @@ jobs:
           import {createFreeIntelligenceR2Archive} from './lib/ai/fenice-free-intelligence-r2.mjs';
           import {runFreeIntelligenceCycle} from './lib/ai/fenice-free-intelligence-cycle.mjs';
           try {
+            // Do not touch the previous real probe's already-consumed UTC 20 slot.
+            if(Date.now()<Date.parse('2026-12-02T21:00:00Z')){console.log('E2E_FRESH_SLOT_NOT_AVAILABLE');process.exit(1);}
             const result=await runFreeIntelligenceCycle({env:process.env,archive:createFreeIntelligenceR2Archive()});
             console.log('E2E_STATE: '+result.state);
             if(result.state==='RESEARCH_REPORT_ARCHIVED'){
@@ -59,6 +61,8 @@ jobs:
               console.log('E2E_PROVIDER: '+result.provider);
               console.log('E2E_SOURCE_COUNT: '+result.sourceCount);
               console.log('E2E_ANALYSIS_STATE: '+result.analysisState);
+              console.log('E2E_PRIMARY_STATE: '+result.primaryAnalysisState);
+              console.log('E2E_FALLBACK_ATTEMPTED: '+result.fallbackAttempted);
             }
             if(result.state!=='RESEARCH_REPORT_ARCHIVED'||result.analysisState!=='UNVERIFIED_ANALYSIS')process.exitCode=1;
             else console.log('E2E_RESEARCH_R2_READBACK_OK');
