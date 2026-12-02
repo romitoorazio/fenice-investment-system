@@ -127,7 +127,8 @@ const recoveryEvent={...eventPayload,workflow_run:failedPrior};
 const recoverySteps=[
   {name:'Validate generated files',number:1,status:'completed',conclusion:'success'},
   {name:'Publish foundation research snapshot to isolated R2 shadow',number:2,status:'completed',conclusion:'success'},
-  {name:'Commit data history without touching PAPER state',number:3,status:'completed',conclusion:'failure'}
+  {name:'Report unsuccessful research shadow publication',number:3,status:'completed',conclusion:'skipped'},
+  {name:'Commit data history without touching PAPER state',number:4,status:'completed',conclusion:'failure'}
 ];
 let recoveryJobs={total_count:1,jobs:[{name:'collect',run_id:upstream.runId,status:'completed',conclusion:'failure',steps:recoverySteps}]};
 const recoveryFetch=async(url,options)=>{
@@ -144,7 +145,15 @@ assert.equal(await createResearchRunAuthenticator(recoveryArgs)(terminalOrigin),
 assert.equal(await createResearchRunAuthenticator({...recoveryArgs,env:{...recoveryEnv,FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED:'false'}})(terminalOrigin),false);
 assert.equal(await createResearchRunAuthenticator({...args,eventPayload:recoveryEvent})(terminalOrigin),false);
 const originalRecoveryJobs=recoveryJobs;
-for(const steps of [recoverySteps.slice(0,2),recoverySteps.map(s=>s.number===2?{...s,conclusion:'failure'}:s),[...recoverySteps,{name:'unexpected',number:4,status:'completed',conclusion:'failure'}]]){
+for(const steps of [
+  recoverySteps.slice(0,3),
+  recoverySteps.filter(s=>s.number!==3),
+  recoverySteps.map(s=>s.number===2?{...s,conclusion:'failure'}:s),
+  recoverySteps.map(s=>s.number===2?{...s,outcome:'failure'}:s),
+  recoverySteps.map(s=>s.number===3?{...s,conclusion:'success'}:s),
+  recoverySteps.map(s=>s.number===3?{...s,number:5}:s),
+  [...recoverySteps,{name:'unexpected',number:5,status:'completed',conclusion:'failure'}]
+]){
   recoveryJobs={...originalRecoveryJobs,jobs:[{...originalRecoveryJobs.jobs[0],steps}]};
   assert.equal(await createResearchRunAuthenticator(recoveryArgs)(terminalOrigin),false);
 }
@@ -289,6 +298,10 @@ assert.match(recoveryWorkflow,/workflow_run:\n\s+workflows: \["Fenice Foundation
 assert.ok(recoveryWorkflow);
 for(const condition of ["vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true'","vars.FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED == 'true'","github.event.workflow_run.conclusion == 'failure'","github.event.workflow_run.event == 'schedule'","github.event.workflow_run.head_repository.full_name == github.repository","contents: read","persist-credentials: false","FENICE_RESEARCH_FOUNDATION_INPUT_REQUIRED: 'true'"])assert.ok(recoveryWorkflow.includes(condition));
 assert.doesNotMatch(recoveryWorkflow,/git push|contents: write|Confirm scheduled Foundation Terminal publication for PAPER|run-one-global-forward-research/);
-assert.ok(recoveryWorkflow.indexOf('stage-research-foundation-input.mjs')<recoveryWorkflow.indexOf('run: npm run terminal'));
-assert.ok(recoveryWorkflow.indexOf('run: npm run terminal')<recoveryWorkflow.indexOf('run-research-shadow-publication.mjs terminal'));
+const stageIndex=recoveryWorkflow.indexOf('run: node scripts/stage-research-foundation-input.mjs');
+const terminalIndex=recoveryWorkflow.indexOf('run: npm run terminal');
+const publicationIndex=recoveryWorkflow.indexOf('run: node scripts/run-research-shadow-publication.mjs terminal');
+assert.ok(stageIndex>=0&&terminalIndex>stageIndex&&publicationIndex>terminalIndex);
+const foundationWorkflow=readWorkflow(new URL('../.github/workflows/autonomy.yml',import.meta.url),'utf8');
+assert.match(foundationWorkflow,/name: Report unsuccessful research shadow publication\s+if: \$\{\{ always\(\) && steps\.research_shadow\.outcome == 'failure' \}\}/);
 console.log('Legacy-only failure recovery is isolated, opt-in and not PAPER: PASS (static contract)');
