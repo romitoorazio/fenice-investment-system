@@ -188,7 +188,20 @@ assert.equal((await raceStore.publish({origin:laterOrigin,files:mutable,now,maxA
 assert.equal((await raceStore.read('foundation')).snapshot.files['latest-snapshot.json'],files['latest-snapshot.json']);
 console.log('Byte integrity and asynchronous input mutation regression: PASS');
 
-import {buildScheduledResearchOrigin,publishScheduledResearchSnapshot} from './run-research-shadow-publication.mjs';
+import {buildScheduledResearchOrigin,publishScheduledResearchSnapshot,researchShadowDiagnostic} from './run-research-shadow-publication.mjs';
+assert.equal(researchShadowDiagnostic(Error('RESEARCH_R2_ORIGIN_NOT_AUTHENTICATED')),'RESEARCH_R2_ORIGIN_NOT_AUTHENTICATED');
+assert.equal(researchShadowDiagnostic(Error('RESEARCH_SHADOW_RUNNER_DATA_TIMESTAMP_INVALID')),'RESEARCH_SHADOW_RUNNER_DATA_TIMESTAMP_INVALID');
+assert.equal(researchShadowDiagnostic(Error('RESEARCH_FOUNDATION_INPUT_DIGEST_MISMATCH')),'RESEARCH_FOUNDATION_INPUT_DIGEST_MISMATCH');
+assert.equal(researchShadowDiagnostic(Error('RESEARCH_SNAPSHOT_NON_MONOTONIC')),'RESEARCH_SNAPSHOT_NON_MONOTONIC');
+assert.equal(researchShadowDiagnostic(Error('RESEARCH_SNAPSHOT_CANDIDATE_STALE_OR_FUTURE')),'RESEARCH_SNAPSHOT_CANDIDATE_STALE_OR_FUTURE');
+assert.equal(researchShadowDiagnostic(Error('RESEARCH_SNAPSHOT_MANIFEST_MISMATCH')),'RESEARCH_SNAPSHOT_MANIFEST_MISMATCH');
+assert.equal(researchShadowDiagnostic(Error('RESEARCH_SNAPSHOT_RUN_CONFLICT: unexpected details')),'RESEARCH_SHADOW_UNCLASSIFIED');
+assert.equal(researchShadowDiagnostic(Object.assign(Error('sensitive filesystem path'),{code:'ENOENT'})),'RESEARCH_SHADOW_INPUT_MISSING');
+assert.equal(researchShadowDiagnostic(Object.assign(Error('sensitive filesystem path'),{code:'EACCES'})),'RESEARCH_SHADOW_INPUT_ACCESS_DENIED');
+assert.equal(researchShadowDiagnostic(Object.assign(Error('sensitive filesystem path'),{code:'EPERM'})),'RESEARCH_SHADOW_INPUT_ACCESS_DENIED');
+assert.equal(researchShadowDiagnostic(Error('RESEARCH_R2_TRANSPORT_FAILED: sensitive authorization token')),'RESEARCH_SHADOW_UNCLASSIFIED');
+assert.equal(researchShadowDiagnostic(Error('https://example.invalid/private/path?fixture=redacted-value')),'RESEARCH_SHADOW_UNCLASSIFIED');
+assert.equal(researchShadowDiagnostic(null),'RESEARCH_SHADOW_UNCLASSIFIED');
 const runnerEnv={...env,FENICE_RESEARCH_SHADOW_ENABLED:'true',GITHUB_TOKEN:'synthetic-fixture-token'};
 const datedData=(body,generatedAt=origin.generatedAt)=>Buffer.from(JSON.stringify({...JSON.parse(body),generatedAt}));
 const runnerArgs={producer:'terminal',env:runnerEnv,checkoutSha:terminalOrigin.commit,eventPayload,clock:()=>Date.parse(now),
