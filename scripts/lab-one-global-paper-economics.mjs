@@ -1,3 +1,4 @@
+import {pathToFileURL} from 'node:url';
 // Isolated synthetic PAPER economics laboratory; no broker, network, journal or production imports.
 // Directa MTA variable public tariff checked 2026-12-01: https://www.directa.it/prodotti-strumenti-finanziari/azioni
 // Baseline constants observed in lib/trading/one-global-eod-paper.mjs (not a change to that model).
@@ -35,6 +36,7 @@ function selectCapitalPolicy(completed,accounts){
 function executeCapitalRound(a,assets,policyName,p,assumptions){
   const rule=capitalPolicies[policyName],start=a.capital;
   let reserved=0,pnl=0,positions=0;
+  const operations=[];
   // Selection order and stopProxy are assumed available before the round.
   // Actual asset.ret is consulted only after position sizing and admission.
   for(const asset of assets){
@@ -52,13 +54,14 @@ function executeCapitalRound(a,assets,policyName,p,assumptions){
     const gross=n*asset.ret,preTax=gross-fees-slippage-spread-fxCost;
     const tax=Math.max(0,preTax)*assumptions.illustrativePositiveTradeTaxRate;
     const net=preTax-tax;
+    operations.push({instrument:asset.instrument??null,notionalEuro:n,grossEuro:gross,commissionEuro:fees,slippageEuro:slippage,spreadEuro:spread,fxCostEuro:fxCost,illustrativeTaxEuro:tax,netEuro:net});
     pnl+=net;a.trades++;a.gross+=gross;a.fees+=fees;a.slippage+=slippage;a.spread+=spread;a.fx+=fxCost;a.tax+=tax;
     if(net>0){a.wins++;a.grossWins+=net;}else if(net<0){a.losses++;a.grossLosses-=net;}
   }
   a.capital+=pnl;a.peak=Math.max(a.peak,a.capital);a.drawdown=Math.max(a.drawdown,1-a.capital/a.peak);
-  a.rounds.push({policy:policyName,positions,capital:a.capital,returnFraction:start>0?pnl/start:0,exposureFraction:start>0?reserved/start:0});
+  a.rounds.push({policy:policyName,positions,operations,capital:a.capital,returnFraction:start>0?pnl/start:0,exposureFraction:start>0?reserved/start:0});
 }
-function runAdaptiveCapitalLab(sample,p=profiles.directaMtaVariable,assumptions={spreadBpsPerSide:5,fxBpsPerSide:15,illustrativePositiveTradeTaxRate:.26}){
+export function runAdaptiveCapitalLab(sample,p=profiles.directaMtaVariable,assumptions={spreadBpsPerSide:5,fxBpsPerSide:15,illustrativePositiveTradeTaxRate:.26}){
   if(!Array.isArray(sample)||!sample.length||!Number.isFinite(assumptions.spreadBpsPerSide)||assumptions.spreadBpsPerSide<0||assumptions.spreadBpsPerSide>1000||!Number.isFinite(assumptions.fxBpsPerSide)||assumptions.fxBpsPerSide<0||assumptions.fxBpsPerSide>1000||!Number.isFinite(assumptions.illustrativePositiveTradeTaxRate)||assumptions.illustrativePositiveTradeTaxRate<0||assumptions.illustrativePositiveTradeTaxRate>1)throw Error('ADAPTIVE_LAB_ASSUMPTIONS_INVALID');
   const accounts=Object.fromEntries([...challengers,'adaptiveCapital'].map(name=>[name,newLabAccount(name)]));
   for(let i=0;i<sample.length;i++){
@@ -105,6 +108,9 @@ function testAdaptiveCapitalLab(){
   return result;
 }
 
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
 const adaptiveCapitalExperiment=testAdaptiveCapitalLab();
 console.log(selfTest());
 console.log(JSON.stringify({syntheticOnly:true,drawdownBasis:'round-end only; intraround risk unobserved',taxBasis:'PRE_TAX',profitFactorNullMeaning:'no losing round trips',certificationCredit:0,liveTradingAllowed:false,capitalEuro:1000,adaptiveCapitalExperiment,breakEven:[50,100,150,200,250,350,500].map(n=>({notional:n,directaPct:breakEven(n,profiles.directaMtaVariable)*100,paperBaselinePct:breakEven(n,profiles.paperBaseline)*100})),scenarios:Object.entries(profiles).flatMap(([profile,p])=>[50,100,150,200,250,350,500].flatMap(cap=>[false,true].map(v=>({profile,...scenario(rounds,cap,p,v)}))))},null,2));
+
+}
