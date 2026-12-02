@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {searchFreeMarketNews,analyzeFreeMarketNews,FREE_RESEARCH_DAILY_LIMITS} from '../lib/ai/fenice-free-intelligence-network.mjs';
 
 const env={FENICE_FREE_INTELLIGENCE_ENABLED:'true',FENICE_TAVILY_FREE_CONFIRMED:'true',TAVILY_API_KEY:'synthetic',
-  FENICE_GEMINI_FREE_CONFIRMED:'true',GEMINI_API_KEY:'synthetic',FENICE_OPENROUTER_FREE_CONFIRMED:'true',OPENROUTER_API_KEY:'synthetic'};
+  FENICE_GEMINI_FREE_CONFIRMED:'true',GEMINI_API_KEY:'synthetic',FENICE_OPENROUTER_FREE_CONFIRMED:'true',OPENROUTER_API_KEY:'synthetic',FENICE_GROQ_FREE_CONFIRMED:'true',GROQ_API_KEY:'synthetic',FENICE_CLOUDFLARE_FREE_CONFIRMED:'true',CLOUDFLARE_AI_API_TOKEN:'synthetic',CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32)};
 const archive=()=>{const keys=new Set();return {async createResearchObservation({hash}){const created=!keys.has(hash);keys.add(hash);return {created,verified:true};}};};
 const base=()=>({env,region:'italy',theme:0,slot:0,archive:archive()});
 const noFetch=async()=>{assert.fail('unexpected fetch');};
@@ -27,7 +27,7 @@ test('fixed basic search, provenance, unsafe links, dedup and one attempt per sl
     calls++;assert.equal(url,'https://api.tavily.com/search');
     const body=JSON.parse(options.body);assert.equal(body.search_depth,'basic');assert.equal(body.auto_parameters,false);
     assert.equal(body.include_answer,false);assert.equal(options.redirect,'error');
-    return reply({results:[{url:'https://example.com/news#one',title:'Public news',content:'Text'},
+    return reply({usage:{credits:1},results:[{url:'https://example.com/news#one',title:'Public news',content:'Text'},
       {url:'https://example.com/news#two',title:'Duplicate',content:'Text'},{url:'http://example.com',title:'Unsafe',content:'Text'}]});
   };
   const result=await searchFreeMarketNews({...args,fetchImpl});
@@ -45,10 +45,11 @@ test('429 consumes reservation and never retries',async()=>{
 test('only explicit free model, no tools or paid fallback, output remains unverified',async()=>{
   const result=await analyzeFreeMarketNews({env,provider:'openrouter',evidence,slot:0,archive:archive(),
     fetchImpl:async(url,options)=>{
+      if(url==='https://openrouter.ai/api/v1/key')return reply({data:{is_free_tier:true}});
       assert.equal(url,'https://openrouter.ai/api/v1/chat/completions');
       const body=JSON.parse(options.body);assert.equal(body.model,'openrouter/free');
       assert.equal(body.tools,undefined);assert.equal(body.models,undefined);
-      return reply({choices:[{message:{content:'Ipotesi S1 da verificare'}}]});
+      return reply({usage:{cost:0},choices:[{message:{content:'Ipotesi S1 da verificare'}}]});
     }});
   assert.equal(result.state,'UNVERIFIED_ANALYSIS');assert.equal(result.brokerOrderAllowed,false);
   assert.deepEqual(result.sourceIds,['S1']);
@@ -62,4 +63,25 @@ test('Gemini malformed output and invalid evidence fail closed',async()=>{
     return reply({candidates:[{content:{parts:{unexpected:true}}}]});
   }});
   assert.equal(result.state,'INVALID_MODEL_OUTPUT');
+});
+
+test('paid OpenRouter keys never reach inference',async()=>{
+  let calls=0;
+  const r=await analyzeFreeMarketNews({env,provider:'openrouter',evidence,slot:0,archive:archive(),fetchImpl:async(url)=>{calls++;assert.equal(url,'https://openrouter.ai/api/v1/key');return reply({data:{is_free_tier:false}});}});
+  assert.equal(r.state,'FREE_ACCOUNT_NOT_CONFIRMED');assert.equal(calls,1);
+});
+test('Groq and Workers AI use bounded named models and no tools',async()=>{
+  for(const provider of ['groq','cloudflare']){
+    const result=await analyzeFreeMarketNews({env,provider,evidence,slot:0,archive:archive(),fetchImpl:async(url,opts)=>{
+      const body=JSON.parse(opts.body);assert.equal(body.tools,undefined);assert.equal(opts.redirect,'error');
+      if(provider==='groq'){assert.equal(url,'https://api.groq.com/openai/v1/chat/completions');assert.equal(body.model,'openai/gpt-oss-20b');assert.equal(body.max_completion_tokens,512);return reply({choices:[{message:{content:'S1 da verificare'}}]});}
+      assert.match(url,/\/ai\/run\/@cf\/meta\/llama-3\.1-8b-instruct$/);assert.equal(body.max_tokens,256);return reply({success:true,result:{response:'S1 da verificare'}});
+    }});
+    assert.equal(result.state,'UNVERIFIED_ANALYSIS');assert.equal(result.liveTradingAllowed,false);assert.equal(result.executionEvidence,false);
+  }
+});
+test('Tavily unexpected credits and OpenRouter unexpected cost reject results',async()=>{
+  const r=await searchFreeMarketNews({...base(),fetchImpl:async()=>reply({usage:{credits:2},results:[]})});assert.equal(r.state,'BASIC_CREDIT_NOT_CONFIRMED');
+  const a=await analyzeFreeMarketNews({env,provider:'openrouter',evidence,slot:0,archive:archive(),fetchImpl:async url=>url.endsWith('/key')?reply({data:{is_free_tier:true}}):reply({usage:{cost:1},choices:[{message:{content:'S1'}}]})});
+  assert.equal(a.state,'ZERO_COST_NOT_CONFIRMED');
 });
