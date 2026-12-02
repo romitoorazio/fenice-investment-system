@@ -75,7 +75,7 @@ test('Groq and Workers AI use bounded named models and no tools',async()=>{
   for(const provider of ['groq','cloudflare']){
     const result=await analyzeFreeMarketNews({env,provider,evidence,slot:0,archive:archive(),fetchImpl:async(url,opts)=>{
       const body=JSON.parse(opts.body);assert.equal(body.tools,undefined);assert.equal(opts.redirect,'error');
-      if(provider==='groq'){assert.equal(url,'https://api.groq.com/openai/v1/chat/completions');assert.equal(body.model,'openai/gpt-oss-20b');assert.equal(body.max_completion_tokens,512);return reply({choices:[{message:{content:'S1 da verificare'}}]});}
+      if(provider==='groq'){assert.equal(url,'https://api.groq.com/openai/v1/chat/completions');assert.equal(body.model,'openai/gpt-oss-20b');assert.equal(body.max_completion_tokens,1024);assert.equal(body.reasoning_effort,'low');assert.equal(body.include_reasoning,false);return reply({choices:[{message:{content:'S1 da verificare'}}]});}
       assert.match(url,/\/ai\/run\/@cf\/meta\/llama-3\.1-8b-instruct$/);assert.equal(body.max_tokens,256);return reply({success:true,result:{response:'S1 da verificare'}});
     }});
     assert.equal(result.state,'UNVERIFIED_ANALYSIS');assert.equal(result.liveTradingAllowed,false);assert.equal(result.executionEvidence,false);
@@ -97,4 +97,11 @@ test('forged or copied discovery cannot reach inference',async()=>{
 test('substantial copied excerpt is rejected',async()=>{
   const result=await analyzeFreeMarketNews({env,provider:'groq',evidence,slot:0,archive:archive(),fetchImpl:async()=>reply({choices:[{message:{content:evidence[0].excerpt}}]})});
   assert.equal(result.state,'INVALID_MODEL_OUTPUT');assert.equal(result.outputIssue,'VERBATIM_EXCERPT_REJECTED');
+});
+
+test('reasoning-only or truncated completion is never accepted',async()=>{
+ for(const choice of [{finish_reason:'length',message:{content:'partial'}},{message:{content:null,reasoning:'hidden reasoning'}}]){
+  const out=await analyzeFreeMarketNews({env,provider:'groq',evidence,slot:0,archive:archive(),fetchImpl:async()=>reply({choices:[choice]})});
+  assert.equal(out.state,'INVALID_MODEL_OUTPUT');assert.equal(out.analysis,undefined);
+ }
 });
