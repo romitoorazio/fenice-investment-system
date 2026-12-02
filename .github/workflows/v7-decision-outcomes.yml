@@ -29,7 +29,7 @@ on:
       - ".github/workflows/v7-decision-outcomes.yml"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: fenice-v7-decision-outcomes
@@ -124,37 +124,62 @@ jobs:
           console.log('Decision outcome evidence valid:', ledger.recordCount);
           NODE
 
-      - name: Publish only V7 outcome evidence
+      # Preserve only the same research outputs previously intended for main.
+      # This is a review handoff, not a publication or an authoritative ledger update.
+      - name: Stage validated V7 outcome evidence for protected handoff
+        id: handoff
         shell: bash
         run: |
           set -euo pipefail
-          git config user.name "fenice-v7-outcome-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet HEAD -- data/v7-decision-outcomes.json data/v7-decision-outcomes-ledger.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No V7 outcome evidence changes to publish"
+            exit 0
+          fi
+          archive="$RUNNER_TEMP/v7-outcome-handoff"
+          mkdir -p "$archive"
+          cp data/v7-decision-outcomes.json data/v7-decision-outcomes-ledger.json "$archive/"
+          node --input-type=module - "$archive" <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import {execFileSync} from 'node:child_process';
+          import {createHash} from 'node:crypto';
+          const dir=process.argv[2];
+          const files=['v7-decision-outcomes.json','v7-decision-outcomes-ledger.json'];
+          const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+          const baseCommit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+          const entries=files.map(name=>{
+            const bytes=fs.readFileSync(path.join(dir,name));
+            const previous=execFileSync('git',['show',`HEAD:data/${name}`],{maxBuffer:20*1024*1024});
+            const data=JSON.parse(bytes);
+            for(const flag of ['modifiesV6DecisionLedger','executionEligible','paperCertificationEligible','brokerSubmissionAllowed','liveTradingAllowed']){
+              if(data.isolation?.[flag]!==false)throw Error('UNSAFE_V7_HANDOFF');
+            }
+            return {name,sha256:sha(bytes),baseSha256:sha(previous),size:bytes.length};
+          });
+          const report=JSON.parse(fs.readFileSync(path.join(dir,files[0])));
+          const ledger=JSON.parse(fs.readFileSync(path.join(dir,files[1])));
+          if(!Array.isArray(ledger.records)||ledger.recordCount!==ledger.records.length||report.ledgerRecordCount!==ledger.recordCount)throw Error('V7_HANDOFF_COUNT_MISMATCH');
+          fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify({
+            version:1,kind:'V7_RESEARCH_PROTECTED_HANDOFF',baseCommit,
+            runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,
+            event:process.env.GITHUB_EVENT_NAME,files:entries,
+            researchOnly:true,publicationConfirmed:false,certificationCredit:0,liveTradingAllowed:false
+          },null,2)+'\n');
+          NODE
+          echo "changed=true" >> "$GITHUB_OUTPUT"
 
-          generated_dir="$(mktemp -d)"
-          cp data/v7-decision-outcomes.json "$generated_dir/v7-decision-outcomes.json"
-          cp data/v7-decision-outcomes-ledger.json "$generated_dir/v7-decision-outcomes-ledger.json"
+      - name: Archive exact V7 evidence for independent review
+        if: steps.handoff.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v7-outcome-handoff-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/v7-outcome-handoff/
+          if-no-files-found: error
+          retention-days: 7
 
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git reset --hard origin/main
-            cp "$generated_dir/v7-decision-outcomes.json" data/v7-decision-outcomes.json
-            cp "$generated_dir/v7-decision-outcomes-ledger.json" data/v7-decision-outcomes-ledger.json
-            git add data/v7-decision-outcomes.json data/v7-decision-outcomes-ledger.json
-
-            if git diff --cached --quiet; then
-              echo "No V7 outcome evidence changes to commit"
-              exit 0
-            fi
-
-            git commit -m "data: refresh V7 decision outcome evidence"
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-
-            echo "Push race detected, retrying ($attempt/3)"
-            sleep $((attempt * 2))
-          done
-
-          echo "Unable to publish V7 decision outcome evidence after retries"
+      - name: Require protected V7 publication before reporting success
+        if: steps.handoff.outputs.changed == 'true'
+        run: |
+          echo "::error::V7_OUTCOME_PROTECTED_HANDOFF_PENDING: evidence archived; verify manifest and base dataset before reviewed PR or durable store publication"
           exit 1
