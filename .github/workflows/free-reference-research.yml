@@ -27,6 +27,8 @@ jobs:
           node-version: 22
       - name: Check free reference mapping and execution isolation
         run: node scripts/test-free-reference-sources.mjs
+      - name: Check official Milan 2027 research calendar and year rollover
+        run: node scripts/test-milan-research-calendar-2027.mjs
 
   bounded-public-probes:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
