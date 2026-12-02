@@ -1,0 +1,47 @@
+name: Fenice Free OpenRouter Inference Probe
+on:
+  push:
+    branches:
+      - feature/free-global-intelligence-network
+    paths:
+      - .github/workflows/free-intelligence-openrouter-probe.yml
+permissions: {}
+concurrency:
+  group: free-intelligence-openrouter-probe
+  cancel-in-progress: false
+jobs:
+  free-inference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify free tier and perform one bounded free inference
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          const key=process.env.OPENROUTER_API_KEY;
+          const headers={Authorization:'Bearer '+key,'Content-Type':'application/json'};
+          const fail=code=>{console.log(code);process.exit(1);};
+          if(!key)fail('MISSING_KEY');
+          try{
+            const meta=await fetch('https://openrouter.ai/api/v1/key',{headers,redirect:'error',signal:AbortSignal.timeout(15000)});
+            if(!meta.ok)fail('METADATA_HTTP_'+meta.status);
+            const account=await meta.json();
+            if(account?.data?.is_free_tier!==true)fail('FREE_TIER_NOT_CONFIRMED');
+            const response=await fetch('https://openrouter.ai/api/v1/chat/completions',{
+              method:'POST',headers,redirect:'error',signal:AbortSignal.timeout(45000),
+              body:JSON.stringify({model:'openrouter/free',messages:[
+                {role:'system',content:'Classify the synthetic public-finance sentence. Do not invent facts.'},
+                {role:'user',content:'Fictional example: a company raised its annual earnings guidance. Reply with one Italian word describing whether the announcement is positive or negative.'}
+              ],max_tokens:128,stream:false})
+            });
+            if(!response.ok)fail('INFERENCE_HTTP_'+response.status);
+            const payload=await response.json();
+            const output=payload?.choices?.[0]?.message?.content;
+            if(typeof output!=='string'||!output.trim()||payload?.error)fail('INVALID_INFERENCE_RESPONSE');
+            console.log('OPENROUTER_FREE_INFERENCE_OK');
+            console.log('REPORTED_COST_ZERO: '+(payload?.usage?.cost===0?'TRUE':'NOT_CONFIRMED'));
+            console.log('SYNTHETIC_PROBE_ONLY_NO_TRADING');
+            if(payload?.usage?.cost!=null&&payload.usage.cost!==0)fail('UNEXPECTED_REPORTED_COST');
+          }catch{fail('NETWORK_OR_RESPONSE_ERROR');}
+          JS
