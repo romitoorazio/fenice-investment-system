@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {freeIntelligenceHour,runFreeIntelligenceCycle} from '../lib/ai/fenice-free-intelligence-cycle.mjs';
+import {createFreeIntelligenceR2Archive} from '../lib/ai/fenice-free-intelligence-r2.mjs';
+import {createResearchR2Transport} from '../lib/intelligence/research-snapshot-r2-shadow.mjs';
+
+const env={FENICE_FREE_INTELLIGENCE_ENABLED:'true',FENICE_FREE_INTELLIGENCE_RETENTION_CONFIRMED:'true',
+  FENICE_TAVILY_FREE_CONFIRMED:'true',TAVILY_API_KEY:'synthetic',FENICE_GEMINI_FREE_CONFIRMED:'true',GEMINI_API_KEY:'synthetic',
+  FENICE_OPENROUTER_FREE_CONFIRMED:'true',OPENROUTER_API_KEY:'synthetic',FENICE_GROQ_FREE_CONFIRMED:'true',GROQ_API_KEY:'synthetic',
+  FENICE_CLOUDFLARE_FREE_CONFIRMED:'true',CLOUDFLARE_AI_API_TOKEN:'synthetic',CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32)};
+const sha=s=>createHash('sha256').update(s).digest('hex');
+const scope={researchOnly:true,brokerOrderAllowed:false,executionEvidence:false,liveTradingAllowed:false,brokerConnectivityAllowed:false};
+const memory=()=>{
+  const values=new Map();
+  const transport=async({method,key,body,condition})=>{
+    if(method==='PUT'){
+      assert.deepEqual(condition,{'if-none-match':'*'});
+      if(values.has(key))return {status:412};
+      values.set(key,Buffer.from(body));return {status:200};
+    }
+    return {status:values.has(key)?200:404,body:values.get(key)};
+  };
+  return {values,archive:createFreeIntelligenceR2Archive({transport})};
+};
+const reply=p=>({ok:true,status:200,async json(){return p;}});
+test('all 24 hours map to distinct search slots and six attempts per model',()=>{
+  const slots=Array.from({length:24},(_,h)=>freeIntelligenceHour(Date.UTC(2026,11,2,h)));
+  assert.equal(new Set(slots.map(s=>s.searchSlot)).size,24);
+  assert.equal(new Set(slots.map(s=>s.region)).size,6);
+  assert.equal(new Set(slots.map(s=>s.provider+':'+s.analysisSlot)).size,24);
+  for(const p of ['gemini','openrouter','groq','cloudflare'])assert.equal(slots.filter(s=>s.provider===p).length,6);
+});
+test('archive binds key, kind and safety flags and requires identical readback',async()=>{
+  const {archive,values}=memory(),day='2026-12-02',provider='tavily',slot=0;
+  const hash=sha('fenice-free-intel-v1:'+provider+':'+day+':'+slot);
+  const body=JSON.stringify({kind:'FREE_INTEL_ATTEMPT',provider,day,slot,...scope});
+  assert.deepEqual(await archive.createResearchObservation({hash,body}),{created:true,verified:true});
+  assert.deepEqual(await archive.createResearchObservation({hash,body}),{created:false,verified:true});
+  await assert.rejects(archive.createResearchObservation({hash:'a'.repeat(64),body}),/ARCHIVE_HASH/);
+  await assert.rejects(archive.createResearchObservation({hash,body:JSON.stringify({kind:'FREE_INTEL_ATTEMPT',provider,day,slot,...scope,liveTradingAllowed:true})}),/ARCHIVE_SCOPE/);
+  assert.equal(values.size,1);
+  values.set('free-intelligence/v1/'+hash+'.json',Buffer.from('corrupt'));
+  await assert.rejects(archive.createResearchObservation({hash,body}),/ARCHIVE_READBACK/);
+});
+test('transport scope cannot access PAPER or snapshot keys',async()=>{
+  const e={R2_RESEARCH_ENDPOINT:'https://'+('a'.repeat(32))+'.r2.cloudflarestorage.com',R2_RESEARCH_BUCKET_NAME:'fenice-research',
+    R2_RESEARCH_ACCESS_KEY_ID:'fake-research-key',R2_RESEARCH_SECRET_ACCESS_KEY:'fake-research-secret'};
+  const send=createResearchR2Transport(e,{freeIntelligenceOnly:true});
+  await assert.rejects(send({method:'GET',key:'economic-lab/v1/ledger.json'}),/FREE_INTELLIGENCE_KEY_REQUIRED/);
+  await assert.rejects(send({method:'GET',key:'research-snapshots/v1/shadow/foundation/latest.json'}),/FREE_INTELLIGENCE_KEY_REQUIRED/);
+  await assert.rejects(send({method:'PUT',key:'free-intelligence/v1/'+('a'.repeat(64))+'.json',body:'{}',condition:{'if-match':'"tag"'}}),/REQUEST_INVALID/);
+  assert.throws(()=>createResearchR2Transport(e,{freeIntelligenceOnly:true,economicLabOnly:true}),/SCOPE_CONFLICT/);
+});
+test('cycle disabled or retention unconfirmed never calls providers',async()=>{
+  const {archive}=memory();const fetchImpl=async()=>assert.fail('provider called');
+  assert.equal((await runFreeIntelligenceCycle({env:{},archive,fetchImpl})).state,'DISABLED');
+  assert.equal((await runFreeIntelligenceCycle({env:{...env,FENICE_FREE_INTELLIGENCE_RETENTION_CONFIRMED:'false'},archive,fetchImpl})).state,'RETENTION_NOT_CONFIRMED');
+  assert.equal((await runFreeIntelligenceCycle({env,archive:{},fetchImpl})).state,'PRIVATE_ARCHIVE_REQUIRED');
+});
+test('cycle archives research only, does not repeat hourly calls, drops raw snippets',async()=>{
+  const {archive,values}=memory();let calls=0;
+  const fetchImpl=async(url)=>{
+    calls++;
+    if(url==='https://api.tavily.com/search')return reply({usage:{credits:1},results:[{url:'https://example.com/filing',title:'Public news',content:'RAW_PRIVATE_TEST_MARKER'}]});
+    if(url==='https://openrouter.ai/api/v1/key')return reply({data:{is_free_tier:true}});
+    if(url.includes('generativelanguage.googleapis.com'))return reply({candidates:[{content:{parts:[{text:'S1 da verificare'}]}}]});
+    if(url.includes('cloudflare.com'))return reply({success:true,result:{response:'S1 da verificare'}});
+    return reply({usage:{cost:0},choices:[{message:{content:'S1 da verificare'}}]});
+  };
+  const now=Date.now();const result=await runFreeIntelligenceCycle({env,archive,fetchImpl,now});
+  assert.equal(result.state,'RESEARCH_REPORT_ARCHIVED');assert.equal(result.analysisState,'UNVERIFIED_ANALYSIS');assert.equal(result.brokerOrderAllowed,false);
+  const records=[...values.values()].map(x=>JSON.parse(x.toString()));
+  const report=records.find(x=>x.kind==='FREE_INTEL_REPORT');
+  assert.equal(report.sources[0].verified,false);assert.equal(report.sources[0].url,'https://example.com/filing');
+  assert.ok(!JSON.stringify(records).includes('RAW_PRIVATE_TEST_MARKER'));
+  const prior=calls;assert.equal((await runFreeIntelligenceCycle({env,archive,fetchImpl,now})).state,'ATTEMPT_NOT_RESERVED');assert.equal(calls,prior);
+});
