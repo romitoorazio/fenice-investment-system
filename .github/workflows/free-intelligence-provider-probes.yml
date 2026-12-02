@@ -56,7 +56,7 @@ jobs:
               if(c.name==='TAVILY'){
                 const credits=payload?.usage?.credits;
                 console.log('TAVILY_BASIC_CREDIT_REPORTED: '+(credits===1?'ONE':credits==null?'UNKNOWN':'UNEXPECTED'));
-                if(credits!=null&&credits!==1)continue;
+                if(credits!==1)continue;
               }
               console.log(c.name+': FUNCTIONAL_PROBE_OK');
               passed++;
