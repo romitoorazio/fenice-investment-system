@@ -192,6 +192,10 @@ import {buildScheduledResearchOrigin,publishScheduledResearchSnapshot,researchSh
 assert.equal(researchShadowDiagnostic(Error('RESEARCH_R2_ORIGIN_NOT_AUTHENTICATED')),'RESEARCH_R2_ORIGIN_NOT_AUTHENTICATED');
 assert.equal(researchShadowDiagnostic(Error('RESEARCH_SHADOW_RUNNER_DATA_TIMESTAMP_INVALID')),'RESEARCH_SHADOW_RUNNER_DATA_TIMESTAMP_INVALID');
 assert.equal(researchShadowDiagnostic(Error('RESEARCH_FOUNDATION_INPUT_DIGEST_MISMATCH')),'RESEARCH_FOUNDATION_INPUT_DIGEST_MISMATCH');
+assert.equal(researchShadowDiagnostic(Error('RESEARCH_SNAPSHOT_NON_MONOTONIC')),'RESEARCH_SNAPSHOT_NON_MONOTONIC');
+assert.equal(researchShadowDiagnostic(Error('RESEARCH_SNAPSHOT_CANDIDATE_STALE_OR_FUTURE')),'RESEARCH_SNAPSHOT_CANDIDATE_STALE_OR_FUTURE');
+assert.equal(researchShadowDiagnostic(Error('RESEARCH_SNAPSHOT_MANIFEST_MISMATCH')),'RESEARCH_SNAPSHOT_MANIFEST_MISMATCH');
+assert.equal(researchShadowDiagnostic(Error('RESEARCH_SNAPSHOT_RUN_CONFLICT: unexpected details')),'RESEARCH_SHADOW_UNCLASSIFIED');
 assert.equal(researchShadowDiagnostic(Object.assign(Error('sensitive filesystem path'),{code:'ENOENT'})),'RESEARCH_SHADOW_INPUT_MISSING');
 assert.equal(researchShadowDiagnostic(Error('RESEARCH_R2_TRANSPORT_FAILED: sensitive authorization token')),'RESEARCH_SHADOW_UNCLASSIFIED');
 assert.equal(researchShadowDiagnostic(Error('https://example.invalid/private/path?fixture=redacted-value')),'RESEARCH_SHADOW_UNCLASSIFIED');
