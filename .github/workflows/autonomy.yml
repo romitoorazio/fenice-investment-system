@@ -84,6 +84,27 @@ jobs:
           node -e "const fs=require('fs');const r=JSON.parse(fs.readFileSync('data/fundamental-research.json'));if(!Array.isArray(r.companies)||!Number.isFinite(r.coveragePercent)||!r.source)process.exit(1);console.log('Fundamental companies:',r.companyCount,'coverage',r.coveragePercent,'average',r.averageScore)"
           node -e "const fs=require('fs');const t=JSON.parse(fs.readFileSync('data/terminal-intelligence.json'));if(!Array.isArray(t.assets)||!Array.isArray(t.portfolio)||!Number.isFinite(t.coveragePercent)||!Number.isFinite(t.dataQuality)||!t.source)process.exit(1);for(const a of t.assets){if(!a.technical||!Number.isFinite(a.unifiedScore)||!Number.isFinite(a.riskScore)||!Array.isArray(a.technical.strategies))process.exit(1)};console.log('Terminal assets:',t.assetCount,'coverage',t.coveragePercent,'quality',t.dataQuality,'score',t.averageUnifiedScore)"
 
+      # Report the exact eligibility decision without exposing any credentials.
+      - name: Report Foundation Research shadow eligibility
+        env:
+          SHADOW_ENABLED: ${{ vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true' }}
+          CONSUMPTION_ENABLED: ${{ vars.FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" != schedule ]]; then
+            echo "RESEARCH_SHADOW_NOT_ELIGIBLE_EVENT"
+          elif [[ "$SHADOW_ENABLED" != true ]]; then
+            echo "::warning::RESEARCH_SHADOW_DISABLED: scheduled Foundation will not publish to Research R2"
+          else
+            echo "RESEARCH_SHADOW_ELIGIBLE"
+          fi
+          if [[ "$CONSUMPTION_ENABLED" != true ]]; then
+            echo "RESEARCH_CONSUMPTION_SHADOW_DISABLED"
+          else
+            echo "RESEARCH_CONSUMPTION_SHADOW_ENABLED"
+          fi
+
       # Optional isolated shadow only. The existing publication and PAPER marker
       # remain authoritative until all consumers and real R2 are verified.
       - name: Publish foundation research snapshot to isolated R2 shadow
@@ -158,11 +179,17 @@ jobs:
             fi
 
             git commit -m "Update Fenice Foundation data"
-            if git push origin HEAD:main; then
+            if push_output=$(git push origin HEAD:main 2>&1); then
+              printf '%s\n' "$push_output"
               exit 0
             fi
+            printf '%s\n' "$push_output"
+            if [[ "$push_output" == *GH013* ]]; then
+              echo "::error::LEGACY_MAIN_WRITER_RULESET_BLOCKED: migrate dataset and consumers; do not bypass branch protection"
+              exit 1
+            fi
 
-            echo "Push race detected, retrying ($attempt/3)"
+            echo "Push failed, retrying ($attempt/3)"
             sleep $((attempt * 2))
           done
 

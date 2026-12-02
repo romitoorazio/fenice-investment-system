@@ -305,3 +305,48 @@ assert.ok(stageIndex>=0&&terminalIndex>stageIndex&&publicationIndex>terminalInde
 const foundationWorkflow=readWorkflow(new URL('../.github/workflows/autonomy.yml',import.meta.url),'utf8');
 assert.match(foundationWorkflow,/name: Report unsuccessful research shadow publication\s+if: \$\{\{ always\(\) && steps\.research_shadow\.outcome == 'failure' \}\}/);
 console.log('Legacy-only failure recovery is isolated, opt-in and not PAPER: PASS (static contract)');
+
+import {spawnSync} from 'node:child_process';
+const diagnosticStart=foundationWorkflow.indexOf('- name: Report Foundation Research shadow eligibility');
+const diagnosticEnd=foundationWorkflow.indexOf('# Optional isolated shadow only',diagnosticStart);
+assert.ok(diagnosticStart>=0&&diagnosticEnd>diagnosticStart);
+const diagnosticBlock=foundationWorkflow.slice(diagnosticStart,diagnosticEnd);
+assert.match(diagnosticBlock,/SHADOW_ENABLED:.*vars\.FENICE_RESEARCH_SHADOW_ENABLED == 'true'/);
+assert.match(diagnosticBlock,/CONSUMPTION_ENABLED:.*vars\.FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED == 'true'/);
+assert.doesNotMatch(diagnosticBlock,/secrets\.|GITHUB_TOKEN/);
+const diagnosticShell=diagnosticBlock.split('run: |\n')[1].trim();
+function runEligibility(event,shadow,consumption){
+  const r=spawnSync('bash',['-c',diagnosticShell],{encoding:'utf8',env:{...process.env,GITHUB_EVENT_NAME:event,SHADOW_ENABLED:shadow,CONSUMPTION_ENABLED:consumption}});
+  assert.equal(r.status,0,r.stderr);
+  return r.stdout;
+}
+assert.match(runEligibility('schedule','false','false'),/RESEARCH_SHADOW_DISABLED/);
+assert.match(runEligibility('schedule','true','true'),/RESEARCH_SHADOW_ELIGIBLE/);
+assert.match(runEligibility('push','true','true'),/RESEARCH_SHADOW_NOT_ELIGIBLE_EVENT/);
+assert.match(runEligibility('schedule','true','false'),/RESEARCH_CONSUMPTION_SHADOW_DISABLED/);
+const pushStart=foundationWorkflow.indexOf('if push_output=$(git push origin HEAD:main 2>&1); then');
+const pushEnd=foundationWorkflow.indexOf('done',pushStart);
+assert.ok(pushStart>=0&&pushEnd>pushStart);
+const pushShell=foundationWorkflow.slice(pushStart,pushEnd).trim();
+function runPushStub(message,status){
+  const harness='set -euo pipefail\nattempt=0\ngit(){ printf "%s\\n" "$STUB_MESSAGE"; return "$STUB_STATUS"; }\nsleep(){ printf "SLEEP:%s\\n" "$1"; }\nfor attempt in 1 2 3; do\n'+pushShell+'\ndone\nexit 1';
+  return spawnSync('bash',['-c',harness],{encoding:'utf8',env:{...process.env,STUB_MESSAGE:message,STUB_STATUS:String(status)}});
+}
+const rejected=runPushStub('remote: error: GH013: Repository rule violations',1);
+assert.equal(rejected.status,1);
+assert.match(rejected.stdout,/LEGACY_MAIN_WRITER_RULESET_BLOCKED/);
+assert.equal((rejected.stdout.match(/remote: error: GH013/g)||[]).length,1);
+assert.doesNotMatch(rejected.stdout,/Push failed, retrying|SLEEP:/);
+const transient=runPushStub('non-fast-forward',1);
+assert.equal(transient.status,1);
+assert.equal((transient.stdout.match(/non-fast-forward/g)||[]).length,3);
+for(const attempt of [1,2,3]){
+  assert.ok(transient.stdout.includes('Push failed, retrying ('+attempt+'/3)'));
+  assert.ok(transient.stdout.includes('SLEEP:'+(attempt*2)));
+}
+assert.doesNotMatch(transient.stdout,/LEGACY_MAIN_WRITER_RULESET_BLOCKED/);
+const pushed=runPushStub('published',0);
+assert.equal(pushed.status,0);
+assert.equal((pushed.stdout.match(/published/g)||[]).length,1);
+assert.doesNotMatch(pushed.stdout,/Push failed, retrying|SLEEP:|LEGACY_MAIN_WRITER_RULESET_BLOCKED/);
+console.log('Foundation shadow eligibility and GH013 fail-fast shell behavior: PASS (offline regression)');
