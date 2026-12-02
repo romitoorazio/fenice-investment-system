@@ -15,3 +15,6 @@ for(const file of ["autonomy.yml","fenice-x.yml"]){
     "Credential wiring cannot grant the research collector publication rights over PAPER state");
 }
 console.log("Foundation and manual fallback: FINRA OAuth wired, PAPER publication exclusion retained PASS");
+
+// Run the deterministic same-run raw provenance regression in existing CI.
+await import("./test-world-bank-raw-evidence.mjs");

@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { archiveWorldBankReading } from "./world-bank-raw-evidence.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const snapshotPath = path.join(root, "data", "latest-snapshot.json");
@@ -32,6 +33,7 @@ async function request(url, options = {}) {
       signal: controller.signal,
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (options.raw === true) return { raw: await response.text(), latencyMs: Date.now() - started };
     return { data: await response.json(), latencyMs: Date.now() - started };
   } finally {
     clearTimeout(timeout);
@@ -63,10 +65,10 @@ async function collectWorldBank(snapshot, health) {
     ];
     let records = 0;
     for (const [indicator, readingId, label, unit] of indicators) {
-      const { data } = await request(`https://api.worldbank.org/v2/country/WLD/indicator/${indicator}?format=json&per_page=8`);
-      const row = Array.isArray(data?.[1]) ? data[1].find((item) => item.value !== null) : null;
-      if (!row) continue;
-      upsertMacro(snapshot, { id: readingId, label, value: number(row.value), date: row.date, unit, source: "World Bank" });
+      const { raw } = await request(`https://api.worldbank.org/v2/country/WLD/indicator/${indicator}?format=json&per_page=8`, { raw: true });
+      const evidence = await archiveWorldBankReading({ root, indicator, raw, day: startedAt.toISOString().slice(0, 10) });
+      if (!evidence) continue;
+      upsertMacro(snapshot, { id: readingId, label, unit, source: "World Bank", ...evidence });
       records += 1;
     }
     const ok = records > 0;
