@@ -3,9 +3,11 @@ import {createHash} from 'node:crypto';
 import {createHandoffStore,KEY,FILES,assertCurrentMain} from './v7-outcome-handoff-r2.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const isolation={modifiesV6DecisionLedger:false,executionEligible:false,paperCertificationEligible:false,brokerSubmissionAllowed:false,liveTradingAllowed:false};
+const edgeFlags=['feedsV6CalibrationPolicy','modifiesPaperEvidence','changesCommitteeDecisions','executionEligible','paperCertificationEligible','brokerSubmissionAllowed','liveTradingAllowed'];
+const edgeIsolation={researchOnly:true,...Object.fromEntries(edgeFlags.map(flag=>[flag,false]))};
 const base=Object.fromEntries(FILES.map(n=>[n,hash('baseline '+n)]));
 const bundle=(baseline,n)=>{const files={
-  [FILES[0]]:JSON.stringify({isolation,ledgerRecordCount:n,methodology:{feedsV6CalibrationPolicy:false},researchEdge:{hasVerifiedProfit:false}}),
+  [FILES[0]]:JSON.stringify({isolation,ledgerRecordCount:n,methodology:{feedsV6CalibrationPolicy:false},researchEdge:{hasVerifiedProfit:false,isolation:edgeIsolation}}),
   [FILES[1]]:JSON.stringify({isolation,recordCount:n,records:Array.from({length:n},(_,i)=>({id:i}))})
 };return {version:1,files,manifest:{version:1,kind:'V7_RESEARCH_PROTECTED_HANDOFF',baseCommit:'a'.repeat(40),
   runId:String(n),runAttempt:'1',event:'schedule',researchOnly:true,publicationConfirmed:false,certificationCredit:0,liveTradingAllowed:false,
@@ -44,3 +46,26 @@ await assert.rejects(assertCurrentMain({checkout,token:'',fetchImpl:current}),/M
 await assert.rejects(assertCurrentMain({checkout,token,fetchImpl:async()=>({ok:false})}),/MAIN_READ_FAILED/);
 await assert.rejects(assertCurrentMain({checkout,token,fetchImpl:async()=>{throw Error('network');}}),/MAIN_READ_FAILED/);
 console.log('V7 protected main freshness tests PASS');
+
+function withEdgeIsolation(source,edge){
+  const modified=structuredClone(source),name=FILES[0];
+  const report=JSON.parse(modified.files[name]);
+  report.researchEdge.isolation=edge;
+  modified.files[name]=JSON.stringify(report);
+  const entry=modified.manifest.files.find(e=>e.name===name);
+  entry.sha256=hash(modified.files[name]);entry.size=Buffer.byteLength(modified.files[name]);
+  return modified;
+}
+for(const edge of [undefined,{}, {...edgeIsolation,researchOnly:false},
+  ...edgeFlags.map(flag=>({...edgeIsolation,[flag]:true})),
+  ...edgeFlags.map(flag=>Object.fromEntries(Object.entries(edgeIsolation).filter(([key])=>key!==flag)))]){
+  const unsafe=withEdgeIsolation(second,edge);
+  const before=Buffer.from(data);
+  await assert.rejects(store.persist(unsafe),/EDGE_ISOLATION_INVALID/);
+  assert.deepEqual(data,before);
+  data=Buffer.from(JSON.stringify(unsafe));
+  await assert.rejects(store.pending(published),/EDGE_ISOLATION_INVALID/);
+  data=before;
+}
+assert.deepEqual(await store.pending(published),second);
+console.log('V7 nested edge isolation regression: PASS');

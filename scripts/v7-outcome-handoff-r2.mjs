@@ -30,6 +30,8 @@ function validate(bundle){
     return parsed;
   });
   const [report,ledger]=data;
+  const edge=report.researchEdge?.isolation;
+  if(edge?.researchOnly!==true||['feedsV6CalibrationPolicy','modifiesPaperEvidence','changesCommitteeDecisions','executionEligible','paperCertificationEligible','brokerSubmissionAllowed','liveTradingAllowed'].some(flag=>edge[flag]!==false))fail('EDGE_ISOLATION_INVALID');
   if(!Array.isArray(ledger.records)||ledger.recordCount!==ledger.records.length||report.ledgerRecordCount!==ledger.recordCount||
     report.methodology?.feedsV6CalibrationPolicy!==false||report.researchEdge?.hasVerifiedProfit!==false)fail('COUNT_OR_POLICY_INVALID');
   return bundle;
