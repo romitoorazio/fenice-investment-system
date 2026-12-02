@@ -20,6 +20,7 @@ permissions:
   contents: read
 jobs:
   contracts:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -28,7 +29,6 @@ jobs:
           persist-credentials: false
       - run: node --test scripts/test-free-intelligence-network.mjs scripts/test-free-intelligence-cycle.mjs
   research-cycle:
-    needs: contracts
     if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.FENICE_FREE_INTELLIGENCE_ENABLED == 'true' && vars.FENICE_FREE_INTELLIGENCE_RETENTION_CONFIRMED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
