@@ -1,0 +1,66 @@
+name: Fenice Free Intelligence End-to-End Probe
+on:
+  push:
+    branches:
+      - feature/free-global-intelligence-network
+    paths:
+      - .github/workflows/free-intelligence-e2e-probe.yml
+permissions:
+  contents: read
+concurrency:
+  group: fenice-free-intelligence-e2e-probe
+  cancel-in-progress: false
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: node --test scripts/test-free-intelligence-network.mjs scripts/test-free-intelligence-cycle.mjs
+  isolated-live-research:
+    needs: contracts
+    if: github.ref == 'refs/heads/feature/free-global-intelligence-network' && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: One research slot and immutable R2 readback
+        env:
+          FENICE_FREE_INTELLIGENCE_ENABLED: 'true'
+          FENICE_FREE_INTELLIGENCE_RETENTION_CONFIRMED: 'true'
+          FENICE_GEMINI_FREE_CONFIRMED: 'true'
+          FENICE_TAVILY_FREE_CONFIRMED: 'true'
+          FENICE_OPENROUTER_FREE_CONFIRMED: 'true'
+          FENICE_GROQ_FREE_CONFIRMED: 'true'
+          FENICE_CLOUDFLARE_FREE_CONFIRMED: 'true'
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CLOUDFLARE_AI_API_TOKEN: ${{ secrets.CLOUDFLARE_AI_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_RESEARCH_ENDPOINT: ${{ secrets.R2_RESEARCH_ENDPOINT }}
+          R2_RESEARCH_BUCKET_NAME: ${{ secrets.R2_RESEARCH_BUCKET_NAME }}
+          R2_RESEARCH_ACCESS_KEY_ID: ${{ secrets.R2_RESEARCH_ACCESS_KEY_ID }}
+          R2_RESEARCH_SECRET_ACCESS_KEY: ${{ secrets.R2_RESEARCH_SECRET_ACCESS_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          import {createFreeIntelligenceR2Archive} from './lib/ai/fenice-free-intelligence-r2.mjs';
+          import {runFreeIntelligenceCycle} from './lib/ai/fenice-free-intelligence-cycle.mjs';
+          try {
+            const result=await runFreeIntelligenceCycle({env:process.env,archive:createFreeIntelligenceR2Archive()});
+            console.log('E2E_STATE: '+result.state);
+            if(result.state==='RESEARCH_REPORT_ARCHIVED'){
+              console.log('E2E_REGION: '+result.region);
+              console.log('E2E_PROVIDER: '+result.provider);
+              console.log('E2E_SOURCE_COUNT: '+result.sourceCount);
+              console.log('E2E_ANALYSIS_STATE: '+result.analysisState);
+            }
+            if(result.state!=='RESEARCH_REPORT_ARCHIVED'||result.analysisState!=='UNVERIFIED_ANALYSIS')process.exitCode=1;
+            else console.log('E2E_RESEARCH_R2_READBACK_OK');
+          }catch{console.log('E2E_FAILED');process.exitCode=1;}
+          JS
