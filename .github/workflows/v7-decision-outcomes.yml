@@ -142,21 +142,32 @@ jobs:
           node --input-type=module - "$archive" <<'NODE'
           import fs from 'node:fs';
           import path from 'node:path';
-          import {execFileSync} from 'node:child_process';
+          import {execFileSync,spawn} from 'node:child_process';
           import {createHash} from 'node:crypto';
           const dir=process.argv[2];
           const files=['v7-decision-outcomes.json','v7-decision-outcomes-ledger.json'];
           const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
           const baseCommit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
-          const entries=files.map(name=>{
+          async function baselineHash(name){
+            const child=spawn('git',['show',`HEAD:data/${name}`],{stdio:['ignore','pipe','inherit']});
+            const hash=createHash('sha256');
+            await new Promise((resolve,reject)=>{
+              child.once('error',reject);
+              child.stdout.on('data',chunk=>hash.update(chunk));
+              child.stdout.once('error',reject);
+              child.once('close',code=>code===0?resolve():reject(Error('V7_HANDOFF_BASELINE_READ_FAILED')));
+            });
+            return hash.digest('hex');
+          }
+          const entries=await Promise.all(files.map(async name=>{
             const bytes=fs.readFileSync(path.join(dir,name));
-            const previous=execFileSync('git',['show',`HEAD:data/${name}`],{maxBuffer:20*1024*1024});
+            const baseSha256=await baselineHash(name);
             const data=JSON.parse(bytes);
             for(const flag of ['modifiesV6DecisionLedger','executionEligible','paperCertificationEligible','brokerSubmissionAllowed','liveTradingAllowed']){
               if(data.isolation?.[flag]!==false)throw Error('UNSAFE_V7_HANDOFF');
             }
-            return {name,sha256:sha(bytes),baseSha256:sha(previous),size:bytes.length};
-          });
+            return {name,sha256:sha(bytes),baseSha256,size:bytes.length};
+          }));
           const report=JSON.parse(fs.readFileSync(path.join(dir,files[0])));
           const ledger=JSON.parse(fs.readFileSync(path.join(dir,files[1])));
           if(!Array.isArray(ledger.records)||ledger.recordCount!==ledger.records.length||report.ledgerRecordCount!==ledger.recordCount)throw Error('V7_HANDOFF_COUNT_MISMATCH');
