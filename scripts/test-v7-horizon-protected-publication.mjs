@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {classifyWorkflowText} from './audit-github-main-writers.mjs';
+const workflow=readFileSync(new URL('../.github/workflows/v7-horizon-split.yml',import.meta.url),'utf8');
+assert.equal(classifyWorkflowText(workflow).directMainPush.length,0);
+assert.match(workflow,/permissions:\n  contents: read/);
+assert.match(workflow,/collect:\n[\s\S]*?permissions:\n      contents: write\n      pull-requests: write/);
+assert.match(workflow,/branch="data\/v7-horizon-\$GITHUB_RUN_ID-\$GITHUB_RUN_ATTEMPT"/);
+assert.match(workflow,/git push origin "HEAD:refs\/heads\/\$branch"/);
+assert.match(workflow,/git diff --cached --name-only/);
+assert.match(workflow,/git diff-tree --no-commit-id --name-only -r HEAD/);
+assert.match(workflow,/gh pr create --repo "\$GITHUB_REPOSITORY" --base main --head "\$branch"/);
+assert.doesNotMatch(workflow,/\bgh pr merge\b|git push[^\n]*--force/);
+assert.ok(workflow.indexOf('Retain recovery copy before protected publication')<workflow.indexOf('git push origin'));
+assert.match(workflow,/V7_HORIZON_PROTECTED_PUBLICATION_PENDING/);
+assert.match(workflow,/test "\$\(git ls-remote origin refs\/heads\/main \| cut -f1\)" = "\$GITHUB_SHA"/);
+console.log('V7 Horizon protected publication policy: PASS');
