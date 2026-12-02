@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {freeIntelligenceHour,runFreeIntelligenceCycle} from '../lib/ai/fenice-free-intelligence-cycle.mjs';
+import {freeIntelligenceHour,runFreeIntelligenceCycle,analyzeFreeIntelligenceSlot} from '../lib/ai/fenice-free-intelligence-cycle.mjs';
 import {createFreeIntelligenceR2Archive} from '../lib/ai/fenice-free-intelligence-r2.mjs';
 import {createResearchR2Transport} from '../lib/intelligence/research-snapshot-r2-shadow.mjs';
 
@@ -75,4 +75,32 @@ test('cycle archives research only, does not repeat hourly calls, drops raw snip
   assert.equal(report.sources[0].verified,false);assert.equal(report.sources[0].url,'https://example.com/filing');
   assert.ok(!JSON.stringify(records).includes('RAW_PRIVATE_TEST_MARKER'));
   const prior=calls;assert.equal((await runFreeIntelligenceCycle({env,archive,fetchImpl,now})).state,'ATTEMPT_NOT_RESERVED');assert.equal(calls,prior);
+});
+
+test('invalid OpenRouter final output falls back once to distinct Groq slot',async()=>{
+  const {archive,values}=memory(),calls=[],now=Date.now();
+  const evidence=[{id:'S1',title:'Public news',excerpt:'Synthetic financial disclosure',source:'TAVILY_DISCOVERY',verified:false}];
+  const fetchImpl=async(url,opts)=>{
+    calls.push(url);
+    if(url.endsWith('/key'))return reply({data:{is_free_tier:true}});
+    if(url.includes('openrouter.ai'))return reply({usage:{cost:0},choices:[{message:{content:''}}]});
+    assert.equal(url,'https://api.groq.com/openai/v1/chat/completions');
+    assert.equal(JSON.parse(opts.body).model,'openai/gpt-oss-20b');
+    return reply({choices:[{message:{content:'S1 ipotesi da verificare'}}]});
+  };
+  const out=await analyzeFreeIntelligenceSlot({env,archive,slot:{provider:'openrouter',analysisSlot:2},evidence,now,fetchImpl});
+  assert.equal(out.primary.state,'INVALID_MODEL_OUTPUT');assert.equal(out.primary.outputIssue,'FINAL_TEXT_EMPTY');
+  assert.equal(out.final.state,'UNVERIFIED_ANALYSIS');assert.equal(out.provider,'groq');assert.equal(out.fallbackAttempted,true);
+  assert.equal(calls.length,3);
+  const claims=[...values.values()].map(b=>JSON.parse(b.toString()));
+  assert.deepEqual(claims.map(x=>[x.provider,x.slot]),[['openrouter',2],['groq',8]]);
+  const repeat=await analyzeFreeIntelligenceSlot({env,archive,slot:{provider:'openrouter',analysisSlot:2},evidence,now,fetchImpl});
+  assert.equal(repeat.final.state,'ATTEMPT_NOT_RESERVED');assert.equal(calls.length,3);
+});
+test('billing, quota, network and reservation errors never trigger fallback',async()=>{
+  for(const s of ['ZERO_COST_NOT_CONFIRMED','QUOTA_OR_BILLING_BLOCKED','PROVIDER_UNAVAILABLE','ATTEMPT_NOT_RESERVED','FREE_ACCOUNT_NOT_CONFIRMED','UNVERIFIED_ANALYSIS']){
+    let calls=0;
+    const out=await analyzeFreeIntelligenceSlot({env,slot:{provider:'openrouter',analysisSlot:1},analyze:async()=>{calls++;return {state:s};}});
+    assert.equal(out.final.state,s);assert.equal(out.fallbackAttempted,false);assert.equal(calls,1);
+  }
 });
