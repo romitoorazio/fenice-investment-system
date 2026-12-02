@@ -39,9 +39,9 @@ jobs:
             const payload=await response.json();
             const output=payload?.choices?.[0]?.message?.content;
             if(typeof output!=='string'||!output.trim()||payload?.error)fail('INVALID_INFERENCE_RESPONSE');
+            if(payload?.usage?.cost!==0)fail('ZERO_COST_NOT_CONFIRMED');
             console.log('OPENROUTER_FREE_INFERENCE_OK');
             console.log('REPORTED_COST_ZERO: '+(payload?.usage?.cost===0?'TRUE':'NOT_CONFIRMED'));
             console.log('SYNTHETIC_PROBE_ONLY_NO_TRADING');
-            if(payload?.usage?.cost!=null&&payload.usage.cost!==0)fail('UNEXPECTED_REPORTED_COST');
           }catch{fail('NETWORK_OR_RESPONSE_ERROR');}
           JS
