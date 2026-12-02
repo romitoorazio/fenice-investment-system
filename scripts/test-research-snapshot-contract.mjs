@@ -197,6 +197,8 @@ assert.equal(researchShadowDiagnostic(Error('RESEARCH_SNAPSHOT_CANDIDATE_STALE_O
 assert.equal(researchShadowDiagnostic(Error('RESEARCH_SNAPSHOT_MANIFEST_MISMATCH')),'RESEARCH_SNAPSHOT_MANIFEST_MISMATCH');
 assert.equal(researchShadowDiagnostic(Error('RESEARCH_SNAPSHOT_RUN_CONFLICT: unexpected details')),'RESEARCH_SHADOW_UNCLASSIFIED');
 assert.equal(researchShadowDiagnostic(Object.assign(Error('sensitive filesystem path'),{code:'ENOENT'})),'RESEARCH_SHADOW_INPUT_MISSING');
+assert.equal(researchShadowDiagnostic(Object.assign(Error('sensitive filesystem path'),{code:'EACCES'})),'RESEARCH_SHADOW_INPUT_ACCESS_DENIED');
+assert.equal(researchShadowDiagnostic(Object.assign(Error('sensitive filesystem path'),{code:'EPERM'})),'RESEARCH_SHADOW_INPUT_ACCESS_DENIED');
 assert.equal(researchShadowDiagnostic(Error('RESEARCH_R2_TRANSPORT_FAILED: sensitive authorization token')),'RESEARCH_SHADOW_UNCLASSIFIED');
 assert.equal(researchShadowDiagnostic(Error('https://example.invalid/private/path?fixture=redacted-value')),'RESEARCH_SHADOW_UNCLASSIFIED');
 assert.equal(researchShadowDiagnostic(null),'RESEARCH_SHADOW_UNCLASSIFIED');
