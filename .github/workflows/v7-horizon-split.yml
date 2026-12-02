@@ -9,6 +9,7 @@ on:
       - "lib/intelligence/horizon-split.mjs"
       - "scripts/run-horizon-split.mjs"
       - "scripts/test-horizon-split.mjs"
+      - "scripts/test-v7-horizon-protected-publication.mjs"
       - ".github/workflows/v7-horizon-split.yml"
   schedule:
     - cron: "7 23 * * 1-5"
@@ -17,10 +18,11 @@ on:
       - "lib/intelligence/horizon-split.mjs"
       - "scripts/run-horizon-split.mjs"
       - "scripts/test-horizon-split.mjs"
+      - "scripts/test-v7-horizon-protected-publication.mjs"
       - ".github/workflows/v7-horizon-split.yml"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: fenice-v7-horizon-split
@@ -41,6 +43,9 @@ jobs:
 
       - name: Test isolated V7 horizon split engine
         run: node scripts/test-horizon-split.mjs
+
+      - name: Test protected Horizon publication policy
+        run: node scripts/test-v7-horizon-protected-publication.mjs
 
       - name: Dry-run horizon split evidence
         run: node scripts/run-horizon-split.mjs
@@ -80,19 +85,36 @@ jobs:
   collect:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: regression
+    permissions:
+      contents: write
+      pull-requests: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout main
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
           node-version: 24
+
+      - name: Require current main and no pending Horizon evidence PR
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "romitoorazio/fenice-investment-system"
+          test "$GITHUB_REF" = "refs/heads/main"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          pending="$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --limit 1000 --json headRefName --jq '[.[] | select(.headRefName | startswith("data/v7-horizon-"))] | length')"
+          test "$pending" = "0" || { echo "::error::V7_HORIZON_PROTECTED_PUBLICATION_PENDING"; exit 1; }
 
       - name: Build V7 horizon split evidence
         run: node scripts/run-horizon-split.mjs
@@ -110,35 +132,81 @@ jobs:
           console.log('Horizon split evidence valid:', report.strategicShadowCount, report.strategicShadowSymbols.join(','));
           NODE
 
-      - name: Publish only V7 horizon evidence
+      - name: Stage exact Horizon evidence for protected publication
+        id: stage
         shell: bash
         run: |
           set -euo pipefail
+          file=data/v7-horizon-split.json
+          if git diff --quiet HEAD -- "$file"; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          archive="$RUNNER_TEMP/v7-horizon-handoff"
+          mkdir -p "$archive"
+          cp "$file" "$archive/"
+          node --input-type=module - "$archive" <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import {createHash} from 'node:crypto';
+          import {execFileSync} from 'node:child_process';
+          const hash=b=>createHash('sha256').update(b).digest('hex');
+          const file='v7-horizon-split.json',dir=process.argv[2];
+          const bytes=fs.readFileSync(path.join(dir,file));
+          const report=JSON.parse(bytes);
+          const flags=['modifiesV6DecisionPolicy','queueWritesAllowed','paperCertificationEvidenceMutationAllowed','brokerSubmissionAllowed','liveTradingAllowed','feedsProposalReadiness'];
+          if(report.safety?.diagnosticOnly!==true||flags.some(k=>report.safety?.[k]!==false)||
+            !Array.isArray(report.rows)||report.candidateCount!==report.rows.length)throw Error('UNSAFE_HORIZON_HANDOFF');
+          if(report.rows.some(r=>r.safety?.diagnosticOnly!==true||
+            ['queueWritesAllowed','paperCertificationEvidenceMutationAllowed','brokerSubmissionAllowed','liveTradingAllowed'].some(k=>r.safety?.[k]!==false)||
+            (r.strategic?.researchTranchePlan!=null&&r.strategic.researchTranchePlan.orderCreationAllowed!==false)))throw Error('UNSAFE_HORIZON_ROW');
+          const baseline=execFileSync('git',['show','HEAD:data/'+file]);
+          const inputs=['investment-committee.json','v7-decision-outcomes.json','v7-regime-accuracy.json'].map(name=>({
+            name,sha256:hash(fs.readFileSync('data/'+name))
+          }));
+          fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify({
+            version:1,kind:'V7_HORIZON_PROTECTED_HANDOFF',baseCommit:process.env.GITHUB_SHA,
+            runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,
+            file,sha256:hash(bytes),baseSha256:hash(baseline),size:bytes.length,inputs,
+            diagnosticOnly:true,publicationConfirmed:false,certificationCredit:0,liveTradingAllowed:false
+          },null,2)+'\n');
+          NODE
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Retain recovery copy before protected publication
+        if: steps.stage.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v7-horizon-handoff-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/v7-horizon-handoff/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Open protected data-only PR (never merge automatically)
+        if: steps.stage.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_RUN_ATTEMPT" =~ ^[0-9]+$ ]]
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          branch="data/v7-horizon-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          file=data/v7-horizon-split.json
           git config user.name "fenice-v7-horizon-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          generated_file="$(mktemp)"
-          cp data/v7-horizon-split.json "$generated_file"
-
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git reset --hard origin/main
-            cp "$generated_file" data/v7-horizon-split.json
-            git add data/v7-horizon-split.json
-
-            if git diff --cached --quiet; then
-              echo "No V7 horizon evidence changes to commit"
-              exit 0
-            fi
-
-            git commit -m "data: refresh V7 horizon split evidence"
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-
-            echo "Push race detected, retrying ($attempt/3)"
-            sleep $((attempt * 2))
-          done
-
-          echo "Unable to publish V7 horizon split evidence after retries"
+          git add -- "$file"
+          test "$(git diff --cached --name-only)" = "$file"
+          git commit -m "data: refresh V7 horizon split evidence"
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD)" = "$file"
+          # Unique non-main ref; no force, no rewrite and no branch-protection bypass.
+          git push origin "HEAD:refs/heads/$branch"
+          test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$(git rev-parse HEAD)"
+          echo "V7_HORIZON_EVIDENCE_BRANCH=$branch"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
+            --title "data: V7 horizon split evidence run $GITHUB_RUN_ID" \
+            --body "Research-only snapshot. Base: $GITHUB_SHA. Source run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID (attempt $GITHUB_RUN_ATTEMPT). Verify archived manifest and current inputs. Approve any waiting Actions runs before merging; if checks are not triggered, an authorized maintainer must arrange the required checks for this exact head. Do not merge until required checks and independent review pass. No execution, PAPER certification, or LIVE authority."
+          echo "::notice::V7_HORIZON_CI_APPROVAL_REQUIRED: authorized maintainer must approve any waiting Actions runs or arrange required checks for exact PR head"
+          echo "::error::V7_HORIZON_PROTECTED_PUBLICATION_PENDING: data PR requires independent checks and protected merge"
           exit 1

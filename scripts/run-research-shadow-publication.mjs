@@ -83,6 +83,35 @@ export async function publishScheduledResearchSnapshot({producer,env=process.env
   return {status:result.status,digest:result.digest,producer,marketProof:false,certificationCredit:0,liveTradingAllowed:false};
 }
 
+// Diagnostics must never print exception text, URLs, paths, headers, or credentials.
+const SAFE_DIAGNOSTIC_CODES=new Set([
+  ...['RUN_ID_INVALID','TIMESTAMP_INVALID','SHA_INVALID','RUNNER_CONTEXT_INVALID','EVENT_NOT_ELIGIBLE',
+    'NOT_ENABLED','ACTIONS_TOKEN_REQUIRED','DATA_SIZE_INVALID','DATA_UTF8_INVALID','DATA_JSON_INVALID',
+    'DATA_TIMESTAMP_INVALID','UPSTREAM_SHADOW_UNCONFIRMED','CONSUMPTION_REQUIRED','PUBLICATION_NOT_CONFIRMED',
+    'FILE_INVALID','PRODUCER_INVALID'].map(code=>'RESEARCH_SHADOW_RUNNER_'+code),
+  ...['PRODUCER_INVALID','DIGEST_INVALID','DIAGNOSTIC_KEY_REQUIRED','KEY_INVALID','UTF8_INVALID','JSON_INVALID',
+    'SCOPE_CONFLICT','CONFIG_REQUIRED','CONFIG_ISOLATION_REQUIRED_ENDPOINT_PROTOCOL',
+    'CONFIG_ISOLATION_REQUIRED_ENDPOINT_HOST','CONFIG_ISOLATION_REQUIRED_ENDPOINT_COMPONENTS',
+    'CONFIG_ISOLATION_REQUIRED_BUCKET','CONFIG_ISOLATION_REQUIRED_ACCESS_KEY','CONFIG_ISOLATION_REQUIRED_SECRET_KEY',
+    'CONFIG_ISOLATION_REQUIRED_SHARED_CREDENTIAL','ECONOMIC_LAB_KEY_REQUIRED','REQUEST_INVALID','TRANSPORT_FAILED',
+    'AUTHENTICATOR_REQUIRED','READ_REJECTED','BODY_LIMIT','WRITE_AMBIGUOUS_RELOAD_REQUIRED',
+    'IMMUTABLE_READBACK_MISMATCH','POINTER_INVALID','MANIFEST_MISSING_OR_CORRUPT','MANIFEST_SCOPE_INVALID',
+    'ENTRY_INVALID','OBJECT_MISSING_OR_CORRUPT','FILE_SET_INVALID','ORIGIN_NOT_AUTHENTICATED',
+    'POINTER_READBACK_UNCONFIRMED'].map(code=>'RESEARCH_R2_'+code),
+  ...['ORIGIN_INVALID','UPSTREAM_INVALID','BODY_LIMIT','JSON_INVALID','JSON_SHAPE','FILE_SET_INVALID',
+    'MANIFEST_HASH','MANIFEST_JSON','MANIFEST_MISMATCH','CLOCK_INVALID','CANDIDATE_STALE_OR_FUTURE',
+    'VERSION_INVALID','PRODUCER_MISMATCH','RUN_CONFLICT','NON_MONOTONIC'].map(code=>'RESEARCH_SNAPSHOT_'+code),
+  ...['DIGEST_MISMATCH','ORIGIN_INVALID','UPSTREAM_MISMATCH','STALE_OR_FUTURE','SHAPE_INVALID',
+    'PROOF_INVALID','PROOF_FILE_INVALID','CONSUMPTION_UNCONFIRMED','CONFIG_INCOMPLETE','BUNDLE_SIZE']
+    .map(code=>'RESEARCH_FOUNDATION_INPUT_'+code)
+]);
+export function researchShadowDiagnostic(error){
+  if(typeof error?.message==='string'&&SAFE_DIAGNOSTIC_CODES.has(error.message))return error.message;
+  if(error?.code==='ENOENT')return 'RESEARCH_SHADOW_INPUT_MISSING';
+  if(error?.code==='EACCES'||error?.code==='EPERM')return 'RESEARCH_SHADOW_INPUT_ACCESS_DENIED';
+  return 'RESEARCH_SHADOW_UNCLASSIFIED';
+}
+
 async function boundedRead(url,max){
   const info=await stat(url);
   if(!info.isFile()||info.size>max)fail('FILE_INVALID');
@@ -100,5 +129,5 @@ async function main(){
   console.log(JSON.stringify(result));
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
-  main().catch(()=>{console.error('RESEARCH_SHADOW_RUNNER_FAILED (no publication confirmation)');process.exitCode=1;});
+  main().catch(error=>{console.error('RESEARCH_SHADOW_RUNNER_FAILED (no publication confirmation)');console.error('RESEARCH_SHADOW_DIAGNOSTIC '+researchShadowDiagnostic(error));process.exitCode=1;});
 }

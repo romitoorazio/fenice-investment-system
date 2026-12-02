@@ -130,3 +130,19 @@ test('invalid output without a concrete issue never triggers alternate inference
  const out=await analyzeFreeIntelligenceSlot({env,slot:{provider:'cloudflare',analysisSlot:0},analyze:async()=>{calls++;return {state:'INVALID_MODEL_OUTPUT'};}});
  assert.equal(out.fallbackAttempted,false);assert.equal(calls,1);
 });
+
+
+test('research transport scopes stay mutually exclusive after V7 handoff integration',async()=>{
+ const e={R2_RESEARCH_ENDPOINT:'https://'+('a'.repeat(32))+'.r2.cloudflarestorage.com',R2_RESEARCH_BUCKET_NAME:'fenice-research',
+   R2_RESEARCH_ACCESS_KEY_ID:'fake-research-key',R2_RESEARCH_SECRET_ACCESS_KEY:'fake-research-secret'};
+ const scopes=['allowDiagnosticProbe','economicLabOnly','v7HandoffOnly','freeIntelligenceOnly'];
+ for(let i=0;i<scopes.length;i++)for(let j=i+1;j<scopes.length;j++)
+   assert.throws(()=>createResearchR2Transport(e,{[scopes[i]]:true,[scopes[j]]:true}),/SCOPE_CONFLICT/);
+ const intel=createResearchR2Transport(e,{freeIntelligenceOnly:true});
+ const v7=createResearchR2Transport(e,{v7HandoffOnly:true});
+ const freeKey='free-intelligence/v1/'+('a'.repeat(64))+'.json';
+ await assert.rejects(intel({method:'GET',key:'v7-outcomes/v1/pending.json'}),/FREE_INTELLIGENCE_KEY_REQUIRED/);
+ await assert.rejects(v7({method:'GET',key:freeKey}),/V7_HANDOFF_KEY_REQUIRED/);
+ await assert.rejects(intel({method:'PUT',key:freeKey,body:'{}',condition:{'if-match':'"etag"'}}),/REQUEST_INVALID/);
+ await assert.rejects(intel({method:'PUT',key:freeKey,body:'a'.repeat(32769),condition:{'if-none-match':'*'}}),/REQUEST_INVALID/);
+});
