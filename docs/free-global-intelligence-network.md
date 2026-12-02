@@ -1,22 +1,33 @@
-# FENICE Free Global Intelligence Network — pilot
+# FENICE Free Global Intelligence Network
 
-Refs #585. Research only. The new adapters are not connected to production, the scheduler, the committee or the PAPER ledger. No new dependency or paid fallback. Do not mark this pilot operational until the gates below are met.
+Refs #585. Research only. Tavily discovery and four bounded analysis adapters (Gemini, OpenRouter, Groq and Workers AI). No broker connectivity, orders, portfolio data, execution evidence, paid fallback or certification credit. Ollama deliberately excluded by owner.
 
-## Provider setup (owner)
-- Tavily: https://app.tavily.com/ — free Researcher account, no pay-as-you-go, dedicated API key. Basic search costs one credit, 1,000 free credits/month at review date 2026-12-02 (https://docs.tavily.com/documentation/api-credits).
-- Gemini: https://aistudio.google.com/apikey — separate API project with billing **disabled**, model gemini-3.1-flash-lite, verify actual availability and limits in project before enabling. Consumer subscription does not grant API quota (https://ai.google.dev/gemini-api/docs/pricing).
-- OpenRouter: https://openrouter.ai/settings/keys — free account without purchased credit or auto top-up; free router openrouter/free only. Verify current availability (https://openrouter.ai/collections/free-models/).
+## Provider configuration
+The owner confirmed dedicated free/no-paid-billing accounts. Keep them free; revoke activation on plan changes. Credentials remain GitHub Actions secrets:
+- TAVILY_API_KEY (basic search only; one reported credit required)
+- GEMINI_API_KEY (gemini-3.1-flash-lite)
+- OPENROUTER_API_KEY (openrouter/free; check authenticated free-tier flag before inference, require zero reported cost)
+- GROQ_API_KEY (openai/gpt-oss-20b)
+- CLOUDFLARE_AI_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (@cf/meta/llama-3.1-8b-instruct)
+- Existing R2_RESEARCH_ENDPOINT, R2_RESEARCH_BUCKET_NAME, R2_RESEARCH_ACCESS_KEY_ID and R2_RESEARCH_SECRET_ACCESS_KEY.
 
-Use server-side secrets only; never paste credentials into chat, repo, logs, public dashboard or client environment. Flags FENICE_FREE_INTELLIGENCE_ENABLED, FENICE_TAVILY_FREE_CONFIRMED, FENICE_GEMINI_FREE_CONFIRMED and FENICE_OPENROUTER_FREE_CONFIRMED remain off by default. Keys: TAVILY_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY. Confirmations are owner attestations, not automatic vendor billing verification. Revoke confirmations when a plan or pricing changes. Dedicated free accounts/projects must not have paid fallback; local caps alone do not guarantee zero cost.
+OpenRouter's reported cost-zero test passed. The other free-plan attestations are owner-confirmed, not an independent invoice certification. Free quotas and vendor models can change. Never enable paid fallback. GitHub Actions and storage have their own infrastructure quotas.
 
-## Scope and ceilings
-24 deterministic Tavily slots per UTC day (6 geographic groups times 4 public financial catalyst themes), at most 744 basic requests in a 31-day month. Gemini 10 attempts/day and OpenRouter 20 attempts/day are conservative pilot ceilings, not contractual quotas. Shared account traffic, provider reset windows, service changes and model availability can reduce actual capacity. No retry on ambiguous or failed attempts. Use the existing verified atomic private archive via createResearchObservation; never a process-local map in production. Never use a caller-controlled clock or arbitrary external URLs. All search excerpts and model output are unverified hypotheses, not execution evidence. Verify original filings, issuer identity and publication times before any downstream use. Public news only; never pass account balances, portfolio data, internal prompts or credentials.
+## Scheduling and persistence
+The scheduled workflow runs at minute 17 each UTC hour when enabled. Each day has 24 unique discovery slots (six regions × four themes) and one rotating analysis provider per slot, six analyses per provider/day. The upper bound is 744 scheduled basic Tavily requests in a 31-day month, before independent probes or shared account usage. Existing pilot hard caps: Tavily 24, Gemini 10, OpenRouter 20, Groq 12, Workers AI 6 attempts/day. Durable atomic create/readback claims reserve attempts before vendor access. No retry on ambiguous or failed attempts. Reports and claims live in the independent research-bucket prefix free-intelligence/v1/, not the PAPER ledger, with immutable conditional PUT and byte-identical readback. The workflow logs only fixed states and source counts, not articles, model text or credentials.
 
-## Tests and next steps
-Run node --test scripts/test-free-intelligence-network.mjs (synthetic only; no external calls).
-1. Independent review, existing CI, confirm the archive's atomic create/read-back contract and source licensing.
-2. Build an owner-controlled scheduler using the existing private research archive, separate namespace and per-day slots; store bounded research results privately, with provenance and retention rights. Verify concurrent calls, crash recovery and actual free tier usage. Stop on quota errors; no automatic paid route.
-3. Link verified original-document findings into existing global radar as research candidates only; measure time-to-discovery, accuracy, false positives and forward outcomes before considering committee integration. No change to broker, trading gates or certification.
-4. Evaluate Groq, Cloudflare Workers AI, Ollama and further public filings sources independently after this pilot. Do not introduce subscriptions.
+Reports store source URLs, dates and unverified summaries; no raw vendor snippets. Tavily's retention guidance allows private storage of metadata and derived output, while original publisher rights still apply:
+https://help.tavily.com/articles/1612400809-storing-caching-retaining-output
+https://help.tavily.com/articles/4716869118-attribution-third-party-content-rights
+https://help.tavily.com/articles/5154685404-restricted-uses-ai-functionality
+Do not republish or copy publisher content. AI outputs are research hypotheses, not verified evidence. Require source verification and human oversight before downstream financial use. Never transmit private financial data to the free providers.
 
-This PR is deliberately isolated from ongoing Foundation/R2/GH013 work and must not be interpreted as a release or certification.
+## Deployment and acceptance
+1. Individual authentication and bounded functional probes: five providers passed (runs 46961880329, 46962331988, 46962606627).
+2. Run node --test scripts/test-free-intelligence-network.mjs scripts/test-free-intelligence-cycle.mjs; verify synthetic contracts and actual isolated end-to-end R2 readback.
+3. Independent review, latest-head CI and protected merge. No bypass.
+4. Production remains OFF until repository Actions variables FENICE_FREE_INTELLIGENCE_ENABLED=true and FENICE_FREE_INTELLIGENCE_RETENTION_CONFIRMED=true. The first is also an ongoing owner attestation that every provider remains on a free-only plan. Only main schedule or main manual dispatch can run the enabled production cycle.
+5. Check the first real main scheduled run and report counts, provider quotas and storage. Measure accuracy, freshness, false positives and forward outcomes before exposing verified candidates to the existing global radar. This PR does not yet add dashboard/committee consumption or a broker path.
+6. Disable the first variable immediately if costs, source rights, or security conditions change.
+
+No changes to PAPER execution rules, historical evidence, broker connectivity or certification. Any research report is informational only.
