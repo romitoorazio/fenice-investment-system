@@ -363,3 +363,27 @@ assert.equal(pushed.status,0);
 assert.equal((pushed.stdout.match(/published/g)||[]).length,1);
 assert.doesNotMatch(pushed.stdout,/Push failed, retrying|SLEEP:|LEGACY_MAIN_WRITER_RULESET_BLOCKED/);
 console.log('Foundation shadow eligibility and GH013 fail-fast shell behavior: PASS (offline regression)');
+
+const incidentBytes=3_605_296;
+const paddedJson=(size)=>{
+  const template={generatedAt:origin.generatedAt,padding:''};
+  template.padding='x'.repeat(size-Buffer.byteLength(JSON.stringify(template)));
+  return JSON.stringify(template);
+};
+const incidentSnapshot=paddedJson(incidentBytes);
+assert.equal(Buffer.byteLength(incidentSnapshot),incidentBytes);
+const incidentFiles={...files,'latest-snapshot.json':incidentSnapshot};
+const incidentManifest=buildResearchSnapshot({origin,files:incidentFiles});
+assert.equal(verifyResearchSnapshot({...incidentManifest,files:incidentFiles}).entries[0].size,incidentBytes);
+assert.throws(()=>buildResearchSnapshot({origin,files:{...files,'source-health.json':incidentSnapshot}}),/BODY_LIMIT/);
+assert.throws(()=>buildResearchSnapshot({origin,files:{...files,'latest-snapshot.json':paddedJson(5_000_001)}}),/BODY_LIMIT/);
+assert.throws(()=>buildResearchSnapshot({origin:terminalOrigin,files:{...terminalFiles,'terminal-intelligence.json':incidentSnapshot}}),/BODY_LIMIT/);
+storeObjects.clear();
+const incidentOutcome=await publishScheduledResearchSnapshot({...foundationRunnerArgs,transport:fakeTransport,readData:async name=>
+  name==='latest-snapshot.json'?Buffer.from(incidentSnapshot):foundationRunnerArgs.readData(name)});
+assert.equal(incidentOutcome.status,'SHADOW_PUBLISHED_VERIFIED');
+const incidentReadback=await store.read('foundation');
+assert.equal(incidentReadback.snapshot.files['latest-snapshot.json'],incidentSnapshot);
+assert.equal(incidentOutcome.marketProof,false);
+assert.equal(incidentOutcome.certificationCredit,0);
+console.log('Foundation 3,605,296-byte incident regression: publish and exact readback PASS (synthetic transport)');

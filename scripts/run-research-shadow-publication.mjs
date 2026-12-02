@@ -6,6 +6,8 @@ import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {createResearchRunAuthenticator,createResearchShadowStore} from '../lib/intelligence/research-snapshot-r2-shadow.mjs';
 
+import {researchSnapshotFileMaxBytes} from '../lib/intelligence/research-snapshot-contract.mjs';
+
 const NAMES=Object.freeze({
   foundation:Object.freeze(['latest-snapshot.json','source-health.json','fundamental-research.json']),
   terminal:Object.freeze(['terminal-intelligence.json','terminal-alerts.json','terminal-state.json','investment-committee.json','calibration-analysis.json'])
@@ -42,7 +44,7 @@ export async function publishScheduledResearchSnapshot({producer,env=process.env
   let earliest=Infinity;
   for(const name of NAMES[producer]){
     const bytes=await readData(name);
-    if(!Buffer.isBuffer(bytes)||bytes.length<2||bytes.length>3_000_000)fail('DATA_SIZE_INVALID');
+    if(!Buffer.isBuffer(bytes)||bytes.length<2||bytes.length>researchSnapshotFileMaxBytes(name))fail('DATA_SIZE_INVALID');
     try{files[name]=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);}catch{fail('DATA_UTF8_INVALID');}
     let payload;try{payload=JSON.parse(files[name]);}catch{fail('DATA_JSON_INVALID');}
     const timestamp=payload?.generatedAt;
@@ -125,7 +127,7 @@ async function main(){
   const checkoutSha=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8',cwd:new URL('../',import.meta.url),stdio:['ignore','pipe','ignore']}).trim();
   const eventPayload=producer==='terminal'?JSON.parse(await boundedRead(process.env.GITHUB_EVENT_PATH,1_000_000)):undefined;
   const result=await publishScheduledResearchSnapshot({producer,checkoutSha,eventPayload,
-    readData:name=>boundedRead(new URL('../data/'+name,import.meta.url),3_000_000)});
+    readData:name=>boundedRead(new URL('../data/'+name,import.meta.url),researchSnapshotFileMaxBytes(name))});
   console.log(JSON.stringify(result));
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
