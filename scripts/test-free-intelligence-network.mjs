@@ -76,7 +76,7 @@ test('Groq and Workers AI use bounded named models and no tools',async()=>{
     const result=await analyzeFreeMarketNews({env,provider,evidence,slot:0,archive:archive(),fetchImpl:async(url,opts)=>{
       const body=JSON.parse(opts.body);assert.equal(body.tools,undefined);assert.equal(opts.redirect,'error');
       if(provider==='groq'){assert.equal(url,'https://api.groq.com/openai/v1/chat/completions');assert.equal(body.model,'openai/gpt-oss-20b');assert.equal(body.max_completion_tokens,1024);assert.equal(body.reasoning_effort,'low');assert.equal(body.include_reasoning,false);return reply({choices:[{message:{content:'S1 da verificare'}}]});}
-      assert.match(url,/\/ai\/run\/@cf\/meta\/llama-3\.1-8b-instruct$/);assert.equal(body.max_tokens,256);return reply({success:true,result:{response:'S1 da verificare'}});
+      assert.match(url,/\/ai\/run\/@cf\/meta\/llama-3\.1-8b-instruct$/);assert.equal(body.max_tokens,256);return reply({success:true,result:{response:'S1 da verificare',usage:{completion_tokens:12}}});
     }});
     assert.equal(result.state,'UNVERIFIED_ANALYSIS');assert.equal(result.liveTradingAllowed,false);assert.equal(result.executionEvidence,false);
   }
@@ -104,4 +104,17 @@ test('reasoning-only or truncated completion is never accepted',async()=>{
   const out=await analyzeFreeMarketNews({env,provider:'groq',evidence,slot:0,archive:archive(),fetchImpl:async()=>reply({choices:[choice]})});
   assert.equal(out.state,'INVALID_MODEL_OUTPUT');assert.equal(out.analysis,undefined);
  }
+});
+
+test('word limit and Cloudflare completion usage are enforced',async()=>{
+  for(const [provider,payload,expected] of [
+    ['groq',{choices:[{message:{content:Array(101).fill('parola').join(' ')}}]},'FINAL_TEXT_TOO_LONG'],
+    ['cloudflare',{success:true,result:{response:'S1'}},'FINAL_TEXT_COMPLETION_USAGE_UNCONFIRMED'],
+    ['cloudflare',{success:true,result:{response:'S1',usage:{completion_tokens:256}}},'FINAL_TEXT_TOKEN_LIMIT']
+  ]){
+    const out=await analyzeFreeMarketNews({env,provider,evidence,slot:0,archive:archive(),fetchImpl:async()=>reply(payload)});
+    assert.equal(out.state,'INVALID_MODEL_OUTPUT');assert.equal(out.outputIssue,expected);
+  }
+  const bad=await analyzeFreeMarketNews({env,provider:'cloudflare',evidence,slot:0,archive:archive(),fetchImpl:async()=>reply({success:false})});
+  assert.equal(bad.state,'PROVIDER_UNAVAILABLE');
 });
