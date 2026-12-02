@@ -69,7 +69,7 @@ test('cycle archives research only, does not repeat hourly calls, drops raw snip
     if(url==='https://api.tavily.com/search')return reply({usage:{credits:1},results:[{url:'https://example.com/filing',title:'Public news',content:'RAW_PRIVATE_TEST_MARKER'}]});
     if(url==='https://openrouter.ai/api/v1/key')return reply({data:{is_free_tier:true}});
     if(url.includes('generativelanguage.googleapis.com'))return reply({candidates:[{content:{parts:[{text:'S1 da verificare'}]}}]});
-    if(url.includes('cloudflare.com'))return reply({success:true,result:{response:'S1 da verificare'}});
+    if(url.includes('cloudflare.com'))return reply({success:true,result:{response:'S1 da verificare',usage:{completion_tokens:12}}});
     return reply({usage:{cost:0},choices:[{message:{content:'S1 da verificare'}}]});
   };
   const now=Date.now();const result=await runFreeIntelligenceCycle({env,archive,fetchImpl,now});
@@ -118,9 +118,15 @@ test('all primary providers have distinct fallback reservations within the daily
   assert.ok(alternate.slot>=6&&alternate.slot<limits[alternate.provider]);
   const key=alternate.provider+':'+alternate.slot;assert.ok(!seen.has(key));seen.add(key);
   const calls=[];
-  const out=await analyzeFreeIntelligenceSlot({env,slot:{provider,analysisSlot:slot},analyze:async args=>{calls.push([args.provider,args.slot]);return {state:calls.length===1?'INVALID_MODEL_OUTPUT':'UNVERIFIED_ANALYSIS'};}});
+  const out=await analyzeFreeIntelligenceSlot({env,slot:{provider,analysisSlot:slot},analyze:async args=>{calls.push([args.provider,args.slot]);return calls.length===1?{state:'INVALID_MODEL_OUTPUT',outputIssue:'FINAL_TEXT_EMPTY'}:{state:'UNVERIFIED_ANALYSIS'};}});
   assert.equal(out.final.state,'UNVERIFIED_ANALYSIS');assert.equal(out.provider,alternate.provider);assert.equal(calls.length,2);
   assert.deepEqual(calls[1],[alternate.provider,alternate.slot]);
  }
  assert.equal(seen.size,24);
+});
+
+test('invalid output without a concrete issue never triggers alternate inference',async()=>{
+ let calls=0;
+ const out=await analyzeFreeIntelligenceSlot({env,slot:{provider:'cloudflare',analysisSlot:0},analyze:async()=>{calls++;return {state:'INVALID_MODEL_OUTPUT'};}});
+ assert.equal(out.fallbackAttempted,false);assert.equal(calls,1);
 });
