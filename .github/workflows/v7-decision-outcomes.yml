@@ -11,6 +11,9 @@ on:
       - "scripts/run-decision-outcomes.mjs"
       - "scripts/test-decision-outcomes.mjs"
       - "scripts/test-decision-edge-research.mjs"
+      - "scripts/v7-outcome-handoff-r2.mjs"
+      - "scripts/test-v7-outcome-handoff-r2.mjs"
+      - "lib/intelligence/research-snapshot-r2-shadow.mjs"
       - ".github/workflows/v7-decision-outcomes.yml"
   schedule:
     # Observe V7 once per weekday while the US cash session is open.
@@ -26,6 +29,9 @@ on:
       - "scripts/run-decision-outcomes.mjs"
       - "scripts/test-decision-outcomes.mjs"
       - "scripts/test-decision-edge-research.mjs"
+      - "scripts/v7-outcome-handoff-r2.mjs"
+      - "scripts/test-v7-outcome-handoff-r2.mjs"
+      - "lib/intelligence/research-snapshot-r2-shadow.mjs"
       - ".github/workflows/v7-decision-outcomes.yml"
 
 permissions:
@@ -53,6 +59,9 @@ jobs:
 
       - name: Test strictly aligned benchmark and cost diagnostics
         run: node scripts/test-decision-edge-research.mjs
+
+      - name: Test durable V7 handoff without credentials
+        run: node scripts/test-v7-outcome-handoff-r2.mjs
 
       - name: Dry-run outcome collection
         run: node scripts/run-decision-outcomes.mjs
@@ -96,18 +105,30 @@ jobs:
       - name: Checkout main
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
           node-version: 24
 
+      - name: Recover pending V7 evidence before collecting
+        id: pending
+        env:
+          R2_RESEARCH_ENDPOINT: ${{ secrets.R2_RESEARCH_ENDPOINT }}
+          R2_RESEARCH_BUCKET_NAME: ${{ secrets.R2_RESEARCH_BUCKET_NAME }}
+          R2_RESEARCH_ACCESS_KEY_ID: ${{ secrets.R2_RESEARCH_ACCESS_KEY_ID }}
+          R2_RESEARCH_SECRET_ACCESS_KEY: ${{ secrets.R2_RESEARCH_SECRET_ACCESS_KEY }}
+        run: node scripts/v7-outcome-handoff-r2.mjs prepare "$RUNNER_TEMP/v7-outcome-handoff"
+
       - name: Build isolated V7 decision outcome evidence
+        if: steps.pending.outputs.pending == 'false'
         run: node scripts/run-decision-outcomes.mjs
 
       - name: Validate generated evidence
+        if: steps.pending.outputs.pending == 'false'
         run: |
           node - <<'NODE'
           const fs = require('fs');
@@ -127,6 +148,7 @@ jobs:
       # Preserve only the same research outputs previously intended for main.
       # This is a review handoff, not a publication or an authoritative ledger update.
       - name: Stage validated V7 outcome evidence for protected handoff
+        if: steps.pending.outputs.pending == 'false'
         id: handoff
         shell: bash
         run: |
@@ -180,8 +202,17 @@ jobs:
           NODE
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
-      - name: Archive exact V7 evidence for independent review
+      - name: Persist new V7 evidence before temporary artifact upload
         if: steps.handoff.outputs.changed == 'true'
+        env:
+          R2_RESEARCH_ENDPOINT: ${{ secrets.R2_RESEARCH_ENDPOINT }}
+          R2_RESEARCH_BUCKET_NAME: ${{ secrets.R2_RESEARCH_BUCKET_NAME }}
+          R2_RESEARCH_ACCESS_KEY_ID: ${{ secrets.R2_RESEARCH_ACCESS_KEY_ID }}
+          R2_RESEARCH_SECRET_ACCESS_KEY: ${{ secrets.R2_RESEARCH_SECRET_ACCESS_KEY }}
+        run: node scripts/v7-outcome-handoff-r2.mjs persist "$RUNNER_TEMP/v7-outcome-handoff"
+
+      - name: Archive exact V7 evidence for independent review
+        if: steps.pending.outputs.pending == 'true' || steps.handoff.outputs.changed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: v7-outcome-handoff-${{ github.run_id }}-${{ github.run_attempt }}
@@ -190,7 +221,7 @@ jobs:
           retention-days: 7
 
       - name: Require protected V7 publication before reporting success
-        if: steps.handoff.outputs.changed == 'true'
+        if: steps.pending.outputs.pending == 'true' || steps.handoff.outputs.changed == 'true'
         run: |
           echo "::error::V7_OUTCOME_PROTECTED_HANDOFF_PENDING: evidence archived; verify manifest and base dataset before reviewed PR or durable store publication"
           exit 1
