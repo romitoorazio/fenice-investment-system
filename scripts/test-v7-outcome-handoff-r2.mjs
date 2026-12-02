@@ -74,5 +74,6 @@ for(const code of ["V7_DURABLE_HANDOFF_MANIFEST_INVALID","V7_DURABLE_HANDOFF_INT
 for(const message of ['https://private.example/path?secret=synthetic','V7_DURABLE_HANDOFF_MAIN_STALE synthetic-token','RESEARCH_R2_TRANSPORT_FAILED: secret','unexpected error'])assert.equal(safeHandoffDiagnostic(Error(message)),'V7_DURABLE_HANDOFF_UNCLASSIFIED');
 assert.equal(safeHandoffDiagnostic(Object.assign(Error('secret path'),{code:'ENOENT'})),'V7_DURABLE_HANDOFF_FILE_MISSING');
 assert.equal(safeHandoffDiagnostic(Object.assign(Error('secret path'),{code:'EACCES'})),'V7_DURABLE_HANDOFF_FILE_PERMISSION');
+assert.equal(safeHandoffDiagnostic(Object.assign(Error('secret path'),{code:'EPERM'})),'V7_DURABLE_HANDOFF_FILE_PERMISSION');
 assert.equal(safeHandoffDiagnostic({message:'V7_DURABLE_HANDOFF_MAIN_STALE'}),'V7_DURABLE_HANDOFF_UNCLASSIFIED');
 console.log('V7 sanitized failure diagnostics regression: PASS');
