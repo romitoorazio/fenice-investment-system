@@ -33,7 +33,7 @@ jobs:
               const result=await send({method:'GET',key:'free-intelligence/v1/'+hash+'.json'});
               if(result.status!==200)throw Error('READBACK_FAILED');
               const p=JSON.parse(result.body.toString('utf8'));
-              if(p.kind!=='FREE_INTEL_REPORT'||p.day!=='2026-12-02'||p.hour!==hour||p.researchOnly!==true||p.executionEvidence!==false||p.brokerOrderAllowed!==false||p.analysisState!=='INVALID_MODEL_OUTPUT')throw Error('REPORT_SCOPE_INVALID');
+              if(p.kind!=='FREE_INTEL_REPORT'||p.day!=='2026-12-02'||p.hour!==hour||p.researchOnly!==true||p.executionEvidence!==false||p.brokerOrderAllowed!==false||p.liveTradingAllowed!==false||p.brokerConnectivityAllowed!==false||p.analysisState!=='INVALID_MODEL_OUTPUT')throw Error('REPORT_SCOPE_INVALID');
               console.log('ARCHIVED_HOUR_'+hour+'_OUTPUT_ISSUE: '+(allowed.has(p.primaryOutputIssue)?p.primaryOutputIssue:'NOT_RECORDED'));
             }
             console.log('READ_ONLY_DIAGNOSTICS_OK_NO_PROVIDER_CALLS');
