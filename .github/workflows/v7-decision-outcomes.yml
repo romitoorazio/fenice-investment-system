@@ -117,6 +117,7 @@ jobs:
       - name: Recover pending V7 evidence before collecting
         id: pending
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           R2_RESEARCH_ENDPOINT: ${{ secrets.R2_RESEARCH_ENDPOINT }}
           R2_RESEARCH_BUCKET_NAME: ${{ secrets.R2_RESEARCH_BUCKET_NAME }}
           R2_RESEARCH_ACCESS_KEY_ID: ${{ secrets.R2_RESEARCH_ACCESS_KEY_ID }}
@@ -203,8 +204,10 @@ jobs:
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Persist new V7 evidence before temporary artifact upload
+        id: persist
         if: steps.handoff.outputs.changed == 'true'
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           R2_RESEARCH_ENDPOINT: ${{ secrets.R2_RESEARCH_ENDPOINT }}
           R2_RESEARCH_BUCKET_NAME: ${{ secrets.R2_RESEARCH_BUCKET_NAME }}
           R2_RESEARCH_ACCESS_KEY_ID: ${{ secrets.R2_RESEARCH_ACCESS_KEY_ID }}
@@ -212,7 +215,8 @@ jobs:
         run: node scripts/v7-outcome-handoff-r2.mjs persist "$RUNNER_TEMP/v7-outcome-handoff"
 
       - name: Archive exact V7 evidence for independent review
-        if: steps.pending.outputs.pending == 'true' || steps.handoff.outputs.changed == 'true'
+        # Preserve a validated recovery copy even if durable write fails; job stays failed.
+        if: ${{ !cancelled() && (steps.pending.outputs.pending == 'true' || steps.handoff.outputs.changed == 'true') }}
         uses: actions/upload-artifact@v4
         with:
           name: v7-outcome-handoff-${{ github.run_id }}-${{ github.run_attempt }}

@@ -66,12 +66,31 @@ export function createHandoffStore(transport){
     }
   };
 }
+// Reject queued/re-run attempts based on an obsolete protected main.
+export async function assertCurrentMain({checkout,token,fetchImpl=globalThis.fetch}={}){
+  if(typeof checkout!=='string'||! /^[a-f0-9]{40}$/.test(checkout)||
+    typeof token!=='string'||!token.trim())fail('MAIN_AUTH_REQUIRED');
+  let res;
+  try{
+    res=await fetchImpl('https://api.github.com/repos/romitoorazio/fenice-investment-system/git/ref/heads/main',{
+      headers:{authorization:'Bearer '+token,accept:'application/vnd.github+json','x-github-api-version':'2022-11-28'},
+      redirect:'error',signal:AbortSignal.timeout(8000)});
+    if(!res.ok)fail('MAIN_READ_FAILED');
+    const ref=await res.json();
+    if(ref?.ref!=='refs/heads/main'||ref.object?.type!=='commit'||ref.object?.sha!==checkout)fail('MAIN_STALE');
+  }catch(e){
+    if(['V7_DURABLE_HANDOFF_MAIN_READ_FAILED','V7_DURABLE_HANDOFF_MAIN_STALE'].includes(e?.message))throw e;
+    fail('MAIN_READ_FAILED');
+  }
+}
+
 async function main(){
   const env=process.env,mode=process.argv[2],archive=process.argv[3];
   const checkout=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
   if(env.GITHUB_REPOSITORY!=='romitoorazio/fenice-investment-system'||env.GITHUB_REF!=='refs/heads/main'||
     checkout!==env.GITHUB_SHA||!['schedule','push','workflow_dispatch'].includes(env.GITHUB_EVENT_NAME)||
     !archive||!['prepare','persist'].includes(mode))fail('CONTEXT_INVALID');
+  await assertCurrentMain({checkout,token:env.GITHUB_TOKEN});
   const store=createHandoffStore(createResearchR2Transport(env,{v7HandoffOnly:true}));
   if(mode==='prepare'){
     const baseline=Object.fromEntries(await Promise.all(FILES.map(async n=>[n,hash(await readFile(join('data',n)))])));
@@ -88,6 +107,7 @@ async function main(){
     if(manifest.baseCommit!==checkout||manifest.runId!==env.GITHUB_RUN_ID||manifest.runAttempt!==env.GITHUB_RUN_ATTEMPT||
       manifest.event!==env.GITHUB_EVENT_NAME)fail('ORIGIN_INVALID');
     const files=Object.fromEntries(await Promise.all(FILES.map(async n=>[n,await readFile(join(archive,n),'utf8')])));
+    await assertCurrentMain({checkout,token:env.GITHUB_TOKEN});
     console.log(await store.persist({version:1,manifest,files}));
   }
 }

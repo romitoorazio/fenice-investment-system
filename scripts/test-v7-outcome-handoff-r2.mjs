@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createHandoffStore,KEY,FILES} from './v7-outcome-handoff-r2.mjs';
+import {createHandoffStore,KEY,FILES,assertCurrentMain} from './v7-outcome-handoff-r2.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const isolation={modifiesV6DecisionLedger:false,executionEligible:false,paperCertificationEligible:false,brokerSubmissionAllowed:false,liveTradingAllowed:false};
 const base=Object.fromEntries(FILES.map(n=>[n,hash('baseline '+n)]));
@@ -35,3 +35,12 @@ assert.deepEqual(await store.pending(published),second);
 const bad=structuredClone(second);bad.files[FILES[1]]+=' ';
 await assert.rejects(store.persist(bad),/INTEGRITY_INVALID/);
 console.log('V7 durable handoff tests PASS: pending re-export, no overwrite, published advance, CAS conflict, integrity');
+
+const checkout='a'.repeat(40), token='synthetic-token';
+const current=async(url,options)=>{assert.equal(url,'https://api.github.com/repos/romitoorazio/fenice-investment-system/git/ref/heads/main');assert.equal(options.redirect,'error');return {ok:true,json:async()=>({ref:'refs/heads/main',object:{type:'commit',sha:checkout}})};};
+await assertCurrentMain({checkout,token,fetchImpl:current});
+await assert.rejects(assertCurrentMain({checkout:'b'.repeat(40),token,fetchImpl:current}),/MAIN_STALE/);
+await assert.rejects(assertCurrentMain({checkout,token:'',fetchImpl:current}),/MAIN_AUTH_REQUIRED/);
+await assert.rejects(assertCurrentMain({checkout,token,fetchImpl:async()=>({ok:false})}),/MAIN_READ_FAILED/);
+await assert.rejects(assertCurrentMain({checkout,token,fetchImpl:async()=>{throw Error('network');}}),/MAIN_READ_FAILED/);
+console.log('V7 protected main freshness tests PASS');
