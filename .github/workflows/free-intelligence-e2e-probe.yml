@@ -28,6 +28,16 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - name: Require current feature head before any provider calls
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/feature/free-global-intelligence-network" --jq '.object.sha')"
+          if [[ "$actual" != "$GITHUB_SHA" ]]; then
+            echo 'E2E_STALE_HEAD'; exit 1
+          fi
       - name: One research slot and immutable R2 readback
         env:
           FENICE_FREE_INTELLIGENCE_ENABLED: 'true'
