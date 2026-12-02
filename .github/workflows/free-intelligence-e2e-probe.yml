@@ -9,7 +9,7 @@ permissions:
   contents: read
 concurrency:
   group: fenice-free-intelligence-e2e-probe
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   contracts:
     runs-on: ubuntu-latest
@@ -40,6 +40,7 @@ jobs:
           fi
       - name: One research slot and immutable R2 readback
         env:
+          GH_TOKEN: ${{ github.token }}
           FENICE_FREE_INTELLIGENCE_ENABLED: 'true'
           FENICE_FREE_INTELLIGENCE_RETENTION_CONFIRMED: 'true'
           FENICE_GEMINI_FREE_CONFIRMED: 'true'
@@ -60,11 +61,24 @@ jobs:
         run: |
           node --input-type=module <<'JS'
           import {createFreeIntelligenceR2Archive} from './lib/ai/fenice-free-intelligence-r2.mjs';
-          import {runFreeIntelligenceCycle} from './lib/ai/fenice-free-intelligence-cycle.mjs';
+          import {runFreeIntelligenceCycle,bindFreeIntelligenceProbe} from './lib/ai/fenice-free-intelligence-cycle.mjs';
           try {
             // A premature attempt cannot consume a slot; R2 claims prevent any duplicate inference on a rerun.
-            if(Date.now()<Date.parse('2026-12-02T22:00:00Z')){console.log('E2E_FRESH_SLOT_NOT_AVAILABLE');process.exit(1);}
-            const result=await runFreeIntelligenceCycle({env:process.env,archive:createFreeIntelligenceR2Archive()});
+            if(Date.now()<Date.parse('2026-12-02T23:00:00Z')){console.log('E2E_FRESH_SLOT_NOT_AVAILABLE');process.exit(1);}
+            const expectedSha=process.env.GITHUB_SHA;
+            const readHead=async()=>{
+              const res=await fetch('https://api.github.com/repos/romitoorazio/fenice-investment-system/git/ref/heads/feature/free-global-intelligence-network',{
+                headers:{authorization:'Bearer '+process.env.GH_TOKEN,accept:'application/vnd.github+json','x-github-api-version':'2022-11-28'},
+                redirect:'error',signal:AbortSignal.timeout(8000)});
+              if(!res.ok)throw Error('E2E_HEAD_READ_FAILED');
+              const ref=await res.json();
+              return ref?.ref==='refs/heads/feature/free-global-intelligence-network'&&ref.object?.type==='commit'?ref.object.sha:null;
+            };
+            const probe=bindFreeIntelligenceProbe({archive:createFreeIntelligenceR2Archive(),expectedSha,readHead});
+            await probe.assertCurrent();
+            const result=await runFreeIntelligenceCycle({env:process.env,archive:probe.archive,fetchImpl:probe.fetchImpl});
+            await probe.assertCurrent();
+            console.log('E2E_SOURCE_COMMIT: '+expectedSha);
             console.log('E2E_STATE: '+result.state);
             if(result.state==='RESEARCH_REPORT_ARCHIVED'){
               console.log('E2E_REGION: '+result.region);

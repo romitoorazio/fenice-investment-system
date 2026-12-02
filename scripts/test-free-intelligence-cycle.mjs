@@ -3,7 +3,7 @@ mock.timers.enable({apis:['Date'],now:Date.UTC(2026,11,2,12)});
 import assert from 'node:assert/strict';
 import {searchFreeMarketNews} from '../lib/ai/fenice-free-intelligence-network.mjs';
 import {createHash} from 'node:crypto';
-import {freeIntelligenceHour,runFreeIntelligenceCycle,analyzeFreeIntelligenceSlot} from '../lib/ai/fenice-free-intelligence-cycle.mjs';
+import {freeIntelligenceHour,runFreeIntelligenceCycle,analyzeFreeIntelligenceSlot,bindFreeIntelligenceProbe} from '../lib/ai/fenice-free-intelligence-cycle.mjs';
 import {createFreeIntelligenceR2Archive} from '../lib/ai/fenice-free-intelligence-r2.mjs';
 import {createResearchR2Transport} from '../lib/intelligence/research-snapshot-r2-shadow.mjs';
 
@@ -145,4 +145,29 @@ test('research transport scopes stay mutually exclusive after V7 handoff integra
  await assert.rejects(v7({method:'GET',key:freeKey}),/V7_HANDOFF_KEY_REQUIRED/);
  await assert.rejects(intel({method:'PUT',key:freeKey,body:'{}',condition:{'if-match':'"etag"'}}),/REQUEST_INVALID/);
  await assert.rejects(intel({method:'PUT',key:freeKey,body:'a'.repeat(32769),condition:{'if-none-match':'*'}}),/REQUEST_INVALID/);
+});
+
+test('isolated probe binds immutable slot body to checkout SHA, not the quota key',async()=>{
+ const {archive,values}=memory(),expectedSha='a'.repeat(40);
+ let current=expectedSha,calls=0;
+ const probe=bindFreeIntelligenceProbe({archive,expectedSha,readHead:async()=>current,fetchImpl:async()=>{calls++;return reply({});}});
+ const provider='tavily',day='2026-12-02',slot=0,hash=sha('fenice-free-intel-v1:'+provider+':'+day+':'+slot);
+ const body=JSON.stringify({kind:'FREE_INTEL_ATTEMPT',provider,day,slot,...scope});
+ assert.deepEqual(await probe.archive.createResearchObservation({hash,body}),{created:true,verified:true});
+ assert.equal(JSON.parse([...values.values()][0].toString()).sourceCommit,expectedSha);
+ current='b'.repeat(40);
+ await assert.rejects(probe.fetchImpl('https://example.invalid'),/E2E_STALE_HEAD/);
+ await assert.rejects(probe.archive.createResearchObservation({hash,body}),/E2E_STALE_HEAD/);
+ const other=bindFreeIntelligenceProbe({archive,expectedSha:current,readHead:async()=>current});
+ await assert.rejects(other.archive.createResearchObservation({hash,body}),/ARCHIVE_READBACK/);
+ assert.equal(values.size,1);assert.equal(calls,0);
+});
+test('probe detects branch advance during R2 reservation before provider dispatch',async()=>{
+ const {archive}=memory(),expectedSha='a'.repeat(40);
+ let reads=0,calls=0;
+ const probe=bindFreeIntelligenceProbe({archive,expectedSha,readHead:async()=>++reads===1?expectedSha:'b'.repeat(40),fetchImpl:async()=>{calls++;}});
+ const day='2026-12-02',provider='tavily',slot=0;
+ await assert.rejects(probe.archive.createResearchObservation({hash:sha('fenice-free-intel-v1:'+provider+':'+day+':'+slot),body:JSON.stringify({kind:'FREE_INTEL_ATTEMPT',provider,day,slot,...scope})}),/E2E_STALE_HEAD/);
+ await assert.rejects(probe.fetchImpl('https://example.invalid'),/E2E_STALE_HEAD/);
+ assert.equal(calls,0);
 });
