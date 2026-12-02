@@ -1,0 +1,71 @@
+name: Fenice Free Intelligence Pilot Check
+on:
+  push:
+    branches:
+      - feature/free-global-intelligence-network
+    paths:
+      - .github/workflows/free-intelligence-pilot-check.yml
+permissions:
+  contents: read
+concurrency:
+  group: free-intelligence-pilot-check
+  cancel-in-progress: false
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test scripts/test-free-intelligence-network.mjs
+  authenticated-metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check credentials and provider metadata (no inference or search)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CLOUDFLARE_AI_API_TOKEN: ${{ secrets.CLOUDFLARE_AI_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          const e=process.env;
+          const bearer=k=>({Authorization:'Bearer '+k});
+          const checks=[
+            ['GEMINI',e.GEMINI_API_KEY,'https://generativelanguage.googleapis.com/v1beta/models',{'x-goog-api-key':e.GEMINI_API_KEY},p=>Array.isArray(p?.models)&&p.models.length>0],
+            ['TAVILY',e.TAVILY_API_KEY,'https://api.tavily.com/usage',bearer(e.TAVILY_API_KEY),p=>!!p?.account&&!!p?.key],
+            ['OPENROUTER',e.OPENROUTER_API_KEY,'https://openrouter.ai/api/v1/key',bearer(e.OPENROUTER_API_KEY),p=>!!p?.data&&typeof p.data==='object'],
+            ['GROQ',e.GROQ_API_KEY,'https://api.groq.com/openai/v1/models',bearer(e.GROQ_API_KEY),p=>Array.isArray(p?.data)&&p.data.length>0],
+            ['CLOUDFLARE',e.CLOUDFLARE_AI_API_TOKEN&&/^[a-f0-9]{32}$/i.test(e.CLOUDFLARE_ACCOUNT_ID??''),
+              'https://api.cloudflare.com/client/v4/accounts/'+encodeURIComponent(e.CLOUDFLARE_ACCOUNT_ID??'')+'/ai/models/search',
+              bearer(e.CLOUDFLARE_AI_API_TOKEN),p=>p?.success===true&&Array.isArray(p?.result)&&p.result.length>0],
+          ];
+          let passed=0;
+          for(const [name,configured,url,headers,valid] of checks){
+            if(!configured){console.log(name+': MISSING_OR_INVALID_CONFIGURATION');continue;}
+            try{
+              const response=await fetch(url,{headers,redirect:'error',signal:AbortSignal.timeout(15000)});
+              if(!response.ok){console.log(name+': HTTP_'+response.status);continue;}
+              const payload=await response.json();
+              if(!valid(payload)){console.log(name+': INVALID_RESPONSE');continue;}
+              passed++;
+              console.log(name+': AUTHENTICATED_METADATA_OK');
+              if(name==='GEMINI'){
+                const found=payload.models.some(m=>m.name==='models/gemini-3.1-flash-lite'&&m.supportedGenerationMethods?.includes('generateContent'));
+                console.log('GEMINI_PILOT_MODEL_FIRST_PAGE: '+(found?'PRESENT':'NOT_CONFIRMED'));
+              }
+              if(name==='OPENROUTER'){
+                console.log('OPENROUTER_FREE_KEY_FLAG: '+(payload.data.is_free_tier===true?'TRUE':payload.data.is_free_tier===false?'FALSE':'UNKNOWN'));
+              }
+            }catch{console.log(name+': NETWORK_OR_RESPONSE_ERROR');}
+          }
+          console.log('AUTHENTICATED_METADATA_CHECKS: '+passed+'/5');
+          console.log('INFERENCE_AND_SEARCH: NOT_TESTED');
+          console.log('BILLING_AND_QUOTAS: NOT_CERTIFIED');
+          if(passed!==checks.length)process.exitCode=1;
+          JS
