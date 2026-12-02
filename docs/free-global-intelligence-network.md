@@ -31,3 +31,6 @@ Do not republish or copy publisher content. AI outputs are research hypotheses, 
 6. Disable the first variable immediately if costs, source rights, or security conditions change.
 
 No changes to PAPER execution rules, historical evidence, broker connectivity or certification. Any research report is informational only.
+
+## OpenRouter invalid-output recovery
+The real end-to-end run 46963975670 archived five source references and an invalid OpenRouter analysis state; it failed overall. Do not overwrite that immutable report or repeat its consumed slot. When OpenRouter returns INVALID_MODEL_OUTPUT after a verified zero-cost response, the cycle may use exactly one Groq analysis with the same discovery evidence and a separately reserved slot (6–11, distinct from primary 0–5). No fallback for network, quota, billing or reservation errors. Up to six extra analyses per UTC day (30 total including 24 primary attempts); no extra search credit. Record primary state, sanitized output issue, fallback attempt and final provider separately. Validate on a fresh eligible slot; prior failed evidence remains unchanged.
