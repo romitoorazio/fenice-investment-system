@@ -1,0 +1,76 @@
+name: Fenice V7 isolated handoff recovery 46984712068
+on:
+  push:
+    branches:
+      - feature/v7-handoff-recover-46984712068
+    paths:
+      - .github/workflows/v7-handoff-recovery-46984712068.yml
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: fenice-v7-recover-46984712068
+  cancel-in-progress: false
+jobs:
+  recover:
+    if: github.repository == 'romitoorazio/fenice-investment-system' && github.ref == 'refs/heads/feature/v7-handoff-recover-46984712068' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 3b598be840b3f0167d67f7a369c124d2ee8ba07e
+          fetch-depth: 0
+      - name: Recover reviewed archive to a unique protected-publication branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="3b598be840b3f0167d67f7a369c124d2ee8ba07e"
+          original="e5b54479528b540edd450fefebcea7d3d461fd22"
+          branch="data/v7-outcome-recovery-46984712068-1"
+          test "$(git rev-parse HEAD)" = "$base"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$base"
+          test -z "$(git ls-remote origin "refs/heads/$branch")"
+          archive="$(mktemp -d)"
+          gh run download 46984712068 --repo "$GITHUB_REPOSITORY" --name v7-outcome-handoff-46984712068-1 --dir "$archive"
+          node --input-type=module - "$archive" <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import {createHash} from 'node:crypto';
+          import {execFileSync} from 'node:child_process';
+          const dir=process.argv[2],hash=b=>createHash('sha256').update(b).digest('hex');
+          const names=['v7-decision-outcomes.json','v7-decision-outcomes-ledger.json'];
+          const expected=['600585c478eac55f3585fa884877dac13c8a3c41cbdba286ece5c76cdf623d1c','8635cfa8b0a52aa2bb8c47e0650e5c06336512f9dd05097fc2b2e0b591d5d6bb'];
+          const baseline=['1034deb70fc1a8cc4adb90a39ab448ba8e293ae1f19bc002efb82827c40ad717','af93aaed3969e0faf445127c0b76ff36e1268c006474f882a62633d01c230f08'];
+          const all=fs.readdirSync(dir).sort();
+          if(JSON.stringify(all)!==JSON.stringify([...names,'manifest.json'].sort()))throw Error('UNEXPECTED_ARCHIVE_CONTENTS');
+          const manifest=fs.readFileSync(path.join(dir,'manifest.json'));
+          if(hash(manifest)!=='3be95aceb096fc9647a139ed05a0229fcf1592994707d12c49fd9640f9985721')throw Error('MANIFEST_DIGEST_MISMATCH');
+          const m=JSON.parse(manifest);
+          if(m.version!==1||m.kind!=='V7_RESEARCH_PROTECTED_HANDOFF'||m.baseCommit!=='e5b54479528b540edd450fefebcea7d3d461fd22'||m.runId!=='46984712068'||m.runAttempt!=='1'||m.event!=='push'||m.researchOnly!==true||m.publicationConfirmed!==false||m.certificationCredit!==0||m.liveTradingAllowed!==false||m.files.length!==2)throw Error('UNSAFE_MANIFEST');
+          const docs=names.map((name,i)=>{
+            const b=fs.readFileSync(path.join(dir,name)),entry=m.files[i];
+            if(entry.name!==name||entry.sha256!==expected[i]||hash(b)!==expected[i]||entry.size!==b.length||entry.baseSha256!==baseline[i])throw Error('ARCHIVE_INTEGRITY');
+            if(hash(fs.readFileSync('data/'+name))!==baseline[i]||hash(execFileSync('git',['show',m.baseCommit+':data/'+name],{maxBuffer:64*1024*1024}))!==baseline[i])throw Error('BASELINE_MISMATCH');
+            const j=JSON.parse(b);
+            if(['modifiesV6DecisionLedger','executionEligible','paperCertificationEligible','brokerSubmissionAllowed','liveTradingAllowed'].some(k=>j.isolation?.[k]!==false))throw Error('UNSAFE_ISOLATION');
+            return {name,b,j};
+          });
+          const [report,ledger]=docs.map(x=>x.j);
+          if(report.ledgerRecordCount!==712||ledger.recordCount!==712||ledger.records?.length!==712||report.methodology?.feedsV6CalibrationPolicy!==false||report.researchEdge?.hasVerifiedProfit!==false||report.researchEdge?.isolation?.researchOnly!==true||['feedsV6CalibrationPolicy','modifiesPaperEvidence','changesCommitteeDecisions','executionEligible','paperCertificationEligible','brokerSubmissionAllowed','liveTradingAllowed'].some(k=>report.researchEdge?.isolation?.[k]!==false))throw Error('UNSAFE_RESEARCH_REPORT');
+          for(const d of docs)fs.writeFileSync('data/'+d.name,d.b);
+          console.log('V7_RECOVERY_VERIFIED: 2 files, 712 research records, original and current baseline match');
+          NODE
+          git config user.name "fenice-v7-recovery-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- data/v7-decision-outcomes.json data/v7-decision-outcomes-ledger.json
+          test "$(git diff --cached --name-only)" = "$(printf '%s\n' data/v7-decision-outcomes-ledger.json data/v7-decision-outcomes.json)"
+          git commit -m "data: publish recovered V7 research handoff 46984712068"
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD)" = "$(printf '%s\n' data/v7-decision-outcomes-ledger.json data/v7-decision-outcomes.json)"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$base"
+          git push origin "HEAD:refs/heads/$branch"
+          test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$(git rev-parse HEAD)"
+          echo "V7_RECOVERY_BRANCH_READY=$branch"
+          echo "Protected review and merge still required; no certification credit."
