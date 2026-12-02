@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {createEconomicLabStore,createPrivateEconomicLabStore,evaluateEconomicLabLedger,replayEconomicLab} from '../lib/intelligence/economic-lab-event-store.mjs';
 import {createResearchR2Transport} from '../lib/intelligence/research-snapshot-r2-shadow.mjs';
 const date=m=>new Date(Date.UTC(2026,11,2,9,m)).toISOString();
@@ -54,6 +55,15 @@ assert.equal(result.marketProof,false);
 assert.throws(()=>replayEconomicLab([...recovered.events,recovered.events[1]]),/SEQUENCE_INVALID/);
 const good=current;current=good.replace('110','111');
 await assert.rejects(make().read(),/CORRUPT/);
+current=good;
+// An attacker can recompute the unkeyed envelope digest; authentication must still fail.
+const forged=JSON.parse(good);
+forged.events[0].evidenceDigest=otherEvidence;
+forged.digest=createHash('sha256').update(JSON.stringify(forged.events)).digest('hex');
+current=JSON.stringify(forged);
+await assert.rejects(make().read(),/UNAUTHENTICATED/);
+await assert.rejects(make().append(outcome),/UNAUTHENTICATED/);
+assert.equal(writes,2);
 current=good;
 assert.deepEqual(evaluateEconomicLabLedger((await make().read()).events),result);
 console.log('PASS economic research ledger: recovery, CAS, idempotency, timestamps, isolation, costs (synthetic transport only)');
