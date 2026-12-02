@@ -11,6 +11,9 @@ on:
       - "scripts/run-decision-outcomes.mjs"
       - "scripts/test-decision-outcomes.mjs"
       - "scripts/test-decision-edge-research.mjs"
+      - "scripts/v7-outcome-handoff-r2.mjs"
+      - "scripts/test-v7-outcome-handoff-r2.mjs"
+      - "lib/intelligence/research-snapshot-r2-shadow.mjs"
       - ".github/workflows/v7-decision-outcomes.yml"
   schedule:
     # Observe V7 once per weekday while the US cash session is open.
@@ -26,10 +29,13 @@ on:
       - "scripts/run-decision-outcomes.mjs"
       - "scripts/test-decision-outcomes.mjs"
       - "scripts/test-decision-edge-research.mjs"
+      - "scripts/v7-outcome-handoff-r2.mjs"
+      - "scripts/test-v7-outcome-handoff-r2.mjs"
+      - "lib/intelligence/research-snapshot-r2-shadow.mjs"
       - ".github/workflows/v7-decision-outcomes.yml"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: fenice-v7-decision-outcomes
@@ -53,6 +59,9 @@ jobs:
 
       - name: Test strictly aligned benchmark and cost diagnostics
         run: node scripts/test-decision-edge-research.mjs
+
+      - name: Test durable V7 handoff without credentials
+        run: node scripts/test-v7-outcome-handoff-r2.mjs
 
       - name: Dry-run outcome collection
         run: node scripts/run-decision-outcomes.mjs
@@ -96,18 +105,31 @@ jobs:
       - name: Checkout main
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
           node-version: 24
 
+      - name: Recover pending V7 evidence before collecting
+        id: pending
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          R2_RESEARCH_ENDPOINT: ${{ secrets.R2_RESEARCH_ENDPOINT }}
+          R2_RESEARCH_BUCKET_NAME: ${{ secrets.R2_RESEARCH_BUCKET_NAME }}
+          R2_RESEARCH_ACCESS_KEY_ID: ${{ secrets.R2_RESEARCH_ACCESS_KEY_ID }}
+          R2_RESEARCH_SECRET_ACCESS_KEY: ${{ secrets.R2_RESEARCH_SECRET_ACCESS_KEY }}
+        run: node scripts/v7-outcome-handoff-r2.mjs prepare "$RUNNER_TEMP/v7-outcome-handoff"
+
       - name: Build isolated V7 decision outcome evidence
+        if: steps.pending.outputs.pending == 'false'
         run: node scripts/run-decision-outcomes.mjs
 
       - name: Validate generated evidence
+        if: steps.pending.outputs.pending == 'false'
         run: |
           node - <<'NODE'
           const fs = require('fs');
@@ -124,37 +146,86 @@ jobs:
           console.log('Decision outcome evidence valid:', ledger.recordCount);
           NODE
 
-      - name: Publish only V7 outcome evidence
+      # Preserve only the same research outputs previously intended for main.
+      # This is a review handoff, not a publication or an authoritative ledger update.
+      - name: Stage validated V7 outcome evidence for protected handoff
+        if: steps.pending.outputs.pending == 'false'
+        id: handoff
         shell: bash
         run: |
           set -euo pipefail
-          git config user.name "fenice-v7-outcome-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet HEAD -- data/v7-decision-outcomes.json data/v7-decision-outcomes-ledger.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No V7 outcome evidence changes to publish"
+            exit 0
+          fi
+          archive="$RUNNER_TEMP/v7-outcome-handoff"
+          mkdir -p "$archive"
+          cp data/v7-decision-outcomes.json data/v7-decision-outcomes-ledger.json "$archive/"
+          node --input-type=module - "$archive" <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import {execFileSync,spawn} from 'node:child_process';
+          import {createHash} from 'node:crypto';
+          const dir=process.argv[2];
+          const files=['v7-decision-outcomes.json','v7-decision-outcomes-ledger.json'];
+          const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+          const baseCommit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+          async function baselineHash(name){
+            const child=spawn('git',['show',`HEAD:data/${name}`],{stdio:['ignore','pipe','inherit']});
+            const hash=createHash('sha256');
+            await new Promise((resolve,reject)=>{
+              child.once('error',reject);
+              child.stdout.on('data',chunk=>hash.update(chunk));
+              child.stdout.once('error',reject);
+              child.once('close',code=>code===0?resolve():reject(Error('V7_HANDOFF_BASELINE_READ_FAILED')));
+            });
+            return hash.digest('hex');
+          }
+          const entries=await Promise.all(files.map(async name=>{
+            const bytes=fs.readFileSync(path.join(dir,name));
+            const baseSha256=await baselineHash(name);
+            const data=JSON.parse(bytes);
+            for(const flag of ['modifiesV6DecisionLedger','executionEligible','paperCertificationEligible','brokerSubmissionAllowed','liveTradingAllowed']){
+              if(data.isolation?.[flag]!==false)throw Error('UNSAFE_V7_HANDOFF');
+            }
+            return {name,sha256:sha(bytes),baseSha256,size:bytes.length};
+          }));
+          const report=JSON.parse(fs.readFileSync(path.join(dir,files[0])));
+          const ledger=JSON.parse(fs.readFileSync(path.join(dir,files[1])));
+          if(!Array.isArray(ledger.records)||ledger.recordCount!==ledger.records.length||report.ledgerRecordCount!==ledger.recordCount)throw Error('V7_HANDOFF_COUNT_MISMATCH');
+          fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify({
+            version:1,kind:'V7_RESEARCH_PROTECTED_HANDOFF',baseCommit,
+            runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,
+            event:process.env.GITHUB_EVENT_NAME,files:entries,
+            researchOnly:true,publicationConfirmed:false,certificationCredit:0,liveTradingAllowed:false
+          },null,2)+'\n');
+          NODE
+          echo "changed=true" >> "$GITHUB_OUTPUT"
 
-          generated_dir="$(mktemp -d)"
-          cp data/v7-decision-outcomes.json "$generated_dir/v7-decision-outcomes.json"
-          cp data/v7-decision-outcomes-ledger.json "$generated_dir/v7-decision-outcomes-ledger.json"
+      - name: Persist new V7 evidence before temporary artifact upload
+        id: persist
+        if: steps.handoff.outputs.changed == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          R2_RESEARCH_ENDPOINT: ${{ secrets.R2_RESEARCH_ENDPOINT }}
+          R2_RESEARCH_BUCKET_NAME: ${{ secrets.R2_RESEARCH_BUCKET_NAME }}
+          R2_RESEARCH_ACCESS_KEY_ID: ${{ secrets.R2_RESEARCH_ACCESS_KEY_ID }}
+          R2_RESEARCH_SECRET_ACCESS_KEY: ${{ secrets.R2_RESEARCH_SECRET_ACCESS_KEY }}
+        run: node scripts/v7-outcome-handoff-r2.mjs persist "$RUNNER_TEMP/v7-outcome-handoff"
 
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git reset --hard origin/main
-            cp "$generated_dir/v7-decision-outcomes.json" data/v7-decision-outcomes.json
-            cp "$generated_dir/v7-decision-outcomes-ledger.json" data/v7-decision-outcomes-ledger.json
-            git add data/v7-decision-outcomes.json data/v7-decision-outcomes-ledger.json
+      - name: Archive exact V7 evidence for independent review
+        # Preserve a validated recovery copy even if durable write fails; job stays failed.
+        if: ${{ !cancelled() && (steps.pending.outputs.pending == 'true' || steps.handoff.outputs.changed == 'true') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: v7-outcome-handoff-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/v7-outcome-handoff/
+          if-no-files-found: error
+          retention-days: 7
 
-            if git diff --cached --quiet; then
-              echo "No V7 outcome evidence changes to commit"
-              exit 0
-            fi
-
-            git commit -m "data: refresh V7 decision outcome evidence"
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-
-            echo "Push race detected, retrying ($attempt/3)"
-            sleep $((attempt * 2))
-          done
-
-          echo "Unable to publish V7 decision outcome evidence after retries"
+      - name: Require protected V7 publication before reporting success
+        if: steps.pending.outputs.pending == 'true' || steps.handoff.outputs.changed == 'true'
+        run: |
+          echo "::error::V7_OUTCOME_PROTECTED_HANDOFF_PENDING: evidence archived; verify manifest and base dataset before reviewed PR or durable store publication"
           exit 1
