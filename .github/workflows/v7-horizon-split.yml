@@ -206,6 +206,7 @@ jobs:
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
           gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
             --title "data: V7 horizon split evidence run $GITHUB_RUN_ID" \
-            --body "Research-only snapshot. Base: $GITHUB_SHA. Source run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID (attempt $GITHUB_RUN_ATTEMPT). Verify archived manifest, current inputs and required reviews/checks before protected merge. No execution, PAPER certification, or LIVE authority."
+            --body "Research-only snapshot. Base: $GITHUB_SHA. Source run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID (attempt $GITHUB_RUN_ATTEMPT). Verify archived manifest and current inputs. Approve any waiting Actions runs before merging; if checks are not triggered, an authorized maintainer must arrange the required checks for this exact head. Do not merge until required checks and independent review pass. No execution, PAPER certification, or LIVE authority."
+          echo "::notice::V7_HORIZON_CI_APPROVAL_REQUIRED: authorized maintainer must approve any waiting Actions runs or arrange required checks for exact PR head"
           echo "::error::V7_HORIZON_PROTECTED_PUBLICATION_PENDING: data PR requires independent checks and protected merge"
           exit 1
