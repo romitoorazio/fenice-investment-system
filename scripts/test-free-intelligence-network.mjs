@@ -50,6 +50,7 @@ test('only explicit free model, no tools or paid fallback, output remains unveri
       assert.equal(url,'https://openrouter.ai/api/v1/chat/completions');
       const body=JSON.parse(options.body);assert.equal(body.model,'openrouter/free');
       assert.equal(body.tools,undefined);assert.equal(body.models,undefined);
+      assert.equal(body.max_tokens,1024);assert.match(body.messages[0].content,/45 parole totali/);
       return reply({usage:{cost:0},choices:[{message:{content:'Ipotesi S1 da verificare'}}]});
     }});
   assert.equal(result.state,'UNVERIFIED_ANALYSIS');assert.equal(result.brokerOrderAllowed,false);
@@ -75,6 +76,7 @@ test('Groq and Workers AI use bounded named models and no tools',async()=>{
   for(const provider of ['groq','cloudflare']){
     const result=await analyzeFreeMarketNews({env,provider,evidence,slot:0,archive:archive(),fetchImpl:async(url,opts)=>{
       const body=JSON.parse(opts.body);assert.equal(body.tools,undefined);assert.equal(opts.redirect,'error');
+      assert.match(body.messages[0].content,/45 parole totali/);
       if(provider==='groq'){assert.equal(url,'https://api.groq.com/openai/v1/chat/completions');assert.equal(body.model,'openai/gpt-oss-20b');assert.equal(body.max_completion_tokens,1024);assert.equal(body.reasoning_effort,'low');assert.equal(body.include_reasoning,false);return reply({choices:[{message:{content:'S1 da verificare'}}]});}
       assert.match(url,/\/ai\/run\/@cf\/meta\/llama-3\.1-8b-instruct$/);assert.equal(body.max_tokens,256);return reply({success:true,result:{response:'S1 da verificare',usage:{completion_tokens:12}}});
     }});
@@ -117,4 +119,11 @@ test('word limit and Cloudflare completion usage are enforced',async()=>{
   }
   const bad=await analyzeFreeMarketNews({env,provider:'cloudflare',evidence,slot:0,archive:archive(),fetchImpl:async()=>reply({success:false})});
   assert.equal(bad.state,'PROVIDER_UNAVAILABLE');
+});
+
+test('OpenRouter token-limit and overlong final text remain rejected even with free budget',async()=>{
+ for(const [choice,issue] of [[{finish_reason:'length',message:{content:'partial'}},'FINAL_TEXT_TOKEN_LIMIT'],[{message:{content:Array(101).fill('parola').join(' ')}},'FINAL_TEXT_TOO_LONG']]){
+  const result=await analyzeFreeMarketNews({env,provider:'openrouter',evidence,slot:0,archive:archive(),fetchImpl:async(url)=>url.endsWith('/key')?reply({data:{is_free_tier:true}}):reply({usage:{cost:0},choices:[choice]})});
+  assert.equal(result.state,'INVALID_MODEL_OUTPUT');assert.equal(result.outputIssue,issue);assert.equal(result.analysis,undefined);
+ }
 });
