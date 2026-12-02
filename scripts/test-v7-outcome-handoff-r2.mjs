@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createHandoffStore,KEY,FILES,assertCurrentMain} from './v7-outcome-handoff-r2.mjs';
+import {createHandoffStore,KEY,FILES,assertCurrentMain,safeHandoffDiagnostic} from './v7-outcome-handoff-r2.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const isolation={modifiesV6DecisionLedger:false,executionEligible:false,paperCertificationEligible:false,brokerSubmissionAllowed:false,liveTradingAllowed:false};
 const edgeFlags=['feedsV6CalibrationPolicy','modifiesPaperEvidence','changesCommitteeDecisions','executionEligible','paperCertificationEligible','brokerSubmissionAllowed','liveTradingAllowed'];
@@ -69,3 +69,11 @@ for(const edge of [undefined,{}, {...edgeIsolation,researchOnly:false},
 }
 assert.deepEqual(await store.pending(published),second);
 console.log('V7 nested edge isolation regression: PASS');
+
+for(const code of ["V7_DURABLE_HANDOFF_MANIFEST_INVALID","V7_DURABLE_HANDOFF_INTEGRITY_INVALID","V7_DURABLE_HANDOFF_JSON_INVALID","V7_DURABLE_HANDOFF_ISOLATION_INVALID","V7_DURABLE_HANDOFF_EDGE_ISOLATION_INVALID","V7_DURABLE_HANDOFF_COUNT_OR_POLICY_INVALID","V7_DURABLE_HANDOFF_READ_REJECTED","V7_DURABLE_HANDOFF_BASELINE_INVALID","V7_DURABLE_HANDOFF_BODY_LIMIT","V7_DURABLE_HANDOFF_PENDING_PUBLICATION","V7_DURABLE_HANDOFF_CAS_OR_WRITE_RELOAD_REQUIRED","V7_DURABLE_HANDOFF_READBACK_UNCONFIRMED","V7_DURABLE_HANDOFF_MAIN_AUTH_REQUIRED","V7_DURABLE_HANDOFF_MAIN_READ_FAILED","V7_DURABLE_HANDOFF_MAIN_STALE","V7_DURABLE_HANDOFF_CONTEXT_INVALID","V7_DURABLE_HANDOFF_ORIGIN_INVALID","RESEARCH_R2_CONFIG_REQUIRED","RESEARCH_R2_CONFIG_ISOLATION_REQUIRED_ENDPOINT_PROTOCOL","RESEARCH_R2_CONFIG_ISOLATION_REQUIRED_ENDPOINT_HOST","RESEARCH_R2_CONFIG_ISOLATION_REQUIRED_ENDPOINT_COMPONENTS","RESEARCH_R2_CONFIG_ISOLATION_REQUIRED_BUCKET","RESEARCH_R2_CONFIG_ISOLATION_REQUIRED_ACCESS_KEY","RESEARCH_R2_CONFIG_ISOLATION_REQUIRED_SECRET_KEY","RESEARCH_R2_CONFIG_ISOLATION_REQUIRED_SHARED_CREDENTIAL","RESEARCH_R2_SCOPE_CONFLICT","RESEARCH_R2_V7_HANDOFF_KEY_REQUIRED","RESEARCH_R2_REQUEST_INVALID","RESEARCH_R2_TRANSPORT_FAILED"])assert.equal(safeHandoffDiagnostic(Error(code)),code);
+for(const message of ['https://private.example/path?secret=synthetic','V7_DURABLE_HANDOFF_MAIN_STALE synthetic-token','RESEARCH_R2_TRANSPORT_FAILED: secret','unexpected error'])assert.equal(safeHandoffDiagnostic(Error(message)),'V7_DURABLE_HANDOFF_UNCLASSIFIED');
+assert.equal(safeHandoffDiagnostic(Object.assign(Error('secret path'),{code:'ENOENT'})),'V7_DURABLE_HANDOFF_FILE_MISSING');
+assert.equal(safeHandoffDiagnostic(Object.assign(Error('secret path'),{code:'EACCES'})),'V7_DURABLE_HANDOFF_FILE_PERMISSION');
+assert.equal(safeHandoffDiagnostic(Object.assign(Error('secret path'),{code:'EPERM'})),'V7_DURABLE_HANDOFF_FILE_PERMISSION');
+assert.equal(safeHandoffDiagnostic({message:'V7_DURABLE_HANDOFF_MAIN_STALE'}),'V7_DURABLE_HANDOFF_UNCLASSIFIED');
+console.log('V7 sanitized failure diagnostics regression: PASS');
