@@ -264,6 +264,7 @@ jobs:
           const files=expected.sort().map(n=>'data/'+n+'.json');
           const observed=fs.readdirSync(path.join(archive,'data')).sort().map(n=>'data/'+n);
           if(JSON.stringify(files)!==JSON.stringify(observed))throw Error('QUALITY_HANDOFF_SCOPE');
+          const publicationPaths=files.filter(p=>!['data/latest-snapshot.json','data/source-health.json'].includes(p));
           const entries=files.map(p=>{
             const b=fs.readFileSync(path.join(archive,p));
             if(!b.length||b.length>25*1024*1024||!b.equals(fs.readFileSync(p)))throw Error('QUALITY_HANDOFF_BYTES');
@@ -271,10 +272,10 @@ jobs:
             return {path:p,size:b.length,sha256:hash(b),baseSha256:hash(prior)};
           });
           fs.writeFileSync(path.join(archive,'manifest.json'),JSON.stringify({
-            version:1,kind:'QUALITY_PROTECTED_DIAGNOSTIC_HANDOFF',baseCommit:process.env.GITHUB_SHA,
+            version:2,kind:'QUALITY_PROTECTED_DIAGNOSTIC_HANDOFF',baseCommit:process.env.GITHUB_SHA,
             runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,
             event:process.env.GITHUB_EVENT_NAME,executionSessionOpen:open,publicationConfirmed:false,
-            certificationCredit:0,liveTradingAllowed:false,files:entries
+            certificationCredit:0,liveTradingAllowed:false,publicationPaths,files:entries
           },null,2)+'\n',{flag:'wx'});
           NODE
 
@@ -299,7 +300,9 @@ jobs:
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
           archive="$RUNNER_TEMP/quality-handoff"
           test -z "$(git diff --cached --name-only)"
-          git add data/latest-snapshot.json data/intelligence-quality.json data/source-health.json data/global-source-health.json
+          # Foundation alone publishes the full radar and its matching source-health.
+          # The smaller diagnostic snapshot is retained in the artifact, never staged.
+          git add data/intelligence-quality.json data/global-source-health.json
           if [ "$EXECUTION_SESSION_OPEN" = "true" ]; then
             git add data/execution-market-evidence.json data/execution-market-coverage.json
           fi
@@ -313,18 +316,21 @@ jobs:
           const expected=['data/global-source-health.json','data/intelligence-quality.json','data/latest-snapshot.json','data/source-health.json'];
           const open=process.env.EXECUTION_SESSION_OPEN==='true';
           if(open)expected.push('data/execution-market-coverage.json','data/execution-market-evidence.json');
-          if(m.kind!=='QUALITY_PROTECTED_DIAGNOSTIC_HANDOFF'||m.baseCommit!==process.env.GITHUB_SHA||
+          const publicationPaths=expected.filter(p=>!['data/latest-snapshot.json','data/source-health.json'].includes(p)).sort();
+          if(m.version!==2||m.kind!=='QUALITY_PROTECTED_DIAGNOSTIC_HANDOFF'||m.baseCommit!==process.env.GITHUB_SHA||
             m.runId!==process.env.GITHUB_RUN_ID||m.runAttempt!==process.env.GITHUB_RUN_ATTEMPT||
             m.event!==process.env.GITHUB_EVENT_NAME||m.executionSessionOpen!==open||m.publicationConfirmed!==false||
             m.certificationCredit!==0||m.liveTradingAllowed!==false||
-            JSON.stringify(m.files.map(x=>x.path).sort())!==JSON.stringify(expected.sort()))throw Error('QUALITY_MANIFEST');
+            JSON.stringify(m.files.map(x=>x.path).sort())!==JSON.stringify(expected.sort())||
+            JSON.stringify(m.publicationPaths)!==JSON.stringify(publicationPaths))throw Error('QUALITY_MANIFEST');
           const staged=execFileSync('git',['diff','--cached','--name-only','-z']).toString().split('\0').filter(Boolean);
-          if(staged.some(p=>!expected.includes(p)))throw Error('QUALITY_INDEX_SCOPE');
+          if(staged.some(p=>!publicationPaths.includes(p)))throw Error('QUALITY_INDEX_SCOPE');
           for(const x of m.files){
             const b=fs.readFileSync(path.join(archive,x.path));
             const prior=execFileSync('git',['show','HEAD:'+x.path],{maxBuffer:32*1024*1024});
             const indexed=execFileSync('git',['show',':'+x.path],{maxBuffer:32*1024*1024});
-            if(b.length!==x.size||hash(b)!==x.sha256||hash(prior)!==x.baseSha256||!b.equals(indexed))throw Error('QUALITY_INDEX_BYTES');
+            if(b.length!==x.size||hash(b)!==x.sha256||hash(prior)!==x.baseSha256)throw Error('QUALITY_ARCHIVE_BYTES');
+            if(publicationPaths.includes(x.path)?!b.equals(indexed):!prior.equals(indexed))throw Error('QUALITY_INDEX_BYTES');
           }
           NODE
           if git diff --cached --quiet; then
