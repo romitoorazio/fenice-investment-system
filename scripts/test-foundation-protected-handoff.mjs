@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
@@ -22,10 +23,18 @@ try{
   write('data/unexpected.json',{bad:true});assert.throws(()=>stageFoundationHandoff(args),/PATH_SCOPE_INVALID/);fs.unlinkSync(path.join(root,'data/unexpected.json'));
   assert.throws(()=>stageFoundationHandoff({...args,env:{...env,GITHUB_SHA:'a'.repeat(40)}}),/CONTEXT_INVALID/);
   const m=stageFoundationHandoff(args);assert.equal(m.files.length,3);assert.equal(m.publicationConfirmed,false);assert.equal(m.certificationCredit,0);assert.equal(m.liveTradingAllowed,false);assert.ok(m.files.every(x=>allowedFoundationPath(x.path)));
-  assert.equal(m.files.find(x=>x.path===file).baseSha256.length,64);
+  const committedHash=createHash('sha256').update(git('show','HEAD:'+file)).digest('hex');
+  assert.equal(m.files.find(x=>x.path===file).baseSha256,committedHash);
+  assert.notEqual(m.files.find(x=>x.path===file).sha256,committedHash);
   assert.equal(m.files.find(x=>x.path.startsWith('data/history/')).baseSha256,null);
   assert.deepEqual(verifyFoundationHandoff(args),m.files.map(x=>x.path));
   write(file,{...snap,value:3});assert.throws(()=>verifyFoundationHandoff(args),/INTEGRITY_MISMATCH/);write(file,{...snap,value:2});
+  // A safe extra archive snapshot cannot satisfy the gate if it is absent from the changed set.
+  write(file,snap);
+  fs.writeFileSync(path.join(archive,'manifest.json'),JSON.stringify({...m,files:m.files.filter(x=>x.path!==file)}));
+  assert.throws(()=>verifyFoundationHandoff(args),/SNAPSHOT_REQUIRED/);
+  write(file,{...snap,value:2});
+  fs.writeFileSync(path.join(archive,'manifest.json'),JSON.stringify(m));
   fs.writeFileSync(path.join(archive,file),'tampered');assert.throws(()=>verifyFoundationHandoff(args),/INTEGRITY_MISMATCH/);
   assert.equal(git('diff','--cached','--name-only').toString(),'');
   console.log('Foundation protected handoff scope, current SHA, baseline, immutable bytes and PAPER isolation: PASS');

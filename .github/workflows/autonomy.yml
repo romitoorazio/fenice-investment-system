@@ -147,6 +147,9 @@ jobs:
 
       # Keep the legacy failure marker for the isolated Terminal research recovery.
       # This job is not successful while authoritative publication is pending.
+      # Authorized publication reviewer owns cleanup: delete only the exact data handoff
+      # branch after its reviewed PR is merged and archived evidence is retained.
+      # Never delete an unmerged recovery branch or any protected ref.
       - name: Commit data history without touching PAPER state
         shell: bash
         run: |
@@ -157,7 +160,8 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
           branch="data/foundation-handoff-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          test -z "$(git ls-remote origin "refs/heads/$branch")"
+          existing_branch="$(git ls-remote origin "refs/heads/$branch")"
+          test -z "$existing_branch"
           node scripts/foundation-protected-handoff.mjs verify-and-stage "$RUNNER_TEMP/foundation-handoff"
           git config user.name "fenice-foundation-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

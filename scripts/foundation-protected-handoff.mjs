@@ -68,6 +68,7 @@ export function verifyFoundationHandoff({root,archive,env}){
   const m=JSON.parse(readSafe(archive,'manifest.json'));
   for(const [k,v] of Object.entries(c))if(m[k]!==v)die('MANIFEST_CONTEXT');
   const names=changed(root);
+  if(!names.includes('data/latest-snapshot.json'))die('SNAPSHOT_REQUIRED');
   if(!Array.isArray(m.files)||m.files.length!==names.length||m.files.some((x,i)=>x?.path!==names[i]))die('MANIFEST_SCOPE');
   let total=0;
   for(const x of m.files){
