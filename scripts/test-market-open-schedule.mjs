@@ -5,6 +5,13 @@ const check = (schedule, now, eventName = "schedule") => assessOpenReadinessSche
   eventName, schedule, now: new Date(now),
 });
 assert.equal(MAX_SCHEDULE_DELAY_MINUTES, 75);
+const beforeSpring=check("45 9 * * 1-5", "2026-03-06T14:46:00.000Z");
+assert.equal(beforeSpring.status, "ON_TIME");
+assert.equal(beforeSpring.scheduledAt, "2026-03-06T14:45:00.000Z");
+const afterSpring=check("45 9 * * 1-5", "2026-03-09T13:46:00.000Z");
+assert.equal(afterSpring.status, "ON_TIME");
+assert.equal(afterSpring.scheduledAt, "2026-03-09T13:45:00.000Z");
+assert.equal(afterSpring.scheduleTimeZone, "America/New_York");
 const dstOpen=check("45 9 * * 1-5", "2026-10-09T13:55:00.000Z");
 assert.equal(dstOpen.status, "ON_TIME");
 assert.equal(dstOpen.scheduledAt, "2026-10-09T13:45:00.000Z");
