@@ -312,6 +312,16 @@ assert.equal(cohortLong.meanCohortPositiveRateGapPp,null);
 assert.equal(cohortLong.meanCohortGrossChangeGapPp,null);
 assert.deepEqual(summarizeForwardDecisions([...cohortRows].reverse(),cohortObservations).horizons[2].selectionComparison,cohortReport);
 assert.equal(summarizeForwardDecisions([],new Map()).horizons[2].selectionComparison.pairedCompleteCohorts,0);
+const excludedReport=summarizeForwardDecisions([...cohortRows,cohortRows[2]],cohortObservations)
+  .horizons[2].outsideWatchlistUpside;
+assert.equal(excludedReport.distinctPositiveWindows,2);
+assert.deepEqual(excludedReport.largest.map(row=>[row.instrument,row.grossLocalChangePct]),[
+  ["TEST:h",40],["TEST:c",20],
+]);
+assert(excludedReport.largest.every(row=>row.firstBarAt>row.decisionAt&&row.outcomeObservedAt>=row.lastBarAt));
+assert.equal(excludedReport.executionEligible,false);
+assert.equal(summarizeForwardDecisions(cohortRows,cohortObservations).horizons[10]
+  .outsideWatchlistUpside.distinctPositiveWindows,0);
 console.log("PASS matched research selection comparison: fully matured cohorts, same currency, equal cohort weights, no strategy promotion");
 
 // Prospective strength labels join only the already captured observation.
