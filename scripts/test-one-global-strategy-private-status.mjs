@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createFeniceOwnerSession,FENICE_AI_SESSION_COOKIE} from '../lib/ai/fenice-owner-session.ts';
+import {handleOwnerStrategyStatus} from '../lib/trading/one-global-strategy-owner-status.mjs';
 import {readPrivateStrategyAccounting,handlePrivateStrategyStatus} from '../lib/trading/one-global-strategy-private-status.mjs';
 import {ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID as campaignId} from '../lib/trading/world-paper-v7.mjs';
 const ledger=JSON.parse(readFileSync(new URL('../data/one-global-strategy-paper-5000-genesis.json',import.meta.url),'utf8'));
@@ -48,6 +50,21 @@ const page=readFileSync('app/paper-mondo/page.tsx','utf8');
 const route=readFileSync('app/api/paper/one-global-strategy-status/route.js','utf8');
 const panel=readFileSync('components/OneGlobalStrategyAccounting.tsx','utf8');
 assert(page.includes('<OneGlobalStrategyAccounting />'));assert(!page.includes('strategyGenesis'));
-assert(route.includes('verifyFeniceOwnerSession'));assert(!/export (?:const|async function) POST/.test(route));
+assert(route.includes('return handleOwnerStrategyStatus(request);'));assert(!/export (?:const|async function) POST/.test(route));
+const secret='synthetic-owner-secret-not-production-123456789';
+const signed=createFeniceOwnerSession(secret,Date.parse(now)-1000);
+const ownerDeps={...deps,env:{VERCEL_ENV:'production',FENICE_AI_OWNER_TOKEN:secret}};
+opened=0;
+for(const cookie of ['',FENICE_AI_SESSION_COOKIE+'=invalid',
+  FENICE_AI_SESSION_COOKIE+'='+createFeniceOwnerSession(secret+'wrong',Date.parse(now)-1000),
+  FENICE_AI_SESSION_COOKIE+'='+createFeniceOwnerSession(secret,Date.parse(now)-401*86400000),
+  FENICE_AI_SESSION_COOKIE+'='+createFeniceOwnerSession(secret,Date.parse(now)+60000)]){
+  assert.equal((await handleOwnerStrategyStatus(new Request(url,{headers:{cookie}}),ownerDeps)).status,401);
+}
+assert.equal(opened,0);
+const actual=await handleOwnerStrategyStatus(new Request(url,{headers:{cookie:FENICE_AI_SESSION_COOKIE+'='+signed}}),ownerDeps);
+assert.equal(actual.status,200);assert.equal(opened,1);
+assert.deepEqual(await actual.json(),report);
+assert.equal((panel.match(/Saldo effettivo: N\/D/g)||[]).length,2);
 assert(panel.includes('cache:"no-store"'));assert(panel.includes('N/D'));assert(panel.includes('setReport(null)'));
 console.log('PASS private strategy dashboard: authenticated immutable replay, no fabricated fallback balances, read-only accounting, no secrets or certification.');
