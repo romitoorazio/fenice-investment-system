@@ -304,7 +304,10 @@ for(const [path,producer,legacyMarker] of [
   if(producer==='foundation'){
     assert.doesNotMatch(workflow,/git push origin HEAD:(?:refs\/heads\/)?main/);
     assert.match(workflow,/git push origin "HEAD:refs\/heads\/\$branch"/);
-  }else assert.match(workflow,/git push origin HEAD:main/);
+  }else {
+    assert.doesNotMatch(workflow,/git push origin HEAD:(?:refs\/heads\/)?main/);
+    assert.match(workflow,/git push origin "HEAD:refs\/heads\/\$branch"/);
+  }
 }
 console.log('Opt-in scheduled shadow wiring and legacy publication preservation: PASS');
 
