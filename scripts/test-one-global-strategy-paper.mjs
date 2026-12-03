@@ -7,6 +7,7 @@ import {
   ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID,runWorldPaperV7,
 } from "../lib/trading/world-paper-v7.mjs";
 import {auditOneGlobalStrategyLedger} from "../lib/trading/one-global-strategy-ledger-audit.mjs";
+import {createR2StrategyPaperStore} from "../lib/trading/one-global-r2-prospective-paper-store.mjs";
 const read=name=>JSON.parse(readFileSync("data/"+name,"utf8"));
 const now="2026-11-10T14:00:00.000Z";
 const goodUntil="2026-12-01T00:00:00.000Z";
@@ -265,4 +266,44 @@ assert.equal(current.cycle.newlySimulatedOrders,0);
 assert.equal(current.qualifiedMarketListings,0);
 assert.equal(current.liveTradingAllowed,false);
 assert.equal(current.brokerConnectivityAllowed,false);
+// Only the private, isolated strategy namespace can be touched by this store.
+// The transport is synthetic and never contacts Cloudflare or market providers.
+const files=new Map();
+let objectVersion=0,clockNow=now;
+const storage=createR2StrategyPaperStore({reviewedCommit,clock:()=>clockNow,transport:async req=>{
+  assert.match(req.key,/^strategy-paper-5000\/(?:ledger\.json|snapshots\/[a-f0-9]{64}\.json)$/);
+  const found=files.get(req.key);
+  const match=req.condition["if-match"];
+  if((match&&match!==found?.etag)||(req.condition["if-none-match"]==="*"&&found))return {status:412};
+  if(req.method==="GET")return found?{status:200,...found}:{status:404};
+  assert(req.condition["if-none-match"]==="*"||match);
+  files.set(req.key,{etag:'"'+(++objectVersion)+'"',body:Buffer.from(req.body)});
+  return {status:200};
+}});
+assert.equal(await storage.read(),null);
+await assert.rejects(storage.initialize(null),/STRATEGY_OWNER_AUTHORITY_REQUIRED/);
+assert.equal(files.size,0);
+const initialized=await Promise.all([storage.initialize(ownerApproval),storage.initialize(ownerApproval)]);
+assert.equal(initialized.filter(value=>value.created).length,1);
+const starting=await storage.read();
+assert.deepEqual(starting.record.ledger,dry.outputPaperLedger);
+const entry={expectedEtag:starting.etag,ledger:run.outputPaperLedger,authority:ownerApproval,receiptDigests:["1".repeat(64)]};
+await assert.rejects(storage.append({...entry,receiptDigests:["bad"]}),/STRATEGY_RECORD_REPLAY_INVALID/);
+assert.equal((await storage.read()).etag,starting.etag);
+const concurrent=await Promise.allSettled([storage.append(entry),storage.append(entry)]);
+assert.equal(concurrent.filter(value=>value.status==="fulfilled").length,1);
+const afterEntry=await storage.read();
+assert.deepEqual(afterEntry.record.ledger,run.outputPaperLedger);
+await assert.rejects(storage.append(entry));
+clockNow=tomorrow;
+await storage.append({expectedEtag:afterEntry.etag,authority:ownerApproval,
+  ledger:profitExit.outputPaperLedger,receiptDigests:["2".repeat(64)]});
+const closedJournal=await storage.read();
+assert.deepEqual(closedJournal.record.receiptDigests,["1".repeat(64),"2".repeat(64)]);
+assert.deepEqual(closedJournal.record.ledger,profitExit.outputPaperLedger);
+const snapshots=[...files.keys()].filter(key=>key.includes("/snapshots/"));
+const active=files.get("strategy-paper-5000/ledger.json");
+const currentSnapshot=snapshots.find(key=>files.get(key).body.equals(active.body));
+files.delete(currentSnapshot);
+await assert.rejects(storage.read(),/STRATEGY_SNAPSHOT_NOT_VERIFIED/);
 console.log("PASS ONE GLOBAL signal-to-PAPER bridge: real repository 0 COMPRA, synthetic buy with licensed dual sources and explicit PAPER-only approval, invalid evidence and duplicates fail closed");

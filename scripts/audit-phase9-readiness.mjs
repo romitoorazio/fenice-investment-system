@@ -12,6 +12,7 @@ import { computeV7B2Fingerprint } from "../lib/trading/paper-v7-b2-fingerprint.m
 import { replayV7PhaseBLedger } from "../lib/trading/paper-v7-phase-b-v6-parity.mjs";
 import { replayShadowExits } from "./run-v8-shadow-exits.mjs";
 import { auditOneGlobalStrategyLedger } from "../lib/trading/one-global-strategy-ledger-audit.mjs";
+import { createR2StrategyPaperStore } from "../lib/trading/one-global-r2-prospective-paper-store.mjs";
 import { ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID } from "../lib/trading/world-paper-v7.mjs";
 
 const FILE = fileURLToPath(import.meta.url);
@@ -207,6 +208,9 @@ export function auditPhase9({
 
 async function main() {
   const read = name => JSON.parse(readFileSync(resolve(ROOT, "data", name), "utf8"));
+  const strategyLedger = process.argv.includes("--storage=private-r2")
+    ? (await createR2StrategyPaperStore().read())?.record.ledger
+    : read("one-global-strategy-paper-5000-genesis.json");
   const approval = read("paper-v7-b2-approval.json");
   const fingerprint = await computeV7B2Fingerprint(ROOT);
   let baselineAncestor = false;
@@ -226,7 +230,7 @@ async function main() {
     v8Approval: read("paper-v8-technical-approval.json"),
     v8Samples: read("paper-v8-technical-samples.json"),
     shadowExitLedger: read("paper-v8-shadow-exits.json"),
-    strategyLedger: read("one-global-strategy-paper-5000-genesis.json"),
+    strategyLedger,
     strategyCampaignId: ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID,
     legacyRetirement: read("one-global-legacy-retirement.json"),
     legacyArchiveBlobsMatch: ARCHIVED_B2_SOURCES.every(name => {
