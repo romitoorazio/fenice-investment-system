@@ -112,6 +112,29 @@ assert.equal(audited.valid,true);
 assert.equal(audited.accounting.capitalRemainingEuro,null);
 assert.equal(audited.forwardStrategyCertificationCredit,0);
 assert.equal(auditOneGlobalStrategyLedger({ledger:run.outputPaperLedger,nowIso:now}).valid,false);
+// A lower current mark must reduce the next tranche. Losses on open positions
+// and entry fees cannot be hidden behind the historical cost basis.
+const nextAt="2026-11-10T14:00:20.000Z";
+const secondBuy={
+  ...fixture,nowIso:nextAt,previousLedger:run.outputPaperLedger,
+  instruments:[listing,{...listing,ticker:"ENI"}],
+  committee:{...makeCommittee({...buyDecision,symbol:"ENI"}),generatedAt:nextAt},
+  quotes:[
+    q("provider-a",9.7),q("provider-b",9.701),
+    {...q("provider-a",8),symbol:"ENI"},{...q("provider-b",8.001),symbol:"ENI"},
+  ],
+};
+const marked=evaluateOneGlobalStrategyPaper(secondBuy);
+const expectedEquity=run.outputPaperLedger.cashEuro
+  +run.outputPaperLedger.positions["XMIL:ENEL"].quantity*9.7005;
+const expectedNotional=Math.floor(expectedEquity*4)/100;
+assert.equal(marked.cycle.newVirtualEntries,1);
+assert.equal(marked.cycle.newVirtualExits,0);
+assert(Math.abs(marked.cycle.simulatedFills[0].notionalEuro-expectedNotional)<.0002);
+assert(expectedNotional<200);
+const unmarked=evaluateOneGlobalStrategyPaper({...secondBuy,quotes:secondBuy.quotes.slice(2)});
+assert.equal(unmarked.cycle.newVirtualEntries,0);
+assert(unmarked.blockers.includes("STRATEGY_PAPER_EQUITY_UNAVAILABLE"));
 assert.equal(run.realBrokerOrdersAllowed,false);
 assert.equal(run.creditTechnicalV8AsStrategy,false);
 // A EUR 500 virtual share cannot be purchased whole within the EUR 200 tranche.

@@ -32,6 +32,7 @@ export type WorldPaperV7Result = {
   listings: WorldPaperV7Listing[];
   fills: Array<Record<string, unknown>>;
   rejectedIntents: Array<{ intentId: string | null; key: string; reasons: string[] }>;
+  markToMarketEquityEuro?: number | null;
   paperLedger: {
     campaignId?: typeof ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID;
     initialCapitalEuro?: typeof ONE_GLOBAL_STRATEGY_PAPER_CAPITAL_EURO;

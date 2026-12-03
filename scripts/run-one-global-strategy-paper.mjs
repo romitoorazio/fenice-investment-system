@@ -198,9 +198,9 @@ export function evaluateOneGlobalStrategyPaper({
   const inputs={nowIso,instruments,sessions,quotes,fx,entitlements,previousLedger,
     paperCampaignId:ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID};
   const base=runWorldPaperV7(inputs);
-  const paperEquityEuro=base.paperLedger.cashEuro+Object.values(base.paperLedger.positions)
-    .reduce((sum,position)=>sum+position.quantity*position.unitCostEuro,0);
-  const plan=selectOneGlobalStrategyIntents({committee,instruments,nowIso,paperEquityEuro});
+  const plan=selectOneGlobalStrategyIntents({
+    committee,instruments,nowIso,paperEquityEuro:base.markToMarketEquityEuro,
+  });
   const authorized=assessOneGlobalStrategyAuthority(authority,nowIso,reviewedCommit);
   const exits=proposeOneGlobalVirtualExits({
     ledger:base.paperLedger,listings:base.listings,nowIso,
