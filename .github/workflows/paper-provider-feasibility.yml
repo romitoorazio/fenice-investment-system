@@ -62,13 +62,15 @@ concurrency:
 jobs:
   provider-feasibility:
     if: >-
-      github.event_name != 'workflow_run' ||
+      github.repository == 'romitoorazio/fenice-investment-system' &&
+      (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') &&
+      (github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_branch == 'main' &&
        github.event.workflow_run.head_repository.full_name == github.repository &&
        github.event.workflow_run.name == 'Fenice Paper Validation' &&
        (github.event.workflow_run.event == 'workflow_dispatch' ||
-        github.event.workflow_run.event == 'schedule'))
+        github.event.workflow_run.event == 'schedule')))
     runs-on: ubuntu-latest
     timeout-minutes: 8
     env:
@@ -78,15 +80,13 @@ jobs:
       FENICE_PROVIDER_FEASIBILITY_REPORT: data/v7-provider-feasibility.json
       FENICE_V7_PROBE_PLAN: data/v7-probe-plan.json
       FENICE_V7_PROBE_UNIVERSE_PLAN: data/v7-probe-universe.json
-      APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
-      APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
-      TWELVE_DATA_API_KEY: ${{ secrets.TWELVE_DATA_API_KEY }}
     steps:
       - name: Checkout exactly the code under review or current main
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || 'main' }}
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
+          persist-credentials: ${{ github.event_name != 'pull_request' }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v6
@@ -100,8 +100,22 @@ jobs:
       - name: Verify forward-only continuity accounting without provider credentials
         run: node scripts/test-v7-provider-continuity.mjs
 
+      - name: Require exact trusted main for observation
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "romitoorazio/fenice-investment-system"
+          test "$GITHUB_REF" = "refs/heads/main"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+
       - name: Probe read-only provider feasibility
         if: github.event_name != 'pull_request'
+        env:
+          APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
+          APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
+          TWELVE_DATA_API_KEY: ${{ secrets.TWELVE_DATA_API_KEY }}
         run: node --experimental-strip-types scripts/probe-paper-provider-feasibility.mjs
 
       - name: Regression-test inactive V7 planner, including stale/closed market fail-closed
@@ -162,6 +176,10 @@ jobs:
           );
           NODE
 
+      - name: Record current forward diagnostic continuity
+        if: github.event_name != 'pull_request'
+        run: node scripts/record-v7-provider-continuity.mjs
+
       - name: Upload provider feasibility and V7 plans
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
@@ -171,49 +189,41 @@ jobs:
             data/v7-provider-feasibility.json
             data/v7-probe-plan.json
             data/v7-probe-universe.json
+            data/v7-provider-continuity.json
           if-no-files-found: error
           retention-days: 14
 
-      - name: Publish only V7 provider planning evidence
+      - name: Stage protected V7 diagnostic data handoff
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         shell: bash
         run: |
           set -euo pipefail
+          [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ && "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          test "$GITHUB_REPOSITORY" = "romitoorazio/fenice-investment-system"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          test -z "$(git diff --cached --name-only)"
+          git add -- data/v7-provider-feasibility.json data/v7-probe-plan.json data/v7-probe-universe.json data/v7-provider-continuity.json
+          if git diff --cached --quiet; then
+            echo "V7_PROVIDER_HANDOFF_NO_CHANGES"
+            exit 0
+          fi
+          while IFS= read -r file; do
+            case "$file" in
+              data/v7-provider-feasibility.json|data/v7-probe-plan.json|data/v7-probe-universe.json|data/v7-provider-continuity.json) ;;
+              *) exit 1 ;;
+            esac
+          done < <(git diff --cached --name-only)
+          branch="data/v7-provider-handoff-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          test -z "$(git ls-remote origin "refs/heads/$branch")"
           git config user.name "fenice-v7-provider-lab-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          generated_dir="$(mktemp -d)"
-          cp data/v7-provider-feasibility.json "$generated_dir/feasibility.json"
-          cp data/v7-probe-plan.json "$generated_dir/plan.json"
-          cp data/v7-probe-universe.json "$generated_dir/universe.json"
-          cp data/v7-provider-feasibility.json "$generated_dir/current-observation.json"
-
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git reset --hard origin/main
-            cp "$generated_dir/feasibility.json" data/v7-provider-feasibility.json
-            cp "$generated_dir/plan.json" data/v7-probe-plan.json
-            cp "$generated_dir/universe.json" data/v7-probe-universe.json
-            cp "$generated_dir/current-observation.json" data/v7-provider-feasibility.json
-            # Merge only an actually observed current-session sample onto the
-            # *latest* main ledger after every retry; never overwrite newer
-            # evidence with a stale checkout and never infer past sessions.
-            node scripts/record-v7-provider-continuity.mjs
-            git add data/v7-provider-feasibility.json data/v7-probe-plan.json data/v7-probe-universe.json data/v7-provider-continuity.json
-
-            if git diff --cached --quiet; then
-              echo "No V7 provider planning changes to commit"
-              exit 0
-            fi
-
-            git commit -m "data: refresh V7 provider feasibility planning"
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-
-            echo "Push race detected, retrying ($attempt/3)"
-            sleep $((attempt * 2))
-          done
-
-          echo "Unable to publish V7 provider planning after retries"
+          git commit -m "data: V7 provider diagnostic handoff $GITHUB_RUN_ID"
+          test "$(git rev-parse HEAD^)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          git push origin "HEAD:refs/heads/$branch"
+          test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$(git rev-parse HEAD)"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          echo "V7_PROVIDER_HANDOFF_BRANCH=$branch"
+          echo "::error::V7_PROVIDER_PROTECTED_PUBLICATION_PENDING: reviewed diagnostic-only PR required; no rights or PAPER credit"
           exit 1

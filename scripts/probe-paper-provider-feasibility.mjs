@@ -7,7 +7,7 @@ import {
 } from "../lib/trading/execution-market-data.ts";
 import { DEFAULT_MARKET_DATA_QUORUM_LIMITS } from "../lib/trading/market-data-quorum.ts";
 import { diagnosticQuoteAgeSeconds, diagnosticQuoteFresh, chooseAlpacaIexDiagnosticPrice, recheckProviderProbeQuote, providerProbeMarketOpen } from "../lib/intelligence/paper-provider-probe-truth.mjs";
-import { getAlpacaPaperClock } from "../lib/market/alpaca-paper-clock-runtime.mjs";
+import { fetchAlpacaPaperClock } from "../lib/market/alpaca-paper-clock-runtime.mjs";
 import { parseTwelveDataQuoteTime, unwrapTwelveDataBatchQuote } from "../lib/trading/twelve-data-batch.mjs";
 
 const targetSymbols = [...new Set(String(process.env.FENICE_FEASIBILITY_SYMBOLS || "SPY,QQQ,AAPL,MSFT,ASML,TSM,NVDA")
@@ -45,6 +45,7 @@ async function requestJson(url, headers = {}) {
   try {
     const response = await fetch(url, {
       signal: controller.signal,
+      redirect: "error",
       headers: {
         accept: "application/json",
         "user-agent": "FeniceInvestmentSystem/2.0 paper-provider-feasibility",
@@ -81,7 +82,7 @@ async function probeAlpaca(symbol) {
       return {configured:true,...initial,fallbackRequestFailed:true};
     }
   } catch (error) {
-    return { configured: true, ok: false, freshVerifiedQuote: false, reason: String(error?.message || "alpaca-fetch-failed") };
+    return { configured: true, ok: false, freshVerifiedQuote: false, reason: /^HTTP_[0-9]{3}$/.test(error?.message || "") ? error.message : "alpaca-fetch-failed" };
   }
 }
 
@@ -128,7 +129,7 @@ async function probeTwelveBatch(instruments) {
     }
   } catch (error) {
     for (const instrument of instruments) {
-      bySymbol.set(instrument.symbol, { configured: true, ok: false, freshVerifiedQuote: false, reason: String(error?.message || "twelve-data-fetch-failed") });
+      bySymbol.set(instrument.symbol, { configured: true, ok: false, freshVerifiedQuote: false, reason: /^HTTP_[0-9]{3}$/.test(error?.message || "") ? error.message : "twelve-data-fetch-failed" });
     }
   }
   return bySymbol;
@@ -169,7 +170,8 @@ const instruments = targetSymbols.map((symbol) => {
   };
 });
 
-const marketSession = await getAlpacaPaperClock();
+const marketSession = await fetchAlpacaPaperClock({keyId:alpacaKey,secretKey:alpacaSecret,
+  fetcher:(url,options)=>fetch(url,{...options,redirect:"error"})});
 const marketOpen = providerProbeMarketOpen(marketSession);
 const twelveMap = marketOpen
   ? await probeTwelveBatch(instruments.filter((instrument) => instrument.twelveDataCandidate))
@@ -222,7 +224,14 @@ const report = {
   maxAgeSeconds,
   maxSpreadPercent,
   quorumCompatibleSymbols: targets.filter((row) => row.quorumCompatible).map((row) => row.symbol),
-  targets,
+  // Computed comparisons are diagnostic metadata; do not retain raw vendor
+  // prices in reports, public artifacts or reviewed data handoffs.
+  targets: targets.map(row => {
+    const alpaca={...row.alpaca}, twelveData={...row.twelveData};
+    delete alpaca.midpoint;
+    delete twelveData.price;
+    return {...row,alpaca,twelveData};
+  }),
 };
 
 const outputPath = String(process.env.FENICE_PROVIDER_FEASIBILITY_REPORT || "paper-provider-feasibility.json").trim();

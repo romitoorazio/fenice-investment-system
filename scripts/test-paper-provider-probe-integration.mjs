@@ -17,11 +17,13 @@ globalThis.fetch=async (input,options={})=>{
   if((options.method||"GET")!=="GET")throw Error("WRITES_FORBIDDEN");
   appendFileSync("calls.jsonl",JSON.stringify({host:url.hostname,path:url.pathname})+"\n");
   if(url.href==="https://paper-api.alpaca.markets/v2/clock"){
+    if(options.redirect!=="error")throw Error("REDIRECT_MUST_BE_DENIED");
     if(process.env.PROBE_CASE==="UNKNOWN")return Response.json({error:"denied"},{status:403});
     return Response.json({timestamp:new Date(now).toISOString(),is_open:process.env.PROBE_CASE!=="CLOSED"});
   }
   if(process.env.PROBE_CASE==="CLOSED"||process.env.PROBE_CASE==="UNKNOWN")throw Error("CLOSED_PROVIDER_REQUEST");
   if(url.hostname==="api.twelvedata.com"){
+    if(options.redirect!=="error")throw Error("REDIRECT_MUST_BE_DENIED");
     const data=Object.fromEntries(url.searchParams.get("symbol").split(",").map(symbol=>[symbol,{
       symbol,close:"100",currency:"USD",mic_code:symbol==="SPY"?"ARCX":"XNAS",
       last_quote_at:Math.floor(now/1000),timestamp:Math.floor(now/1000),
@@ -29,6 +31,7 @@ globalThis.fetch=async (input,options={})=>{
     return Response.json(data);
   }
   if(url.hostname==="data.alpaca.markets"&&url.pathname.endsWith("/quotes/latest")){
+    if(options.redirect!=="error")throw Error("REDIRECT_MUST_BE_DENIED");
     const t=new Date(now).toISOString().replace(".000Z",".000123456Z");
     if(process.env.PROBE_CASE==="EXPIRES")now+=70000;
     return Response.json({quote:{bp:99.9,ap:100.1,t}});
@@ -59,6 +62,10 @@ try{
     assert.equal(report.brokerConnectivityAllowed,false);
     assert.equal(await readFile(path.join(dir,"data/paper-oms-state.json"),"utf8"),"protected-paper-state\n");
     assert(!JSON.stringify(report).includes("fixture-secret"));
+    for(const row of report.targets){
+      assert(!Object.hasOwn(row.alpaca,"midpoint"));
+      assert(!Object.hasOwn(row.twelveData,"price"));
+    }
     if(mode==="CLOSED"||mode==="UNKNOWN"){
       assert.equal(report.state,"SKIPPED_NO_OPEN_SESSION");
       assert.equal(report.quoteProvidersQueried,false);

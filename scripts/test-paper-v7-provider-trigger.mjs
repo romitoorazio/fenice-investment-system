@@ -13,8 +13,23 @@ assert.match(job,/github\.event\.workflow_run\.name == 'Fenice Paper Validation'
 assert.match(job,/github\.event\.workflow_run\.event == 'workflow_dispatch'/);
 assert.match(job,/github\.event\.workflow_run\.event == 'schedule'/);
 assert.match(workflow,/cancel-in-progress: false/);
-assert.match(workflow,/ref: \$\{\{ github\.event_name == 'pull_request' && github\.event\.pull_request\.head\.sha \|\| 'main' \}\}/);
-assert.match(workflow,/if: github\.event_name != 'pull_request'\n\s+run: node --experimental-strip-types scripts\/probe-paper-provider-feasibility\.mjs/);
+assert.match(workflow,/ref: \$\{\{ github\.event_name == 'pull_request' && github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}/);
+const probe=workflow.split('      - name: Probe read-only provider feasibility\n')[1]?.split('\n      - name:')[0]||'';
+assert.ok(probe.includes("if: github.event_name != 'pull_request'"));
+for(const name of ["APCA_API_KEY_ID","APCA_API_SECRET_KEY","TWELVE_DATA_API_KEY"]){
+  const binding=name+": $"+ "{{ secrets."+name+" }}";
+  assert.ok(probe.includes(binding));
+  assert.equal(workflow.split(binding).length,2);
+}
+assert.ok(probe.includes("run: node --experimental-strip-types scripts/probe-paper-provider-feasibility.mjs"));
+assert.ok(job.includes("github.event_name == 'pull_request' || github.ref == 'refs/heads/main'"));
+assert.ok(workflow.includes("persist-credentials: $"+ "{{ github.event_name != 'pull_request' }}"));
+assert.ok(workflow.includes('V7_PROVIDER_PROTECTED_PUBLICATION_PENDING'));
+assert.ok(workflow.includes('data/v7-provider-continuity.json'));
+assert.ok(workflow.includes('git push origin "HEAD:refs/heads/$branch"'));
+assert.doesNotMatch(workflow,/git push origin HEAD:main|git reset --hard origin\/main/);
+assert.ok(workflow.indexOf('Record current forward diagnostic continuity')<workflow.indexOf('Upload provider feasibility and V7 plans'));
+assert.ok(workflow.indexOf('Upload provider feasibility and V7 plans')<workflow.indexOf('Stage protected V7 diagnostic data handoff'));
 assert.match(workflow,/run: node scripts\/test-paper-v7-probe-priority\.mjs/);
 assert.match(planner,/NO_VERIFIED_OPEN_SESSION_SAMPLE/);
 assert.match(planner,/EXPIRED_OR_INVALID_PROVIDER_SAMPLE/);
