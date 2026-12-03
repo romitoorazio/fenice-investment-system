@@ -55,7 +55,7 @@ jobs:
           node scripts/test-one-global-strategy-genesis-http.mjs
 
       - name: Owner-only private strategy accounting and dashboard regression
-        run: node scripts/test-one-global-strategy-private-status.mjs
+        run: node --experimental-strip-types scripts/test-one-global-strategy-private-status.mjs
 
       - name: Repository secret scan
         run: node scripts/scan-repository-secrets.mjs
