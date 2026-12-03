@@ -42,12 +42,20 @@ assert.match(workflow,/concurrency:\n\s+group: fenice-world-terminal-writer\n\s+
   "World Terminal must own a dedicated non-cancelling queue");
 assert.doesNotMatch(workflow,/\s+group: fenice-data-writer\n/,
   "Shared data-bot concurrency can starve Terminal of fresh snapshots");
-// Running Terminal independently is safe only because its writer replays the
-// generated data on latest main and retries rejected concurrent pushes.
-assert.match(workflow,/for attempt in 1 2 3 4 5 6; do/);
-assert.match(workflow,/git fetch origin main/);
-assert.match(workflow,/git reset --hard origin\/main/);
-assert.match(workflow,/git push origin HEAD:main/);
+// Exact-main and unique protected data branch; no stale overwrite or direct push.
+assert.match(workflow,/ref: \$\{\{ github\.sha \}\}/);
+assert.match(workflow,/Require exact current main before Terminal generation/);
+assert.match(workflow,/branch="data\/terminal-handoff-\$GITHUB_RUN_ID-\$GITHUB_RUN_ATTEMPT"/);
+assert.match(workflow,/git push origin "HEAD:refs\/heads\/\$branch"/);
+assert.doesNotMatch(workflow,/git push origin HEAD:main|git reset --hard|--force/);
+const stage=workflow.indexOf('Stage bounded Terminal research handoff');
+const retain=workflow.indexOf('Retain verified Terminal handoff before publication');
+const publish=workflow.indexOf('Commit terminal intelligence without touching PAPER state');
+assert.ok(stage>=0&&retain>stage&&publish>retain);
+const writer=workflow.slice(publish,workflow.indexOf('# Explicit provenance',publish));
+assert.match(writer,/verify-and-stage/);
+assert.match(writer,/TERMINAL_PROTECTED_PUBLICATION_PENDING[\s\S]*exit 1\s*$/);
+assert.equal((writer.match(/git ls-remote origin refs\/heads\/main/g)||[]).length,2);
 
 const publication=workflow.split("- name: Confirm scheduled Foundation Terminal publication for PAPER")[1];
 assert.ok(publication,"post-publication scheduled provenance marker must exist");
