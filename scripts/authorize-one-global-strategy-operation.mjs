@@ -3,14 +3,15 @@ import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {STRATEGY_OPERATION_AUDIENCE} from '../lib/trading/one-global-cloud-workflow-auth.mjs';
+import {STRATEGY_OPERATION_AUDIENCE,strategyOperatingAudience} from '../lib/trading/one-global-cloud-workflow-auth.mjs';
 import {operatingAuthorityFromOwnerEvent} from '../lib/trading/one-global-strategy-operating-authority.mjs';
 export async function invokeOperatingAuthority({authority,env=process.env,fetcher=fetch}){
   const url=new URL(env.ACTIONS_ID_TOKEN_REQUEST_URL);
   if(url.protocol!=='https:'||!url.hostname.endsWith('.actions.githubusercontent.com')
     ||url.username||url.password||url.port||!env.ACTIONS_ID_TOKEN_REQUEST_TOKEN)
     throw Error('OPERATING_OIDC_UNAVAILABLE');
-  url.searchParams.set('audience',STRATEGY_OPERATION_AUDIENCE);
+  const witness={issueCommentId:authority.approvalEvidence.issueCommentId,approvedAt:authority.approvedAt};
+  url.searchParams.set('audience',strategyOperatingAudience(witness));
   const identity=await fetcher(url,{redirect:'error',signal:AbortSignal.timeout(10000),
     headers:{Authorization:'Bearer '+env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}});
   if(!identity.ok)throw Error('OPERATING_OIDC_UNAVAILABLE');
@@ -18,10 +19,13 @@ export async function invokeOperatingAuthority({authority,env=process.env,fetche
   if(raw.length>20000)throw Error('OPERATING_OIDC_UNAVAILABLE');
   const {value}=JSON.parse(raw);
   if(typeof value!=='string'||value.length<100||value.length>16000)throw Error('OPERATING_OIDC_UNAVAILABLE');
-  const response=await fetcher(STRATEGY_OPERATION_AUDIENCE,{method:'POST',redirect:'error',
+  let response,body;
+  try{
+    response=await fetcher(STRATEGY_OPERATION_AUDIENCE,{method:'POST',redirect:'error',
     signal:AbortSignal.timeout(75000),headers:{Authorization:'Bearer '+value,'Content-Type':'application/json'},
-    body:JSON.stringify({issueCommentId:authority.approvalEvidence.issueCommentId,approvedAt:authority.approvedAt})});
-  const body=await response.text();
+    body:JSON.stringify(witness)});
+    body=await response.text();
+  }catch{throw Error('OPERATING_CLOUD_UNCONFIRMED');}
   if(body.length>2000)throw Error('OPERATING_RESPONSE_INVALID');
   const report=JSON.parse(body);
   if(!response.ok){
