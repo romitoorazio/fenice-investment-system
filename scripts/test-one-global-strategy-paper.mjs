@@ -7,7 +7,7 @@ import {
   ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID,runWorldPaperV7,
 } from "../lib/trading/world-paper-v7.mjs";
 import {auditOneGlobalStrategyLedger} from "../lib/trading/one-global-strategy-ledger-audit.mjs";
-import {captureStrategyObservation,buildStrategyExecutionReceipt} from '../lib/trading/one-global-strategy-execution-receipts.mjs';
+import {captureStrategyObservation,buildStrategyExecutionReceipt,MAX_STRATEGY_EXECUTION_RECEIPT_BYTES} from '../lib/trading/one-global-strategy-execution-receipts.mjs';
 import {runPrivateStrategyCycle} from '../lib/trading/one-global-strategy-private-cycle.mjs';
 import {operatingAuthorityFromWitness} from '../lib/trading/one-global-strategy-operating-authority.mjs';
 import {createR2StrategyPaperStore,createR2StrategyOperatingAuthorityStore} from "../lib/trading/one-global-r2-prospective-paper-store.mjs";
@@ -326,6 +326,9 @@ await assert.rejects(storage.archiveExecutionReceipt(extraField,operating),/STRA
 const changedEvent=structuredClone(buyReceipt);
 changedEvent.event.quantity+=1;
 await assert.rejects(storage.archiveExecutionReceipt(changedEvent,operating),/STRATEGY_EXECUTION_RECEIPT_INVALID/);
+const oversized=structuredClone(buyReceipt);
+oversized.extra=Array.from({length:MAX_STRATEGY_EXECUTION_RECEIPT_BYTES},()=> 'x').join('');
+await assert.rejects(storage.archiveExecutionReceipt(oversized,operating),/STRATEGY_EXECUTION_RECEIPT_INVALID/);
 const buyArchive=await storage.archiveExecutionReceipt(buyReceipt,operating);
 assert.equal(buyArchive.privateReadbackVerified,true);
 entry.receiptDigests=[buyArchive.digest];
@@ -343,6 +346,8 @@ const cycleArgs={reviewedCommit,committee:fixture.committee,instruments:[listing
     collected++;assert.deepEqual(targets,[listing]);
     return {captures:exitCaptures,entitlements:fixture.entitlements};
   }};
+await assert.rejects(runPrivateStrategyCycle({...cycleArgs,env:{VERCEL_ENV:'production',VERCEL_GIT_COMMIT_SHA:'b'.repeat(40)}}),/STRATEGY_CYCLE_DEPLOYMENT_SHA_MISMATCH/);
+await assert.rejects(runPrivateStrategyCycle({...cycleArgs,env:{VERCEL_ENV:'preview'},transport:undefined}),/STRATEGY_CYCLE_DEPLOYMENT_SHA_MISMATCH/);
 await assert.rejects(runPrivateStrategyCycle({...cycleArgs,committee:{
   ...fixture.committee,allDecisions:Array.from({length:301},()=>buyDecision)}}),/STRATEGY_CYCLE_COMMITTEE_LIMIT/);
 await assert.rejects(runPrivateStrategyCycle({...cycleArgs,committee:{
