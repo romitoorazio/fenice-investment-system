@@ -58,14 +58,15 @@ export function authorityFromGenesisEvent({event, env, checkedOutSha, nowIso}) {
 
 export async function initializeOnly({authority, store}) {
   const result = await store.initialize(authority);
+  if (result?.created !== true) throw Error("PAPER_GENESIS_ALREADY_EXISTS");
   const confirmed = await store.read();
   if (!confirmed || !confirmed.record || !confirmed.record.ledger
       || confirmed.record.ledger.campaignId !== ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID
       || confirmed.record.ledger.initialCapitalEuro !== ONE_GLOBAL_STRATEGY_PAPER_CAPITAL_EURO
       || confirmed.record.liveTradingAllowed !== false || confirmed.record.brokerConnectivityAllowed !== false
-      || (result.created && (confirmed.record.ledger.events.length !== 0
+      || (confirmed.record.ledger.events.length !== 0
          || confirmed.record.ledger.cashEuro !== 5000
-         || Object.keys(confirmed.record.ledger.positions).length !== 0)))
+         || Object.keys(confirmed.record.ledger.positions).length !== 0))
     throw Error("PAPER_GENESIS_READBACK_INVALID");
   return {campaignId: ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID,
     initialCapitalEuro: ONE_GLOBAL_STRATEGY_PAPER_CAPITAL_EURO,
