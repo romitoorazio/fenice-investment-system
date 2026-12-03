@@ -1,3 +1,4 @@
+import { parseAlphaVantageIpoCalendar } from "./alpha-vantage-ipo-calendar.mjs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -61,40 +62,6 @@ function provider(id, name, state, coverage, detail, ok = false) {
   });
 }
 
-function parseCsv(text) {
-  const rows = [];
-  let row = [];
-  let cell = "";
-  let quoted = false;
-  for (let index = 0; index < text.length; index += 1) {
-    const char = text[index];
-    const next = text[index + 1];
-    if (char === '"' && quoted && next === '"') {
-      cell += '"';
-      index += 1;
-    } else if (char === '"') {
-      quoted = !quoted;
-    } else if (char === "," && !quoted) {
-      row.push(cell.trim());
-      cell = "";
-    } else if ((char === "\n" || char === "\r") && !quoted) {
-      if (char === "\r" && next === "\n") index += 1;
-      row.push(cell.trim());
-      cell = "";
-      if (row.some(Boolean)) rows.push(row);
-      row = [];
-    } else {
-      cell += char;
-    }
-  }
-  if (cell || row.length) {
-    row.push(cell.trim());
-    if (row.some(Boolean)) rows.push(row);
-  }
-  if (rows.length < 2) return [];
-  const headers = rows[0].map((header) => header.trim());
-  return rows.slice(1).map((values) => Object.fromEntries(headers.map((header, index) => [header, values[index] ?? ""])));
-}
 
 function quarter(date) {
   return Math.floor(date.getUTCMonth() / 3) + 1;
@@ -203,21 +170,10 @@ async function collectAlphaVantage() {
 
   try {
     const csv = await request(`https://www.alphavantage.co/query?function=IPO_CALENDAR&apikey=${encodeURIComponent(key)}`, { format: "text" });
-    const rows = parseCsv(csv).slice(0, 30);
-    for (const [index, row] of rows.entries()) {
-      const name = row.name || row.company_name || row.symbol || `IPO ${index + 1}`;
-      discoveries.push({
-        id: `av-ipo-${row.symbol || index}-${row.ipoDate || row.ipo_date || index}`,
-        name,
-        category: "IPO",
-        signal: `IPO prevista ${row.ipoDate || row.ipo_date || "data da verificare"}; fascia prezzo ${row.priceRangeLow || row.price_range_low || "?"}-${row.priceRangeHigh || row.price_range_high || "?"}.`,
-        score: 70,
-        risk: 78,
-        date: row.ipoDate || row.ipo_date,
-        source: "Alpha Vantage IPO Calendar",
-      });
-    }
-    if (rows.length) successes += 1;
+    const result = parseAlphaVantageIpoCalendar(csv);
+    discoveries.push(...result.discoveries);
+    if (result.rejected) warnings.push(`Calendario IPO: ${result.rejected} righe non valide o duplicate escluse.`);
+    if (result.discoveries.length) successes += 1;
   } catch (error) {
     warnings.push(`Calendario IPO non acquisito: ${error instanceof Error ? error.message : String(error)}`);
   }

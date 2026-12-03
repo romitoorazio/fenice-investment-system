@@ -20,6 +20,9 @@ on:
       - "scripts/test-foundation-credential-wiring.mjs"
       - "scripts/test-final-foundation-governance.mjs"
       - "scripts/run-governance.mjs"
+      - "scripts/run-autonomy.mjs"
+      - "scripts/alpha-vantage-ipo-calendar.mjs"
+      - "scripts/test-alpha-vantage-ipo-calendar.mjs"
       - "scripts/test-engineering-evidence-publish-policy.mjs"
       - ".github/workflows/deployment-budget-guard.yml"
   push:
@@ -42,6 +45,9 @@ on:
       - "scripts/test-foundation-credential-wiring.mjs"
       - "scripts/test-final-foundation-governance.mjs"
       - "scripts/run-governance.mjs"
+      - "scripts/run-autonomy.mjs"
+      - "scripts/alpha-vantage-ipo-calendar.mjs"
+      - "scripts/test-alpha-vantage-ipo-calendar.mjs"
       - "scripts/test-engineering-evidence-publish-policy.mjs"
       - ".github/workflows/deployment-budget-guard.yml"
 permissions:
@@ -65,3 +71,5 @@ jobs:
         run: node scripts/test-foundation-credential-wiring.mjs
       - name: Verify PAPER recovery subscriptions do not fan out into duplicate jobs
         run: node scripts/test-paper-dispatch-fanout-budget.mjs
+      - name: Reject malformed Alpha Vantage IPO calendar rows
+        run: node scripts/test-alpha-vantage-ipo-calendar.mjs
