@@ -25,9 +25,12 @@ assert.ok(pushPaths, "terminal push path configuration must remain present");
 assert.doesNotMatch(
   pushPaths,
   /data\/(?:fundamental-research|global-source-health)\.json/,
-  "Foundation output files must not also dispatch World Terminal through push",
+  "Only the canonical Foundation snapshot, not companion source files, may trigger Terminal",
 );
 assert.match(pushPaths, /scripts\/run-terminal-engine\.mjs/, "terminal code changes must still trigger validation");
+assert.match(pushPaths, /data\/latest-snapshot\.json/, "reviewed Foundation publication on main must wake Terminal");
+assert.equal([...pushPaths.matchAll(/data\/latest-snapshot\.json/g)].length,1,"one canonical Foundation publication trigger");
+assert.doesNotMatch(pushPaths,/data\/investment-committee\.json|data\/terminal-intelligence\.json/,"Terminal publication cannot recursively wake itself");
 assert.doesNotMatch(pushPaths,/data\/one-global-forward-research-ledger\.json/,
   "Appending a research observation must not recursively re-dispatch the Terminal");
 assert.match(
