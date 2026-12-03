@@ -9,6 +9,10 @@ on:
   push:
     branches: [main]
     paths:
+      # Protected Foundation writes terminate pending reviewed publication.
+      # Only the canonical snapshot on a reviewed main push wakes Terminal;
+      # the unmerged handoff branch and Terminal output do not.
+      - "data/latest-snapshot.json"
       - "scripts/run-terminal-engine.mjs"
       - "scripts/terminal-protected-handoff.mjs"
       - "scripts/test-terminal-protected-handoff.mjs"
