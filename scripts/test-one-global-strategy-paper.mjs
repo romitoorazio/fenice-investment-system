@@ -317,6 +317,15 @@ const buyReceipt=buildStrategyExecutionReceipt({event:run.outputPaperLedger.even
 const changedReceipt=structuredClone(buyReceipt);
 changedReceipt.captures[0].bodyBase64=Buffer.from('tampered-fixture').toString('base64');
 await assert.rejects(storage.archiveExecutionReceipt(changedReceipt,operating),/STRATEGY_EXECUTION_RECEIPT_INVALID/);
+const priceTamper=structuredClone(buyReceipt);
+priceTamper.captures[0].observation.price+=0.1;
+await assert.rejects(storage.archiveExecutionReceipt(priceTamper,operating),/STRATEGY_EXECUTION_RECEIPT_INVALID/);
+const extraField=structuredClone(buyReceipt);
+extraField.captures[0].requestMetadata='untrusted-fixture';
+await assert.rejects(storage.archiveExecutionReceipt(extraField,operating),/STRATEGY_EXECUTION_RECEIPT_INVALID/);
+const changedEvent=structuredClone(buyReceipt);
+changedEvent.event.quantity+=1;
+await assert.rejects(storage.archiveExecutionReceipt(changedEvent,operating),/STRATEGY_EXECUTION_RECEIPT_INVALID/);
 const buyArchive=await storage.archiveExecutionReceipt(buyReceipt,operating);
 assert.equal(buyArchive.privateReadbackVerified,true);
 entry.receiptDigests=[buyArchive.digest];
@@ -334,6 +343,17 @@ const cycleArgs={reviewedCommit,committee:fixture.committee,instruments:[listing
     collected++;assert.deepEqual(targets,[listing]);
     return {captures:exitCaptures,entitlements:fixture.entitlements};
   }};
+await assert.rejects(runPrivateStrategyCycle({...cycleArgs,committee:{
+  ...fixture.committee,allDecisions:Array.from({length:301},()=>buyDecision)}}),/STRATEGY_CYCLE_COMMITTEE_LIMIT/);
+await assert.rejects(runPrivateStrategyCycle({...cycleArgs,committee:{
+  ...fixture.committee,allDecisions:Array.from({length:31},()=>buyDecision)}}),/STRATEGY_CYCLE_COMMITTEE_LIMIT/);
+assert.equal(collected,0);
+const previousReceiptKey='strategy-paper-5000/receipts/'+buyArchive.digest+'.json';
+const previousReceipt=files.get(previousReceiptKey);
+files.delete(previousReceiptKey);
+await assert.rejects(runPrivateStrategyCycle(cycleArgs),/STRATEGY_EXECUTION_RECEIPT_MISSING_OR_CORRUPT/);
+assert.equal((await storage.read()).etag,afterEntry.etag);
+files.set(previousReceiptKey,previousReceipt);
 const committedExit=await runPrivateStrategyCycle(cycleArgs);
 assert.equal(committedExit.state,'VIRTUAL_FILLS_COMMITTED_PRIVATE');assert.equal(committedExit.newFills,1);
 assert.equal(committedExit.virtualSells,1);assert.equal(committedExit.privateReceiptReadbackVerified,true);
@@ -347,7 +367,7 @@ assert.equal((await runPrivateStrategyCycle(cycleArgs)).newFills,0);
 assert.equal(objectVersion,writeCount);
 const expired=await runPrivateStrategyCycle({...cycleArgs,reviewedCommit:'b'.repeat(40)});
 assert.equal(expired.state,'OPERATING_AUTHORITY_MISSING');
-assert.equal(collected,2);
+assert.equal(collected,3);
 assert.equal(objectVersion,writeCount);
 console.log('PASS synthetic private strategy coordinator: immutable receipt replay, atomic SELL, duplicate suppression and missing approval denial');
 assert.deepEqual(closedJournal.record.ledger,profitExit.outputPaperLedger);
