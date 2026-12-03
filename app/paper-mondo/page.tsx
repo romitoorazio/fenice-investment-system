@@ -3,8 +3,8 @@ import master from "@/data/instrument-master.json";
 import regionalSeeds from "@/data/world-paper-v7-research-seeds.json";
 import funnel from "@/data/world-equity-funnel-status.json";
 import reference from "@/data/global-reference-coverage.json";
-import { ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID, runWorldPaperV7 } from "@/lib/trading/world-paper-v7.mjs";
-import strategyGenesis from "@/data/one-global-strategy-paper-5000-genesis.json";
+import { runWorldPaperV7 } from "@/lib/trading/world-paper-v7.mjs";
+import OneGlobalStrategyAccounting from "@/components/OneGlobalStrategyAccounting";
 import bakedObservations from "@/data/world-v7-provider-observation.json";
 import bakedEod from "@/data/world-v7-eod-research.json";
 import bakedWorldLedger from "@/data/world-v7-validation-ledger.json";
@@ -129,11 +129,6 @@ export default async function WorldPaperPilotPage() {
     entitlements: { sources: [], sessions: [], fx: [] },
   });
   const readAt = Date.parse(report.generatedAt);
-  const { paperLedger: startingPortfolio } = runWorldPaperV7({
-    nowIso: report.generatedAt, paperCampaignId: ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID,
-    previousLedger: strategyGenesis,
-  });
-  const euros = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
   return (
     <main className="min-h-screen bg-slate-950 p-4 text-white sm:p-8">
       <div className="mx-auto max-w-5xl space-y-6">
@@ -148,13 +143,7 @@ export default async function WorldPaperPilotPage() {
             Gli orari indicativi non sono prova di mercato aperto.
           </p>
         </header>
-        <section className="rounded-2xl border border-sky-300/25 bg-sky-400/5 p-4" aria-label="Campagna strategica PAPER">
-          <h2 className="font-black">Campagna strategica PAPER</h2>
-          <p className="mt-2 text-sm text-slate-300">
-            Capitale iniziale virtuale {euros.format(startingPortfolio.initialCapitalEuro!)}.
-            La campagna è predisposta e richiede l’autorizzazione del proprietario, dati ammessi e persistenza privata prima dell’avvio.
-          </p>
-        </section>
+        <OneGlobalStrategyAccounting />
         <section className="grid gap-3 sm:grid-cols-4" aria-label="Prove mondiali">
           <div className="rounded-xl border border-white/15 p-4">
             <p className="text-xs text-slate-400">Riferimenti ricerca</p><p className="text-2xl font-black">{funnel.selected}</p>
