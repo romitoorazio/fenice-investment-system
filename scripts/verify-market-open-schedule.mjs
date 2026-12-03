@@ -9,11 +9,19 @@ import path from "node:path";
 export const RECOVERY_EARLIEST_ET_MINUTE = 9 * 60 + 45;
 const MAX_EARLY_RECOVERY_WAIT_MS = 120_000;
 export const RECOVERY_LATEST_ET_MINUTE = 11 * 60 + 30;
-const SCHEDULES = new Set([
-  "45 13 * * 1-5", // US summer opening window
-  "45 14 * * 1-5", // US winter opening window
-  "15 16 * * 1-5", // Mid-session recovery, valid across DST
+const NEW_YORK = "America/New_York";
+const SCHEDULES = new Map([
+  ["45 9 * * 1-5", NEW_YORK],
+  ["15 16 * * 1-5", "UTC"], // Mid-session recovery, valid across DST
 ]);
+const easternClock = new Intl.DateTimeFormat("en-US", {
+  timeZone: NEW_YORK, year: "numeric", month: "2-digit", day: "2-digit",
+  weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+const easternParts = instant => Object.fromEntries(easternClock.formatToParts(instant)
+  .map(part => [part.type, part.value]));
+const asUtc = (parts, hour=parts.hour, minute=parts.minute) =>
+  Date.UTC(Number(parts.year), Number(parts.month)-1, Number(parts.day), Number(hour), Number(minute));
 export const MAX_SCHEDULE_DELAY_MINUTES = 75;
 
 /**
@@ -47,10 +55,7 @@ export function assessOpenReadinessSchedule({
       return { ...base, ok: false, status: "UNTRUSTED_RECOVERY_PROVENANCE",
         samplingKind: "NO_MARKET_OPEN_EVIDENCE" };
     }
-    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
-      timeZone: "America/New_York", weekday: "short", hour: "2-digit",
-      minute: "2-digit", hourCycle: "h23",
-    }).formatToParts(checkedAt).map(x => [x.type,x.value]));
+    const parts = easternParts(checkedAt);
     const marketMinutes = Number(parts.hour)*60+Number(parts.minute);
     const weekday = !["Sat","Sun"].includes(parts.weekday);
     const inWindow = weekday && marketMinutes >= RECOVERY_EARLIEST_ET_MINUTE
@@ -68,20 +73,24 @@ export function assessOpenReadinessSchedule({
     return { ...base, ok: true, status: "NOT_SCHEDULED" };
   }
   const normalized = String(schedule || "").trim();
-  if (!SCHEDULES.has(normalized)) {
+  const timeZone = SCHEDULES.get(normalized);
+  if (!timeZone) {
     return { ...base, ok: false, status: "UNKNOWN_SCHEDULE" };
   }
   const [minute, hour] = normalized.split(" ").map(Number);
   const current = checkedAt.getTime();
+  const localToday = timeZone === NEW_YORK ? asUtc(easternParts(checkedAt), 0, 0)
+    : Date.UTC(checkedAt.getUTCFullYear(), checkedAt.getUTCMonth(), checkedAt.getUTCDate());
   let latest = null;
   for (let back = 0; back <= 7; back++) {
-    const candidate = new Date(Date.UTC(
-      checkedAt.getUTCFullYear(), checkedAt.getUTCMonth(),
-      checkedAt.getUTCDate() - back, hour, minute,
-    ));
-    const weekday = candidate.getUTCDay();
-    if (weekday < 1 || weekday > 5 || candidate.getTime() > current + 5000) continue;
-    if (latest === null || candidate.getTime() > latest) latest = candidate.getTime();
+    const civil = new Date(localToday - back*86400_000 + (hour*60+minute)*60_000);
+    if (civil.getUTCDay() < 1 || civil.getUTCDay() > 5) continue;
+    // At 09:45 New York the offset is stable even on DST transition days.
+    const target = civil.getTime();
+    const candidate = timeZone === NEW_YORK ? target + (target - asUtc(easternParts(civil))) : target;
+    if (candidate > current+5000) continue;
+    latest = candidate;
+    break;
   }
   if (latest === null) {
     return { ...base, ok: false, status: "SCHEDULE_WINDOW_UNAVAILABLE" };
@@ -90,6 +99,7 @@ export function assessOpenReadinessSchedule({
   return {
     ...base,
     scheduledAt: new Date(latest).toISOString(),
+    scheduleTimeZone: timeZone,
     delayMinutes,
     ok: delayMinutes >= -0.1 && delayMinutes <= maxDelayMinutes,
     status: delayMinutes >= -0.1 && delayMinutes <= maxDelayMinutes ? "ON_TIME" : "MISSED_SCHEDULE_WINDOW",
