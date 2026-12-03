@@ -425,3 +425,5 @@ await import('./test-one-global-strategy-alpaca-session.mjs');
 await import('./test-one-global-strategy-alpaca-quote.mjs');
 
 await import('./test-one-global-strategy-native-collector.mjs');
+
+await import('./test-one-global-strategy-cycle-http.mjs');

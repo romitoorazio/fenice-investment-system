@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import {handlePrivateStrategyCycle,readStrategyCycleInputs} from '../lib/trading/one-global-strategy-cycle-http.mjs';
+const release='a'.repeat(40),source='b'.repeat(40);
+const env={VERCEL_ENV:'production',VERCEL_GIT_COMMIT_SHA:release};
+const flags={certificationCredit:0,brokerConnectivityAllowed:false,liveTradingAllowed:false};
+const req=(body)=>new Request('https://example.invalid/',{method:'POST',headers:{Authorization:'Bearer fixture'},...(body===undefined?{}:{body})});
+let reads=0,cycles=0,registries=0;
+const entitlements={sources:[],sessions:[],fx:[]};
+const args={env,authorize:async({deploymentCommit})=>({authorized:true,reviewedCommit:deploymentCommit,sourceCommit:source}),
+  loadInputs:async commit=>{reads++;assert.equal(commit,source);return {committee:{allDecisions:[]},instruments:[]};},
+  registryReader:()=>({read:async commit=>{registries++;assert.equal(commit,release);return entitlements;}}),
+  collector:({entitlements:e})=>async()=>({captures:[],entitlements:e}),
+  runCycle:async opts=>{cycles++;assert.equal(opts.reviewedCommit,release);
+    assert.deepEqual(await opts.collectMarketEvidence({targets:[]}),{captures:[],entitlements});
+    return {state:'NO_NEW_VIRTUAL_FILLS',newFills:0,buySignals:0,qualifiedMarketListings:0,...flags};}};
+assert.equal((await handlePrivateStrategyCycle(req(),{...args,env:{}})).status,403);
+assert.equal((await handlePrivateStrategyCycle(req(),{...args,authorize:async()=>({authorized:false})})).status,401);
+assert.equal((await handlePrivateStrategyCycle(req('{}'),args)).status,400);
+assert.equal(reads,0);assert.equal(cycles,0);assert.equal(registries,0);
+const response=await handlePrivateStrategyCycle(req(),args);
+assert.equal(response.status,200);assert.deepEqual(await response.json(),{state:'NO_NEW_VIRTUAL_FILLS',newFills:0,buySignals:0,qualifiedMarketListings:0,...flags});
+assert.equal(cycles,1);assert.equal(registries,1);
+const missing=await handlePrivateStrategyCycle(req(),{...args,registryReader:()=>({read:async()=>{throw Error('R2_PROSPECTIVE_STRATEGY_REGISTRY_MISSING');}})});
+assert.equal(missing.status,409);assert.equal((await missing.json()).state,'PRIVATE_REGISTRY_MISSING');
+const unclear=await handlePrivateStrategyCycle(req(),{...args,runCycle:async()=>{throw Error('private upstream');}});
+assert.equal((await unclear.json()).newFills,null);
+const seen=[];
+const inputs=await readStrategyCycleInputs(source,async url=>{
+  seen.push(url);assert(url.includes('/'+source+'/data/'));
+  return Response.json(url.endsWith('investment-committee.json')?{allDecisions:[]}:{instruments:[]});
+});
+assert.equal(seen.length,3);assert.deepEqual(inputs,{committee:{allDecisions:[]},instruments:[]});
+await assert.rejects(readStrategyCycleInputs('main',async()=>{throw Error('unexpected network');}),/STRATEGY_INPUT_INVALID/);
+console.log('PASS scheduled private strategy boundary: authenticated bodyless call, pinned data, private registry, sanitized no-fill report.');

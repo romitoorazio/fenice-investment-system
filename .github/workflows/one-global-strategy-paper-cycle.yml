@@ -1,0 +1,52 @@
+name: Fenice Private Strategy PAPER Cycle
+on:
+  schedule:
+    - cron: '17,47 13-21 * * 1-5'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/one-global-strategy-paper-cycle.yml'
+      - 'app/api/paper/one-global-strategy-cycle/**'
+      - 'lib/trading/one-global-strategy-cycle-http.mjs'
+      - 'lib/trading/one-global-cloud-workflow-auth.mjs'
+      - 'scripts/invoke-one-global-strategy-cycle.mjs'
+      - 'scripts/test-one-global-strategy-cycle-http.mjs'
+      - 'scripts/test-one-global-cloud-workflow-auth.mjs'
+permissions:
+  contents: read
+jobs:
+  regression:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: node scripts/test-one-global-cloud-workflow-auth.mjs
+      - run: node scripts/test-one-global-strategy-paper.mjs
+  cycle:
+    if: >-
+      github.repository == 'romitoorazio/fenice-investment-system' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.actor == 'romitoorazio'))
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: one-global-strategy-paper-scheduled-cycle
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: node scripts/invoke-one-global-strategy-cycle.mjs
