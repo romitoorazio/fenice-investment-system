@@ -26,10 +26,17 @@ try{
   assert.equal(m.files.length,1);assert.equal(m.files[0].baseSha256,hash(git('show','HEAD:'+file)));assert.equal(m.files[0].sha256,hash(fs.readFileSync(path.join(root,file))));
   assert.equal(m.liveTradingAllowed,false);assert.equal(m.certificationCredit,0);assert.equal(verifyDcfHandoff(args),file);
   write(file,report);assert.throws(()=>verifyDcfHandoff(args),/PATH_SCOPE_INVALID/);write(file,next);
-  const cli=()=>spawnSync(process.execPath,[fileURLToPath(new URL('./dcf-protected-handoff.mjs',import.meta.url)),'verify-and-stage',archive],{cwd:root,env:{...process.env,...env},encoding:'utf8'});
+  const cli=(archivePath=archive)=>spawnSync(process.execPath,[fileURLToPath(new URL('./dcf-protected-handoff.mjs',import.meta.url)),'verify-and-stage',archivePath],{cwd:root,env:{...process.env,...env},encoding:'utf8'});
   write('data/untracked.json',{bad:true});assert.notEqual(cli().status,0);fs.unlinkSync(path.join(root,'data/untracked.json'));
   assert.equal(git('diff','--cached','--name-only').toString(),'');
   const staged=cli();assert.equal(staged.status,0,staged.stderr);
+  assert.deepEqual(git('cat-file','blob',':'+file),fs.readFileSync(path.join(archive,file)));
+  git('reset','--',file);
+  const alias=path.join(dir,'archive-parent-alias');
+  fs.symlinkSync(dir,alias,'dir');
+  const aliasedArchive=path.join(alias,path.basename(archive));
+  assert.equal(verifyDcfHandoff({...args,archive:aliasedArchive}),file);
+  const stagedThroughAlias=cli(aliasedArchive);assert.equal(stagedThroughAlias.status,0,stagedThroughAlias.stderr);
   assert.deepEqual(git('cat-file','blob',':'+file),fs.readFileSync(path.join(archive,file)));
   git('reset','--',file);
   fs.writeFileSync(path.join(archive,file),'tampered');assert.throws(()=>verifyDcfHandoff(args),/INTEGRITY_MISMATCH/);

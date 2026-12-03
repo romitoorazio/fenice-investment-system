@@ -60,11 +60,12 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
     const args={root:process.cwd(),archive,env:process.env};
     if(mode==='stage'){stageDcfHandoff(args);console.log('DCF_HANDOFF_STAGED: 1 file');}
     else if(mode==='verify-and-stage'){
-      verifyDcfHandoff(args);
+      const archiveRoot=fs.realpathSync(archive);
+      verifyDcfHandoff({...args,archive:archiveRoot});
       if(git(args.root,'diff','--cached','--name-only','-z').length)die('PREEXISTING_INDEX');
       git(args.root,'add','--',file);
       if(git(args.root,'diff','--cached','--name-only','-z').toString()!==file+'\0')die('INDEX_SCOPE');
-      if(!git(args.root,'cat-file','blob',':'+file).equals(read(archive,file)))die('INDEX_BYTES_MISMATCH');
+      if(!git(args.root,'cat-file','blob',':'+file).equals(read(archiveRoot,file)))die('INDEX_BYTES_MISMATCH');
       console.log('DCF_HANDOFF_VERIFIED: 1 file');
     }else die('MODE_INVALID');
   }catch{console.error('DCF_PROTECTED_HANDOFF_FAILED_CLOSED');process.exitCode=1;}
