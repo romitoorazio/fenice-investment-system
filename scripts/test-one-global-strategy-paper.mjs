@@ -334,10 +334,10 @@ const cycleArgs={reviewedCommit,committee:fixture.committee,instruments:[listing
     collected++;assert.deepEqual(targets,[listing]);
     return {captures:exitCaptures,entitlements:fixture.entitlements};
   }};
-const closed=await runPrivateStrategyCycle(cycleArgs);
-assert.equal(closed.state,'VIRTUAL_FILLS_COMMITTED_PRIVATE');assert.equal(closed.newFills,1);
-assert.equal(closed.virtualSells,1);assert.equal(closed.privateReceiptReadbackVerified,true);
-assert.equal(closed.certificationCredit,0);assert.equal(closed.liveTradingAllowed,false);
+const committedExit=await runPrivateStrategyCycle(cycleArgs);
+assert.equal(committedExit.state,'VIRTUAL_FILLS_COMMITTED_PRIVATE');assert.equal(committedExit.newFills,1);
+assert.equal(committedExit.virtualSells,1);assert.equal(committedExit.privateReceiptReadbackVerified,true);
+assert.equal(committedExit.certificationCredit,0);assert.equal(committedExit.liveTradingAllowed,false);
 const closedJournal=await storage.read();
 assert.equal(closedJournal.record.receiptDigests.length,2);
 assert.equal(closedJournal.record.receiptDigests[0],buyArchive.digest);
