@@ -314,6 +314,23 @@ const capturesFrom=(quotes,sessions,receivedAt)=>[
 const captures=capturesFrom(fixture.quotes,fixture.sessions,now);
 const buyReceipt=buildStrategyExecutionReceipt({event:run.outputPaperLedger.events[0],instrument:listing,captures,
   entitlements:fixture.entitlements,reviewedCommit,decisionSnapshotSha256:run.decisionSnapshotSha256});
+for(const registryKey of ['sources','sessions','fx']){
+  const invalidRegistry=structuredClone(buyReceipt);
+  invalidRegistry.entitlements[registryKey].unshift(null);
+  await assert.rejects(storage.archiveExecutionReceipt(invalidRegistry,operating),/^Error: STRATEGY_EXECUTION_RECEIPT_INVALID$/);
+  assert.throws(()=>buildStrategyExecutionReceipt({event:run.outputPaperLedger.events[0],instrument:listing,captures,
+    entitlements:invalidRegistry.entitlements,reviewedCommit,decisionSnapshotSha256:run.decisionSnapshotSha256}),/^Error: STRATEGY_EXECUTION_RECEIPT_INVALID$/);
+}
+for(const registryKey of ['sources','sessions','fx']){
+  const sparseRegistry=structuredClone(buyReceipt);
+  sparseRegistry.entitlements[registryKey].length++;
+  await assert.rejects(storage.archiveExecutionReceipt(sparseRegistry,operating),/^Error: STRATEGY_EXECUTION_RECEIPT_INVALID$/);
+  assert.throws(()=>buildStrategyExecutionReceipt({event:run.outputPaperLedger.events[0],instrument:listing,captures,
+    entitlements:sparseRegistry.entitlements,reviewedCommit,decisionSnapshotSha256:run.decisionSnapshotSha256}),/^Error: STRATEGY_EXECUTION_RECEIPT_INVALID$/);
+}
+const sparseCaptures=structuredClone(buyReceipt);
+sparseCaptures.captures.length++;
+await assert.rejects(storage.archiveExecutionReceipt(sparseCaptures,operating),/^Error: STRATEGY_EXECUTION_RECEIPT_INVALID$/);
 const changedReceipt=structuredClone(buyReceipt);
 changedReceipt.captures[0].bodyBase64=Buffer.from('tampered-fixture').toString('base64');
 await assert.rejects(storage.archiveExecutionReceipt(changedReceipt,operating),/STRATEGY_EXECUTION_RECEIPT_INVALID/);
@@ -385,3 +402,7 @@ console.log("PASS ONE GLOBAL signal-to-PAPER bridge: real repository 0 COMPRA, s
 
 // Production quality already requires this suite on the exact released SHA.
 await import('./test-one-global-strategy-operating-authority.mjs');
+
+await import('./test-one-global-strategy-twelve-data.mjs');
+
+await import('./test-one-global-strategy-alpaca-session.mjs');
