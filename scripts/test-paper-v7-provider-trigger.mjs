@@ -14,7 +14,16 @@ assert.match(job,/github\.event\.workflow_run\.event == 'workflow_dispatch'/);
 assert.match(job,/github\.event\.workflow_run\.event == 'schedule'/);
 assert.match(workflow,/cancel-in-progress: false/);
 assert.match(workflow,/ref: \$\{\{ github\.event_name == 'pull_request' && github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}/);
-assert.match(workflow,/if: github\.event_name != 'pull_request'\n\s+env:\n[\s\S]*?run: node --experimental-strip-types scripts\/probe-paper-provider-feasibility\.mjs/);
+const probe=workflow.split('      - name: Probe read-only provider feasibility\n')[1]?.split('\n      - name:')[0]||'';
+assert.ok(probe.includes("if: github.event_name != 'pull_request'"));
+for(const name of ["APCA_API_KEY_ID","APCA_API_SECRET_KEY","TWELVE_DATA_API_KEY"]){
+  const binding=name+": $"+ "{{ secrets."+name+" }}";
+  assert.ok(probe.includes(binding));
+  assert.equal(workflow.split(binding).length,2);
+}
+assert.ok(probe.includes("run: node --experimental-strip-types scripts/probe-paper-provider-feasibility.mjs"));
+assert.ok(job.includes("github.event_name == 'pull_request' || github.ref == 'refs/heads/main'"));
+assert.ok(workflow.includes("persist-credentials: $"+ "{{ github.event_name != 'pull_request' }}"));
 assert.ok(workflow.includes('V7_PROVIDER_PROTECTED_PUBLICATION_PENDING'));
 assert.ok(workflow.includes('data/v7-provider-continuity.json'));
 assert.ok(workflow.includes('git push origin "HEAD:refs/heads/$branch"'));

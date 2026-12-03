@@ -7,7 +7,7 @@ import {
 } from "../lib/trading/execution-market-data.ts";
 import { DEFAULT_MARKET_DATA_QUORUM_LIMITS } from "../lib/trading/market-data-quorum.ts";
 import { diagnosticQuoteAgeSeconds, diagnosticQuoteFresh, chooseAlpacaIexDiagnosticPrice, recheckProviderProbeQuote, providerProbeMarketOpen } from "../lib/intelligence/paper-provider-probe-truth.mjs";
-import { getAlpacaPaperClock } from "../lib/market/alpaca-paper-clock-runtime.mjs";
+import { fetchAlpacaPaperClock } from "../lib/market/alpaca-paper-clock-runtime.mjs";
 import { parseTwelveDataQuoteTime, unwrapTwelveDataBatchQuote } from "../lib/trading/twelve-data-batch.mjs";
 
 const targetSymbols = [...new Set(String(process.env.FENICE_FEASIBILITY_SYMBOLS || "SPY,QQQ,AAPL,MSFT,ASML,TSM,NVDA")
@@ -170,7 +170,8 @@ const instruments = targetSymbols.map((symbol) => {
   };
 });
 
-const marketSession = await getAlpacaPaperClock();
+const marketSession = await fetchAlpacaPaperClock({keyId:alpacaKey,secretKey:alpacaSecret,
+  fetcher:(url,options)=>fetch(url,{...options,redirect:"error"})});
 const marketOpen = providerProbeMarketOpen(marketSession);
 const twelveMap = marketOpen
   ? await probeTwelveBatch(instruments.filter((instrument) => instrument.twelveDataCandidate))

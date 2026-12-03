@@ -17,6 +17,7 @@ globalThis.fetch=async (input,options={})=>{
   if((options.method||"GET")!=="GET")throw Error("WRITES_FORBIDDEN");
   appendFileSync("calls.jsonl",JSON.stringify({host:url.hostname,path:url.pathname})+"\n");
   if(url.href==="https://paper-api.alpaca.markets/v2/clock"){
+    if(options.redirect!=="error")throw Error("REDIRECT_MUST_BE_DENIED");
     if(process.env.PROBE_CASE==="UNKNOWN")return Response.json({error:"denied"},{status:403});
     return Response.json({timestamp:new Date(now).toISOString(),is_open:process.env.PROBE_CASE!=="CLOSED"});
   }
@@ -30,6 +31,7 @@ globalThis.fetch=async (input,options={})=>{
     return Response.json(data);
   }
   if(url.hostname==="data.alpaca.markets"&&url.pathname.endsWith("/quotes/latest")){
+    if(options.redirect!=="error")throw Error("REDIRECT_MUST_BE_DENIED");
     const t=new Date(now).toISOString().replace(".000Z",".000123456Z");
     if(process.env.PROBE_CASE==="EXPIRES")now+=70000;
     return Response.json({quote:{bp:99.9,ap:100.1,t}});

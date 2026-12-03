@@ -1,3 +1,4 @@
+import {foundationConsumptionDiagnostic} from './stage-research-foundation-input.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {buildResearchSnapshot,verifyResearchSnapshot,planResearchShadowAdvance} from '../lib/intelligence/research-snapshot-contract.mjs';
@@ -141,6 +142,33 @@ const recoveryFetch=async(url,options)=>{
 responses.set(122,failedPrior);
 responses.set(125,{...currentRun,path:'.github/workflows/research-terminal-legacy-recovery.yml'});
 const recoveryArgs={...args,env:recoveryEnv,eventPayload:recoveryEvent,fetchImpl:recoveryFetch};
+const safeDenials=[];
+const diagnosed=createResearchRunAuthenticator({...recoveryArgs,onDenied:code=>safeDenials.push(code)});
+assert.equal(await diagnosed(terminalOrigin),true);
+assert.deepEqual(safeDenials,[]);
+// API shape from the real scheduled handoff: the later staging and retention
+// succeeded, and only protected publication failed. No live run is replayed.
+const fullSteps=[
+ {name:'Collect and validate sources',number:7,status:'completed',conclusion:'success'},
+ {...recoverySteps[0],number:8},{...recoverySteps[1],number:10},{...recoverySteps[2],number:11},
+ {name:'Stage bounded Foundation research handoff',number:12,status:'completed',conclusion:'success'},
+ {name:'Retain verified Foundation handoff before publication',number:13,status:'completed',conclusion:'success'},
+ {...recoverySteps[3],number:14},
+ {name:'Post Checkout repository',number:28,status:'completed',conclusion:'success'},
+];
+const baselineJobs=recoveryJobs;
+recoveryJobs={...baselineJobs,jobs:[{...baselineJobs.jobs[0],steps:fullSteps}]};
+assert.equal(await diagnosed(terminalOrigin),true);
+recoveryJobs={...baselineJobs,jobs:[{...baselineJobs.jobs[0],steps:fullSteps.map(s=>s.number===11?{...s,conclusion:'success'}:s)}]};
+assert.equal(await diagnosed(terminalOrigin),false);
+assert.equal(safeDenials.pop(),'RESEARCH_AUTH_UPSTREAM_STEP_OUTCOME');
+recoveryJobs=baselineJobs;
+responses.set(122,{...failedPrior,updated_at:'2026-12-01T18:58:01Z'});
+assert.equal(await diagnosed(terminalOrigin),false);
+assert.equal(safeDenials.pop(),'RESEARCH_AUTH_UPSTREAM_ATTEMPT_CLOCK');
+responses.set(122,failedPrior);
+assert.equal(await createResearchRunAuthenticator({...recoveryArgs,fetchImpl:async()=>{throw Error('untrusted-private-response');},onDenied:code=>safeDenials.push(code)})(terminalOrigin),false);
+assert.equal(safeDenials.pop(),'RESEARCH_AUTH_REQUEST_OR_RESPONSE_INVALID');
 assert.equal(await createResearchRunAuthenticator(recoveryArgs)(terminalOrigin),true);
 assert.equal(await createResearchRunAuthenticator({...recoveryArgs,env:{...recoveryEnv,FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED:'false'}})(terminalOrigin),false);
 assert.equal(await createResearchRunAuthenticator({...args,eventPayload:recoveryEvent})(terminalOrigin),false);
@@ -443,3 +471,9 @@ assert.equal(incidentReadback.snapshot.files['latest-snapshot.json'],incidentSna
 assert.equal(incidentOutcome.marketProof,false);
 assert.equal(incidentOutcome.certificationCredit,0);
 console.log('Foundation 3,605,296-byte incident regression: publish and exact readback PASS (synthetic transport)');
+
+assert.equal(foundationConsumptionDiagnostic(Object.assign(Error('RESEARCH_FOUNDATION_CONSUMPTION_ORIGIN_UNVERIFIED'),{researchAuthCode:'RESEARCH_AUTH_UPSTREAM_ATTEMPT_CLOCK'})),'RESEARCH_AUTH_UPSTREAM_ATTEMPT_CLOCK');
+assert.equal(foundationConsumptionDiagnostic(Object.assign(Error('RESEARCH_FOUNDATION_CONSUMPTION_ORIGIN_UNVERIFIED'),{researchAuthCode:'private-response'})),'RESEARCH_FOUNDATION_CONSUMPTION_ORIGIN_UNVERIFIED');
+assert.equal(foundationConsumptionDiagnostic(Error('RESEARCH_R2_OBJECT_MISSING_OR_CORRUPT')),'RESEARCH_R2_OBJECT_MISSING_OR_CORRUPT');
+assert.equal(foundationConsumptionDiagnostic(Error('RESEARCH_R2_TRANSPORT_FAILED: sensitive')),'RESEARCH_SHADOW_UNCLASSIFIED');
+console.log('Safe Foundation recovery denial diagnostics: PASS (fixtures only)');
