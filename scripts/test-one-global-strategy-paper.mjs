@@ -283,7 +283,7 @@ const transport=async req=>{
   files.set(req.key,{etag:'"'+(++objectVersion)+'"',body:Buffer.from(req.body)});
   return {status:200};
 };
-const storage=createR2StrategyPaperStore({reviewedCommit,clock:()=>clockNow,transport});
+const storage=createR2StrategyPaperStore({env:{},reviewedCommit,clock:()=>clockNow,transport});
 assert.equal(await storage.read(),null);
 await assert.rejects(storage.initialize(null),/STRATEGY_OWNER_AUTHORITY_REQUIRED/);
 assert.equal(files.size,0);
@@ -292,7 +292,7 @@ assert.equal(initialized.filter(value=>value.created).length,1);
 const starting=await storage.read();
 assert.deepEqual(starting.record.ledger,dry.outputPaperLedger);
 const operating=operatingAuthorityFromWitness({reviewedCommit,issueCommentId:1,approvedAt:ownerApproval.approvedAt,nowIso:now});
-const grants=createR2StrategyOperatingAuthorityStore({reviewedCommit,clock:()=>clockNow,transport});
+const grants=createR2StrategyOperatingAuthorityStore({env:{},reviewedCommit,clock:()=>clockNow,transport});
 const entry={expectedEtag:starting.etag,ledger:run.outputPaperLedger,authority:operating,receiptDigests:["1".repeat(64)]};
 await assert.rejects(storage.append(entry),/STRATEGY_PERSISTED_OPERATING_AUTHORITY_REQUIRED/);
 await grants.create(operating);
@@ -341,13 +341,13 @@ clockNow=tomorrow;
 const exitCaptures=capturesFrom([q('provider-a',12.4,'2026-11-11T14:01:50.000Z'),
   q('provider-b',12.401,'2026-11-11T14:01:50.000Z')],session.map(x=>({...x,observedAt:'2026-11-11T14:01:55.000Z'})),tomorrow);
 let collected=0;
-const cycleArgs={reviewedCommit,committee:fixture.committee,instruments:[listing],
+const cycleArgs={env:{},reviewedCommit,committee:fixture.committee,instruments:[listing],
   clock:()=>clockNow,transport,collectMarketEvidence:async({targets})=>{
     collected++;assert.deepEqual(targets,[listing]);
     return {captures:exitCaptures,entitlements:fixture.entitlements};
   }};
 await assert.rejects(runPrivateStrategyCycle({...cycleArgs,env:{VERCEL_ENV:'production',VERCEL_GIT_COMMIT_SHA:'b'.repeat(40)}}),/STRATEGY_CYCLE_DEPLOYMENT_SHA_MISMATCH/);
-await assert.rejects(runPrivateStrategyCycle({...cycleArgs,env:{VERCEL_ENV:'preview'},transport:undefined}),/STRATEGY_CYCLE_DEPLOYMENT_SHA_MISMATCH/);
+await assert.rejects(runPrivateStrategyCycle({...cycleArgs,env:{VERCEL_ENV:'preview'},transport:undefined}),/STRATEGY_CYCLE_SYNTHETIC_TRANSPORT_REQUIRED/);
 await assert.rejects(runPrivateStrategyCycle({...cycleArgs,committee:{
   ...fixture.committee,allDecisions:Array.from({length:301},()=>buyDecision)}}),/STRATEGY_CYCLE_COMMITTEE_LIMIT/);
 await assert.rejects(runPrivateStrategyCycle({...cycleArgs,committee:{
