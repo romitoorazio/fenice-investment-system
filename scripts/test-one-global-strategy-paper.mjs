@@ -387,3 +387,5 @@ console.log("PASS ONE GLOBAL signal-to-PAPER bridge: real repository 0 COMPRA, s
 await import('./test-one-global-strategy-operating-authority.mjs');
 
 await import('./test-one-global-strategy-twelve-data.mjs');
+
+await import('./test-one-global-strategy-alpaca-session.mjs');
