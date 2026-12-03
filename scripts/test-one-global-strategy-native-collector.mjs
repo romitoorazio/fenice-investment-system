@@ -6,7 +6,7 @@ const now='2026-12-03T19:00:00.000Z',clock=()=>now,validUntil='2027-01-02T00:00:
 const epoch=Date.parse(now)/1000-5;
 const env={APCA_API_KEY_ID:['fixture','key'].join('-'),APCA_API_SECRET_KEY:['fixture','secret'].join('-'),
   TWELVE_DATA_API_KEY:['fixture','twelve'].join('-')};
-const target=ticker=>({ticker,exchangeMic:'XNAS',currency:'USD',status:'active',assetClass:'equity',region:'US',country:'US'});
+const target=ticker=>({ticker,exchangeMic:'XNAS',currency:'USD',status:'active',assetClass:'equity',region:'North America',country:'US'});
 const instruments=[target('NVDA'),target('MSFT')];
 const rights={exchangeMic:'XNAS',currency:'USD',usageScope:'NON_DISPLAY_INTERNAL',automatedUseAllowed:true,
   realtimeEntitled:true,dualControlVerified:true,evidenceRef:'fixture://existing-permission',evidenceSha256:'c'.repeat(64),validUntil};
@@ -27,7 +27,7 @@ const fetcher=async url=>{
     return Response.json({symbol,quote:{bp:100,ap:100.2,bs:100,as:100,bx:'Q',ax:'Q',c:['R'],z:'C',t:'2026-12-03T18:59:55Z'}});
   }
   assert.equal(url.hostname,'api.twelvedata.com');
-  if(url.pathname==='/exchange_rate'){counts.fx++;return Response.json({symbol:'USD/EUR',rate:'.92'.replace(/^\./,'0.'),timestamp:epoch});}
+  if(url.pathname==='/exchange_rate'){counts.fx++;return Response.json({symbol:'USD/EUR',rate:'0.92',timestamp:epoch});}
   counts.twelve++;const symbol=url.searchParams.get('symbol');
   if(symbol==='MSFT')return new Response('',{status:429});
   return Response.json({symbol,mic_code:'XNAS',currency:'USD',close:'100.10',last_quote_at:epoch});
