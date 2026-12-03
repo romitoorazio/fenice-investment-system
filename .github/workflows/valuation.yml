@@ -59,8 +59,10 @@ jobs:
         run: |
           node - <<'NODE'
           const t = require('./data/terminal-intelligence.json');
-          const age = Date.now() - Date.parse(t.generatedAt);
-          if (!Number.isFinite(age) || age < 0 || age > 24 * 3600000)
+          const stamp = t.generatedAt;
+          const time = Date.parse(stamp);
+          const age = Date.now() - time;
+          if (typeof stamp !== 'string' || !Number.isFinite(time) || new Date(time).toISOString() !== stamp || age < 0 || age > 24 * 3600000)
             throw Error('DCF_TERMINAL_SNAPSHOT_STALE_OR_FUTURE');
           NODE
 
