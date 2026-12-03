@@ -7,6 +7,8 @@ import {
   ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID,runWorldPaperV7,
 } from "../lib/trading/world-paper-v7.mjs";
 import {auditOneGlobalStrategyLedger} from "../lib/trading/one-global-strategy-ledger-audit.mjs";
+import {captureStrategyObservation,buildStrategyExecutionReceipt} from '../lib/trading/one-global-strategy-execution-receipts.mjs';
+import {runPrivateStrategyCycle} from '../lib/trading/one-global-strategy-private-cycle.mjs';
 import {operatingAuthorityFromWitness} from '../lib/trading/one-global-strategy-operating-authority.mjs';
 import {createR2StrategyPaperStore,createR2StrategyOperatingAuthorityStore} from "../lib/trading/one-global-r2-prospective-paper-store.mjs";
 const read=name=>JSON.parse(readFileSync("data/"+name,"utf8"));
@@ -272,7 +274,7 @@ assert.equal(current.brokerConnectivityAllowed,false);
 const files=new Map();
 let objectVersion=0,clockNow=now;
 const transport=async req=>{
-  assert.match(req.key,/^strategy-paper-5000\/(?:ledger\.json|snapshots\/[a-f0-9]{64}\.json|authority\/[a-f0-9]{40}\.json)$/);
+  assert.match(req.key,/^strategy-paper-5000\/(?:ledger\.json|snapshots\/[a-f0-9]{64}\.json|authority\/[a-f0-9]{40}\.json|receipts\/[a-f0-9]{64}\.json)$/);
   const found=files.get(req.key);
   const match=req.condition["if-match"];
   if((match&&match!==found?.etag)||(req.condition["if-none-match"]==="*"&&found))return {status:412};
@@ -304,16 +306,50 @@ await assert.rejects(storage.append({...entry,authority:ownerApproval}),/STRATEG
 assert.equal((await storage.read()).etag,starting.etag);
 await assert.rejects(storage.append({...entry,receiptDigests:["bad"]}),/STRATEGY_RECORD_REPLAY_INVALID/);
 assert.equal((await storage.read()).etag,starting.etag);
+await assert.rejects(storage.append(entry),/STRATEGY_EXECUTION_RECEIPT_MISSING_OR_CORRUPT/);
+const capturesFrom=(quotes,sessions,receivedAt)=>[
+  ...quotes.map(observation=>captureStrategyObservation({kind:'quotes',observation,receivedAt,rawBody:Buffer.from(JSON.stringify(observation))})),
+  ...sessions.map(observation=>captureStrategyObservation({kind:'sessions',observation,receivedAt,rawBody:Buffer.from(JSON.stringify(observation))})),
+];
+const captures=capturesFrom(fixture.quotes,fixture.sessions,now);
+const buyReceipt=buildStrategyExecutionReceipt({event:run.outputPaperLedger.events[0],instrument:listing,captures,
+  entitlements:fixture.entitlements,reviewedCommit,decisionSnapshotSha256:run.decisionSnapshotSha256});
+const changedReceipt=structuredClone(buyReceipt);
+changedReceipt.captures[0].bodyBase64=Buffer.from('tampered-fixture').toString('base64');
+await assert.rejects(storage.archiveExecutionReceipt(changedReceipt,operating),/STRATEGY_EXECUTION_RECEIPT_INVALID/);
+const buyArchive=await storage.archiveExecutionReceipt(buyReceipt,operating);
+assert.equal(buyArchive.privateReadbackVerified,true);
+entry.receiptDigests=[buyArchive.digest];
 const concurrent=await Promise.allSettled([storage.append(entry),storage.append(entry)]);
 assert.equal(concurrent.filter(value=>value.status==="fulfilled").length,1);
 const afterEntry=await storage.read();
 assert.deepEqual(afterEntry.record.ledger,run.outputPaperLedger);
 await assert.rejects(storage.append(entry));
 clockNow=tomorrow;
-await storage.append({expectedEtag:afterEntry.etag,authority:operating,
-  ledger:profitExit.outputPaperLedger,receiptDigests:["2".repeat(64)]});
+const exitCaptures=capturesFrom([q('provider-a',12.4,'2026-11-11T14:01:50.000Z'),
+  q('provider-b',12.401,'2026-11-11T14:01:50.000Z')],session.map(x=>({...x,observedAt:'2026-11-11T14:01:55.000Z'})),tomorrow);
+let collected=0;
+const cycleArgs={reviewedCommit,committee:fixture.committee,instruments:[listing],
+  clock:()=>clockNow,transport,collectMarketEvidence:async({targets})=>{
+    collected++;assert.deepEqual(targets,[listing]);
+    return {captures:exitCaptures,entitlements:fixture.entitlements};
+  }};
+const closed=await runPrivateStrategyCycle(cycleArgs);
+assert.equal(closed.state,'VIRTUAL_FILLS_COMMITTED_PRIVATE');assert.equal(closed.newFills,1);
+assert.equal(closed.virtualSells,1);assert.equal(closed.privateReceiptReadbackVerified,true);
+assert.equal(closed.certificationCredit,0);assert.equal(closed.liveTradingAllowed,false);
 const closedJournal=await storage.read();
-assert.deepEqual(closedJournal.record.receiptDigests,["1".repeat(64),"2".repeat(64)]);
+assert.equal(closedJournal.record.receiptDigests.length,2);
+assert.equal(closedJournal.record.receiptDigests[0],buyArchive.digest);
+assert.notEqual(closedJournal.record.receiptDigests[0],closedJournal.record.receiptDigests[1]);
+const writeCount=objectVersion;
+assert.equal((await runPrivateStrategyCycle(cycleArgs)).newFills,0);
+assert.equal(objectVersion,writeCount);
+const expired=await runPrivateStrategyCycle({...cycleArgs,reviewedCommit:'b'.repeat(40)});
+assert.equal(expired.state,'OPERATING_AUTHORITY_MISSING');
+assert.equal(collected,2);
+assert.equal(objectVersion,writeCount);
+console.log('PASS synthetic private strategy coordinator: immutable receipt replay, atomic SELL, duplicate suppression and missing approval denial');
 assert.deepEqual(closedJournal.record.ledger,profitExit.outputPaperLedger);
 const snapshots=[...files.keys()].filter(key=>key.includes("/snapshots/"));
 const active=files.get("strategy-paper-5000/ledger.json");
