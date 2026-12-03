@@ -66,7 +66,22 @@ console.log("Intelligence Quality closed-market provider budget invariants: PASS
 
 assert.match(workflow,/ref: \$\{\{ github\.sha \}\}/);
 assert.match(workflow,/Require exact current main before quality generation/);
-assert.doesNotMatch(publishBlock,/git push\s+\S+\s+["']?(?:HEAD:)?(?:refs\/heads\/)?main\b|git reset --hard|--force/);
+const directMain=/git push[^\n]*[\s"']\+?(?:[^\s"']*:)?(?:refs\/heads\/)?main(?:[\s"';]|$)/m;
+for(const line of ["git push origin HEAD:main",'git push origin "HEAD:refs/heads/main"',"git push origin +HEAD:refs/heads/main","git push --force origin main"]){
+  assert.match(line,directMain);
+}
+assert.doesNotMatch(publishBlock,directMain);
+assert.doesNotMatch(publishBlock,/git reset --hard|--force(?:\s|$)/);
+const guard=workflow.split("- name: Require exact current main before quality generation")[1]?.split("- name: Setup Node.js")[0]||"";
+for(const required of ['test "$GITHUB_REPOSITORY" = "romitoorazio/fenice-investment-system"','test "$GITHUB_REF" = "refs/heads/main"','test "$(git rev-parse HEAD)" = "$GITHUB_SHA"','test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"']){
+  assert.ok(guard.includes(required),required);
+}
+assert.doesNotMatch(stageBlock,/git ls-remote/,"preserve archive even when main moved during generation");
+const retainBlock=workflow.split("- name: Retain verified quality handoff before publication")[1]?.split("- name: Publish refreshed quality evidence")[0]||"";
+assert.match(retainBlock,/uses: actions\/upload-artifact@v4[\s\S]*path: \$\{\{ runner\.temp \}\}\/quality-handoff\/[\s\S]*if-no-files-found: error[\s\S]*retention-days: 7/);
+assert.match(publishBlock,/git push --atomic --force-with-lease="refs\/heads\/\$branch:\$head" origin "HEAD:refs\/heads\/\$quarantine" ":refs\/heads\/\$branch"/);
+assert.match(publishBlock,/quarantine="data\/quality-quarantine-\$GITHUB_RUN_ID-\$GITHUB_RUN_ATTEMPT"/);
+assert.match(publishBlock,/test "\$\(git ls-remote origin refs\/heads\/main \| cut -f1\)" = "\$GITHUB_SHA"/);
 assert.match(stageBlock,/baseSha256:hash\(prior\)/);
 assert.match(publishBlock,/hash\(prior\)!==x\.baseSha256/);
 assert.match(publishBlock,/!b\.equals\(indexed\)/);
