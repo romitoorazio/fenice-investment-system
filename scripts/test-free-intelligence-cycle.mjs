@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {searchFreeMarketNews} from '../lib/ai/fenice-free-intelligence-network.mjs';
 import {createHash} from 'node:crypto';
 import {freeIntelligenceHour,runFreeIntelligenceCycle,analyzeFreeIntelligenceSlot,bindFreeIntelligenceProbe} from '../lib/ai/fenice-free-intelligence-cycle.mjs';
+import {makeRadarCatalog,projectRadarReports} from '../lib/ai/fenice-free-intelligence-radar.mjs';
 import {createFreeIntelligenceR2Archive} from '../lib/ai/fenice-free-intelligence-r2.mjs';
 import {createResearchR2Transport} from '../lib/intelligence/research-snapshot-r2-shadow.mjs';
 
@@ -66,18 +67,25 @@ test('cycle archives research only, does not repeat hourly calls, drops raw snip
   const {archive,values}=memory();let calls=0;
   const fetchImpl=async(url)=>{
     calls++;
-    if(url==='https://api.tavily.com/search')return reply({usage:{credits:1},results:[{url:'https://example.com/filing',title:'Public news',content:'RAW_PRIVATE_TEST_MARKER'}]});
+    if(url==='https://api.tavily.com/search')return reply({usage:{credits:1},results:[{url:'https://example.com/filing',title:'XNAS:TEST earnings update',content:'RAW_PRIVATE_TEST_MARKER',published_date:new Date(Date.now()-60000).toISOString()}]});
     if(url==='https://openrouter.ai/api/v1/key')return reply({data:{is_free_tier:true}});
     if(url.includes('generativelanguage.googleapis.com'))return reply({candidates:[{content:{parts:[{text:'S1 da verificare'}]}}]});
     if(url.includes('cloudflare.com'))return reply({success:true,result:{response:'S1 da verificare',usage:{completion_tokens:12}}});
     return reply({usage:{cost:0},choices:[{message:{content:'S1 da verificare'}}]});
   };
-  const now=Date.now();const result=await runFreeIntelligenceCycle({env,archive,fetchImpl,now});
+  const now=Date.now();const radarCatalog=makeRadarCatalog([{name:'Synthetic Company',ticker:'TEST',exchangeMic:'XNAS',status:'active',assetClass:'equity'}]);
+  const result=await runFreeIntelligenceCycle({env,archive,fetchImpl,now,radarCatalog});
   assert.equal(result.state,'RESEARCH_REPORT_ARCHIVED');assert.equal(result.analysisState,'UNVERIFIED_ANALYSIS');assert.equal(result.brokerOrderAllowed,false);
   const records=[...values.values()].map(x=>JSON.parse(x.toString()));
   const report=records.find(x=>x.kind==='FREE_INTEL_REPORT');
   assert.equal(report.sources[0].verified,false);assert.equal(report.sources[0].url,'https://example.com/filing');
   assert.ok(!JSON.stringify(records).includes('RAW_PRIVATE_TEST_MARKER'));
+  assert.equal(result.radarLeadCount,1);
+  assert.ok(!JSON.stringify(result).includes('XNAS:TEST'));
+  const {day,hour}=freeIntelligenceHour(now);
+  const view=projectRadarReports([{report,day,hour}],radarCatalog,now);
+  assert.equal(view.leads[0].listing,'XNAS:TEST');
+  assert.ok(!JSON.stringify(report).includes('earnings update'));
   const prior=calls;assert.equal((await runFreeIntelligenceCycle({env,archive,fetchImpl,now})).state,'ATTEMPT_ALREADY_CLAIMED');assert.equal(calls,prior);
 });
 
