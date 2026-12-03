@@ -17,6 +17,7 @@ assert.equal(authority.exitPolicy.maxHoldingDays,10);
 assert.equal(authority.expiresAt,"2027-01-02T17:00:00.000Z");
 for(const invalid of [
  {...args,checkedOutSha:"b".repeat(40)},
+ {...args,event:{...event,comment:{...event.comment,body:"FENICE_AUTHORIZE_PAPER_GENESIS_V1 "+"b".repeat(40)}}},
  {...args,env:{...env,GITHUB_RUN_ATTEMPT:"2"}},
  {...args,env:{...env,GITHUB_REF:"refs/heads/feature"}},
  {...args,env:{...env,GITHUB_TRIGGERING_ACTOR:"other"}},
@@ -36,7 +37,7 @@ const record={liveTradingAllowed:false,brokerConnectivityAllowed:false,ledger:{
 let calls=0;
 const store={initialize:async a=>{assert.equal(a,authority);return {created:++calls===1,record}},read:async()=>({record})};
 assert.equal((await initializeOnly({authority,store})).created,true);
-assert.equal((await initializeOnly({authority,store})).created,false);
-await assert.rejects(initializeOnly({authority,store:{...store,read:async()=>null}}),/PAPER_GENESIS_READBACK_INVALID/);
+await assert.rejects(initializeOnly({authority,store}),/PAPER_GENESIS_ALREADY_EXISTS/);
+await assert.rejects(initializeOnly({authority,store:{initialize:async()=>({created:true}),read:async()=>null}}),/PAPER_GENESIS_READBACK_INVALID/);
 await assert.rejects(initializeOnly({authority,store:{initialize:async()=>({created:true}),read:async()=>({record:{...record,ledger:{...record.ledger,cashEuro:4999}}})}}),/PAPER_GENESIS_READBACK_INVALID/);
 console.log("Owner-gated private PAPER genesis regression: PASS (fixtures only).");
