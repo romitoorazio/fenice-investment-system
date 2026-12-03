@@ -17,6 +17,7 @@ let calls=0;
 const fetcher=async(url,opt)=>{
   calls++;assert.equal(url.origin,'https://api.twelvedata.com');assert.equal(opt.method,'GET');
   assert.equal(opt.redirect,'error');assert.equal(opt.cache,'no-store');
+  assert.equal(opt.headers['accept-encoding'],'identity');
   assert.equal(url.searchParams.get('apikey'),env.TWELVE_DATA_API_KEY);
   if(url.pathname==='/quote'){
     assert.equal(url.searchParams.get('symbol'),'NVDA');assert.equal(url.searchParams.get('mic_code'),'XNAS');

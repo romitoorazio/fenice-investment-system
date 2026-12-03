@@ -16,6 +16,7 @@ const fetcher=async(url,opt)=>{
   assert.equal(url.pathname,'/v3/clock');assert.equal(url.searchParams.get('markets'),'XNAS');
   assert.equal(url.searchParams.has('time'),false);assert.equal(opt.method,'GET');
   assert.equal(opt.redirect,'error');assert.equal(opt.cache,'no-store');
+  assert.equal(opt.headers['accept-encoding'],'identity');
   assert.equal(opt.headers['APCA-API-KEY-ID'],env.APCA_API_KEY_ID);
   assert.equal(opt.headers['APCA-API-SECRET-KEY'],env.APCA_API_SECRET_KEY);
   return new Response(originalBytes,{headers:{'content-type':'application/json'}});

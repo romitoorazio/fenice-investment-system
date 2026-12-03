@@ -7,10 +7,10 @@ import {
   ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID,runWorldPaperV7,
 } from "../lib/trading/world-paper-v7.mjs";
 import {auditOneGlobalStrategyLedger} from "../lib/trading/one-global-strategy-ledger-audit.mjs";
-import {captureStrategyObservation,buildStrategyExecutionReceipt,MAX_STRATEGY_EXECUTION_RECEIPT_BYTES} from '../lib/trading/one-global-strategy-execution-receipts.mjs';
+import {verifyStrategyExecutionReceipt,captureStrategyObservation,buildStrategyExecutionReceipt,MAX_STRATEGY_EXECUTION_RECEIPT_BYTES} from '../lib/trading/one-global-strategy-execution-receipts.mjs';
 import {runPrivateStrategyCycle} from '../lib/trading/one-global-strategy-private-cycle.mjs';
 import {operatingAuthorityFromWitness} from '../lib/trading/one-global-strategy-operating-authority.mjs';
-import {createR2StrategyPaperStore,createR2StrategyOperatingAuthorityStore} from "../lib/trading/one-global-r2-prospective-paper-store.mjs";
+import {createR2StrategyPaperStore,createR2StrategyOperatingAuthorityStore,createR2StrategyMarketRegistryReader} from "../lib/trading/one-global-r2-prospective-paper-store.mjs";
 const read=name=>JSON.parse(readFileSync("data/"+name,"utf8"));
 const now="2026-11-10T14:00:00.000Z";
 const goodUntil="2026-12-01T00:00:00.000Z";
@@ -331,6 +331,21 @@ for(const registryKey of ['sources','sessions','fx']){
 const sparseCaptures=structuredClone(buyReceipt);
 sparseCaptures.captures.length++;
 await assert.rejects(storage.archiveExecutionReceipt(sparseCaptures,operating),/^Error: STRATEGY_EXECUTION_RECEIPT_INVALID$/);
+assert.equal(verifyStrategyExecutionReceipt(buyReceipt,{trustedRegistry:fixture.entitlements}),true);
+assert.throws(()=>verifyStrategyExecutionReceipt(buyReceipt,{trustedRegistry:{sources:[],sessions:[],fx:[]}}),/^Error: STRATEGY_EXECUTION_RECEIPT_INVALID$/);
+const registryReader=createR2StrategyMarketRegistryReader({env:{},transport:async req=>{
+  assert.equal(req.method,'GET');assert.equal(req.key,'strategy-paper-5000/registries/'+reviewedCommit+'.json');
+  return {status:200,etag:'"fixture-registry"',body:Buffer.from(JSON.stringify({
+    kind:'ONE_GLOBAL_STRATEGY_MARKET_REGISTRY',version:1,reviewedCommit,entitlements:fixture.entitlements
+  }))};
+}});
+assert.deepEqual(await registryReader.read(reviewedCommit),fixture.entitlements);
+const missingRegistry=createR2StrategyMarketRegistryReader({env:{},transport:async()=>({status:404})});
+await assert.rejects(missingRegistry.read(reviewedCommit),/STRATEGY_REGISTRY_MISSING/);
+const wrongCommitRegistry=createR2StrategyMarketRegistryReader({env:{},transport:async()=>({status:200,etag:'"fixture-registry"',body:Buffer.from(JSON.stringify({
+  kind:'ONE_GLOBAL_STRATEGY_MARKET_REGISTRY',version:1,reviewedCommit:'b'.repeat(40),entitlements:fixture.entitlements
+}))})});
+await assert.rejects(wrongCommitRegistry.read(reviewedCommit),/STRATEGY_REGISTRY_INVALID/);
 const changedReceipt=structuredClone(buyReceipt);
 changedReceipt.captures[0].bodyBase64=Buffer.from('tampered-fixture').toString('base64');
 await assert.rejects(storage.archiveExecutionReceipt(changedReceipt,operating),/STRATEGY_EXECUTION_RECEIPT_INVALID/);
@@ -406,3 +421,7 @@ await import('./test-one-global-strategy-operating-authority.mjs');
 await import('./test-one-global-strategy-twelve-data.mjs');
 
 await import('./test-one-global-strategy-alpaca-session.mjs');
+
+await import('./test-one-global-strategy-alpaca-quote.mjs');
+
+await import('./test-one-global-strategy-native-collector.mjs');
