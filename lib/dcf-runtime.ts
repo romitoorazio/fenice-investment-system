@@ -151,6 +151,16 @@ function buildRobustness(args: {
   };
 }
 
+function priceObservedAt(asset: TerminalReport["assets"][number] | undefined, calculatedAt: string): string | null {
+  const value = asset?.technical?.observedAt;
+  // The DCF uses the daily research price, not the separate intraday quote.
+  if (!asset || typeof asset.price !== 'number' || !Number.isFinite(asset.price) || asset.price <= 0 ||
+      asset.price !== asset.technical?.price ||
+      typeof value !== 'string' || !Number.isFinite(Date.parse(value)) ||
+      new Date(value).toISOString() !== value || Date.parse(value) > Date.parse(calculatedAt)) return null;
+  return value;
+}
+
 function buildCompany(
   company: FundamentalResearchReport["companies"][number],
   asset: TerminalReport["assets"][number] | undefined,
@@ -185,8 +195,9 @@ function buildCompany(
     sector: company.sector,
     businessStage: stage,
     currency,
-    observedAt: generatedAt,
-    source: "SEC EDGAR + Fenice World Terminal",
+    observedAt: priceObservedAt(asset, generatedAt),
+    calculatedAt: generatedAt,
+    source: "SEC EDGAR + Fenice World Terminal (daily research reference, not a live quote)",
     currentPrice: Number.isFinite(currentPrice) ? currentPrice : undefined,
     freeCashFlow: Number.isFinite(fcf) ? fcf : undefined,
     cash,
@@ -224,6 +235,9 @@ function buildCompany(
     rationale: ["Free cash flow positivo e azioni diluite confrontabili non sono entrambi disponibili."],
     warnings: ["Nessun fair value viene prodotto con dati incompleti."],
   };
+  if (!common.observedAt) return { ...common, status: "dati insufficienti", confidence: 35, score: 35, scenarios: [],
+    rationale: ["Timestamp del prezzo di riferimento mancante o non riconciliato."],
+    warnings: ["Il calcolo non può trasformare un prezzo senza provenienza in un dato recente."] };
   if (!asset || !Number.isFinite(currentPrice) || currentPrice <= 0 || (currency && priceCurrency && currency !== priceCurrency)) return {
     ...common,
     status: "non confrontabile",
@@ -280,7 +294,13 @@ function buildCompany(
 
 export function buildRuntimeDcf(fundamental: FundamentalResearchReport, terminal: TerminalReport): DcfReport {
   const generatedAt = new Date().toISOString();
-  const assets = new Map(terminal.assets.map((asset) => [asset.symbol, asset]));
+  const sourceTime = Date.parse(terminal.generatedAt);
+  const age = Date.parse(generatedAt) - sourceTime;
+  const freshTerminal = typeof terminal.generatedAt === "string" &&
+    Number.isFinite(sourceTime) && new Date(sourceTime).toISOString() === terminal.generatedAt &&
+    age >= 0 && age <= 24 * 3600000;
+  // Stale inputs cannot produce a comparable current valuation.
+  const assets = new Map((freshTerminal ? terminal.assets : []).map((asset) => [asset.symbol, asset]));
   const companies = fundamental.companies.map((company) => buildCompany(company, assets.get(company.ticker), generatedAt));
   companies.sort((left, right) => {
     const order: Record<DcfCompany["status"], number> = { disponibile: 0, "non confrontabile": 1, "dati insufficienti": 2, "non applicabile": 3 };
@@ -315,6 +335,7 @@ export function buildRuntimeDcf(fundamental: FundamentalResearchReport, terminal
     ],
     companies,
     warnings: [
+      ...(!freshTerminal ? ["Snapshot Terminal scaduto, futuro o non verificabile: prezzi e valutazioni correnti non disponibili."] : []),
       "Il DCF usa ancora un free cash flow annuale: il dataset corrente non contiene una serie pluriennale FCF sufficiente per una normalizzazione storica difendibile.",
       "Non sono ancora inclusi compensi azionari, acquisizioni future e costo del capitale specifico per società.",
       "La matrice di sensibilità misura quanto il fair value dipende dalle ipotesi, ma non sostituisce una normalizzazione pluriennale del free cash flow.",

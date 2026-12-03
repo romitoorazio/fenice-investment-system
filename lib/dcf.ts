@@ -41,7 +41,9 @@ export type DcfCompany = {
   businessStage?: "maturo" | "crescita" | "pre-commerciale";
   status: DcfStatus;
   currency?: string;
-  observedAt: string;
+  observedAt: string | null;
+  /** Present on newly calculated reports; older archived reports predate this field. */
+  calculatedAt?: string;
   source: string;
   currentPrice?: number;
   freeCashFlow?: number;

@@ -55,6 +55,17 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund --package-lock=false
 
+      - name: Reject stale standalone Terminal input
+        run: |
+          node - <<'NODE'
+          const t = require('./data/terminal-intelligence.json');
+          const stamp = t.generatedAt;
+          const time = Date.parse(stamp);
+          const age = Date.now() - time;
+          if (typeof stamp !== 'string' || !Number.isFinite(time) || new Date(time).toISOString() !== stamp || age < 0 || age > 24 * 3600000)
+            throw Error('DCF_TERMINAL_SNAPSHOT_STALE_OR_FUTURE');
+          NODE
+
       - name: Build DCF scenarios
         run: npm run dcf
 
