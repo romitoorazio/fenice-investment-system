@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {stageDcfHandoff,verifyDcfHandoff} from './dcf-protected-handoff.mjs';
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'fenice-dcf-'));
+try{
+  const root=path.join(dir,'repo'),archive=path.join(dir,'archive'),file='data/dcf-analysis.json';
+  fs.mkdirSync(root);fs.mkdirSync(path.join(root,'data'));
+  const git=(...args)=>execFileSync('git',args,{cwd:root,stdio:['ignore','pipe','pipe']});
+  git('init','-q');git('config','user.name','fixture');git('config','user.email','fixture@example.invalid');
+  const report=JSON.parse(fs.readFileSync(new URL('../data/dcf-analysis.json',import.meta.url),'utf8'));
+  const write=(p,v)=>fs.writeFileSync(path.join(root,p),JSON.stringify(v)+'\n');
+  write(file,report);write('data/paper-state.json',{locked:true});git('add','.');git('commit','-qm','base');
+  const env={GITHUB_REPOSITORY:'romitoorazio/fenice-investment-system',GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'push',GITHUB_RUN_ID:'1',GITHUB_RUN_ATTEMPT:'1',GITHUB_SHA:git('rev-parse','HEAD').toString().trim()};
+  const args={root,archive,env};
+  const next={...report,version:report.version+1};write(file,next);
+  write('data/paper-state.json',{locked:false});assert.throws(()=>stageDcfHandoff(args),/PATH_SCOPE_INVALID/);write('data/paper-state.json',{locked:true});
+  write(file,{...next,availableCount:0});assert.throws(()=>stageDcfHandoff(args),/REPORT_INVALID/);write(file,next);
+  assert.throws(()=>stageDcfHandoff({...args,env:{...env,GITHUB_SHA:'a'.repeat(40)}}),/CONTEXT_INVALID/);
+  const m=stageDcfHandoff(args),hash=b=>createHash('sha256').update(b).digest('hex');
+  assert.equal(m.files.length,1);assert.equal(m.files[0].baseSha256,hash(git('show','HEAD:'+file)));assert.equal(m.files[0].sha256,hash(fs.readFileSync(path.join(root,file))));
+  assert.equal(m.liveTradingAllowed,false);assert.equal(m.certificationCredit,0);assert.equal(verifyDcfHandoff(args),file);
+  write(file,report);assert.throws(()=>verifyDcfHandoff(args),/PATH_SCOPE_INVALID/);write(file,next);
+  fs.writeFileSync(path.join(archive,file),'tampered');assert.throws(()=>verifyDcfHandoff(args),/INTEGRITY_MISMATCH/);
+  const workflow=fs.readFileSync(new URL('../.github/workflows/valuation.yml',import.meta.url),'utf8');
+  assert.doesNotMatch(workflow,/git push origin ["']?HEAD:(?:refs\/heads\/)?main["']?|git reset --hard/);
+  const stage=workflow.indexOf('Stage bounded DCF research handoff'),retain=workflow.indexOf('Retain verified DCF handoff'),publish=workflow.indexOf('Commit DCF analysis');
+  assert.ok(stage>=0&&retain>stage&&publish>retain);
+  const writer=workflow.slice(publish);
+  const guards=[...writer.matchAll(/git ls-remote origin refs\/heads\/main/g)].map(x=>x.index);
+  assert.equal(guards.length,3);assert.ok(guards[0]<writer.indexOf('verify-and-stage')&&guards[1]>writer.indexOf('verify-and-stage')&&guards[1]<writer.indexOf('git push origin')&&guards[2]>writer.indexOf('git push origin'));
+  assert.match(writer,/DCF_PROTECTED_PUBLICATION_PENDING[\s\S]*exit 1\s*$/);
+  console.log('DCF protected research handoff: PASS');
+}finally{fs.rmSync(dir,{recursive:true,force:true});}
