@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {createHash} from 'node:crypto';
+import os from 'node:os';
+import path from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {allowedFoundationPath,stageFoundationHandoff,verifyFoundationHandoff} from './foundation-protected-handoff.mjs';
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'fenice-foundation-'));
+try{
+  const root=path.join(dir,'repo'),archive=path.join(dir,'archive');
+  fs.mkdirSync(root);fs.mkdirSync(path.join(root,'data'));
+  const git=(...args)=>execFileSync('git',args,{cwd:root,stdio:['ignore','pipe','pipe']});
+  git('init','-q');git('config','user.name','fixture');git('config','user.email','fixture@example.invalid');
+  const snap={executionPolicy:{autonomousTrading:false,brokerConnectivityAllowed:false,humanConfirmationRequired:true,leverageAutomationAllowed:false},value:1};
+  const file='data/latest-snapshot.json',write=(p,v)=>{fs.mkdirSync(path.dirname(path.join(root,p)),{recursive:true});fs.writeFileSync(path.join(root,p),JSON.stringify(v)+'\n');};
+  write(file,snap);write('data/paper-state.json',{protected:true});git('add','.');git('commit','-qm','base');
+  const env={GITHUB_REPOSITORY:'romitoorazio/fenice-investment-system',GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'schedule',GITHUB_RUN_ID:'1',GITHUB_RUN_ATTEMPT:'1',GITHUB_SHA:git('rev-parse','HEAD').toString().trim()};
+  const args={root,archive,env};
+  write(file,{...snap,value:2});write('data/paper-state.json',{protected:false});
+  write('data/history/2026-12-03.json',snap);
+  write('data/raw/2026-12-03/world-bank/FP.CPI.TOTL.ZG-'+'a'.repeat(64)+'.json',{raw:true});
+  for(const p of ['data/paper-state.json','data/execution-market-prices.json','data/../secret.json','data/raw/2026-12-03/token.json','data/terminal-intelligence.json','data/history/../../secret.json'])assert.equal(allowedFoundationPath(p),false);
+  write('data/unexpected.json',{bad:true});assert.throws(()=>stageFoundationHandoff(args),/PATH_SCOPE_INVALID/);fs.unlinkSync(path.join(root,'data/unexpected.json'));
+  assert.throws(()=>stageFoundationHandoff({...args,env:{...env,GITHUB_SHA:'a'.repeat(40)}}),/CONTEXT_INVALID/);
+  const m=stageFoundationHandoff(args);assert.equal(m.files.length,3);assert.equal(m.publicationConfirmed,false);assert.equal(m.certificationCredit,0);assert.equal(m.liveTradingAllowed,false);assert.ok(m.files.every(x=>allowedFoundationPath(x.path)));
+  const committedHash=createHash('sha256').update(git('show','HEAD:'+file)).digest('hex');
+  assert.equal(m.files.find(x=>x.path===file).baseSha256,committedHash);
+  assert.notEqual(m.files.find(x=>x.path===file).sha256,committedHash);
+  assert.equal(m.files.find(x=>x.path.startsWith('data/history/')).baseSha256,null);
+  assert.deepEqual(verifyFoundationHandoff(args),m.files.map(x=>x.path));
+  write(file,{...snap,value:3});assert.throws(()=>verifyFoundationHandoff(args),/INTEGRITY_MISMATCH/);write(file,{...snap,value:2});
+  // A safe extra archive snapshot cannot satisfy the gate if it is absent from the changed set.
+  write(file,snap);
+  fs.writeFileSync(path.join(archive,'manifest.json'),JSON.stringify({...m,files:m.files.filter(x=>x.path!==file)}));
+  assert.throws(()=>verifyFoundationHandoff(args),/SNAPSHOT_REQUIRED/);
+  write(file,{...snap,value:2});
+  fs.writeFileSync(path.join(archive,'manifest.json'),JSON.stringify(m));
+  fs.writeFileSync(path.join(archive,file),'tampered');assert.throws(()=>verifyFoundationHandoff(args),/INTEGRITY_MISMATCH/);
+  assert.equal(git('diff','--cached','--name-only').toString(),'');
+  console.log('Foundation protected handoff scope, current SHA, baseline, immutable bytes and PAPER isolation: PASS');
+}finally{fs.rmSync(dir,{recursive:true,force:true});}

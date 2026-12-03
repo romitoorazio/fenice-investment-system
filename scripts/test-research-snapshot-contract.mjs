@@ -301,7 +301,10 @@ for(const [path,producer,legacyMarker] of [
   assert.ok(step.includes('R2_RESEARCH_SECRET_ACCESS_KEY:'));
   assert.doesNotMatch(step,/secrets\.R2_(?:ACCESS_KEY_ID|SECRET_ACCESS_KEY|BACKUP_)/);
   assert.match(workflow,/ref: .*github\.sha/);
-  assert.match(workflow,/git push origin HEAD:main/);
+  if(producer==='foundation'){
+    assert.doesNotMatch(workflow,/git push origin HEAD:(?:refs\/heads\/)?main/);
+    assert.match(workflow,/git push origin "HEAD:refs\/heads\/\$branch"/);
+  }else assert.match(workflow,/git push origin HEAD:main/);
 }
 console.log('Opt-in scheduled shadow wiring and legacy publication preservation: PASS');
 
@@ -337,32 +340,82 @@ assert.match(runEligibility('schedule','false','false'),/RESEARCH_SHADOW_DISABLE
 assert.match(runEligibility('schedule','true','true'),/RESEARCH_SHADOW_ELIGIBLE/);
 assert.match(runEligibility('push','true','true'),/RESEARCH_SHADOW_NOT_ELIGIBLE_EVENT/);
 assert.match(runEligibility('schedule','true','false'),/RESEARCH_CONSUMPTION_SHADOW_DISABLED/);
-const pushStart=foundationWorkflow.indexOf('if push_output=$(git push origin HEAD:main 2>&1); then');
-const pushEnd=foundationWorkflow.indexOf('done',pushStart);
-assert.ok(pushStart>=0&&pushEnd>pushStart);
-const pushShell=foundationWorkflow.slice(pushStart,pushEnd).trim();
-function runPushStub(message,status){
-  const harness='set -euo pipefail\nattempt=0\ngit(){ printf "%s\\n" "$STUB_MESSAGE"; return "$STUB_STATUS"; }\nsleep(){ printf "SLEEP:%s\\n" "$1"; }\nfor attempt in 1 2 3; do\n'+pushShell+'\ndone\nexit 1';
-  return spawnSync('bash',['-c',harness],{encoding:'utf8',env:{...process.env,STUB_MESSAGE:message,STUB_STATUS:String(status)}});
+const stagedAt=foundationWorkflow.indexOf('- name: Stage bounded Foundation research handoff');
+const archivedAt=foundationWorkflow.indexOf('- name: Retain verified Foundation handoff before publication');
+const publicationAt=foundationWorkflow.indexOf('- name: Commit data history without touching PAPER state');
+assert.ok(stagedAt>=0&&archivedAt>stagedAt&&publicationAt>archivedAt);
+const handoffShell=foundationWorkflow.slice(publicationAt);
+assert.match(handoffShell,/branch="data\/foundation-handoff-\$GITHUB_RUN_ID-\$GITHUB_RUN_ATTEMPT"/);
+assert.match(handoffShell,/verify-and-stage/);
+assert.match(handoffShell,/FOUNDATION_PROTECTED_PUBLICATION_PENDING/);
+assert.match(handoffShell,/exit 1\s*$/);
+assert.doesNotMatch(handoffShell,/--force|git reset|gh pr merge|git push origin HEAD:main/);
+assert.equal((handoffShell.match(/git push origin "HEAD:refs\/heads\/\$branch"/g)||[]).length,1);
+const mainGuard='test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"';
+assert.equal(handoffShell.split(mainGuard).length-1,2);
+assert.ok(handoffShell.indexOf(mainGuard)<handoffShell.indexOf('verify-and-stage'));
+assert.ok(handoffShell.lastIndexOf(mainGuard)<handoffShell.indexOf('git push origin'));
+const actualPublicationShell=handoffShell.split('run: |\n')[1].trim();
+function runFoundationPublicationStub(mode){
+  const sha='a'.repeat(40),next='b'.repeat(40),branch='refs/heads/data/foundation-handoff-1-1';
+  const harness=String.raw`
+export GITHUB_REPOSITORY=romitoorazio/fenice-investment-system GITHUB_REF=refs/heads/main
+export GITHUB_RUN_ID=1 GITHUB_RUN_ATTEMPT=1 GITHUB_SHA="$BASE" RUNNER_TEMP=/tmp
+if [[ "$MODE" == wrong-repo ]]; then export GITHUB_REPOSITORY=other/repo; fi
+if [[ "$MODE" == invalid-run ]]; then export GITHUB_RUN_ID=bad; fi
+committed=false
+pushed=false
+git() {
+  case "$1" in
+    rev-parse)
+      if [[ "$2" == 'HEAD^' ]]; then printf '%s\n' "$BASE"
+      elif [[ "$MODE" == wrong-checkout ]]; then printf '%s\n' "$NEXT"
+      elif [[ "$committed" == true ]]; then printf '%s\n' "$NEXT"
+      else printf '%s\n' "$BASE"; fi ;;
+    ls-remote)
+      if [[ "$3" == refs/heads/main ]]; then
+        if [[ "$MODE" == stale-first || ( "$MODE" == stale-after-commit && "$committed" == true ) ]]; then printf '%s\t%s\n' "$NEXT" "$3"; else printf '%s\t%s\n' "$BASE" "$3"; fi
+      elif [[ "$3" == "$BRANCH" ]]; then
+        if [[ "$MODE" == lookup-failed ]]; then return 7; fi
+        if [[ "$MODE" == existing ]]; then printf '%s\t%s\n' "$NEXT" "$3"
+        elif [[ "$pushed" == true ]]; then
+          if [[ "$MODE" == readback-mismatch ]]; then printf '%s\t%s\n' "$BASE" "$3"
+          elif [[ "$MODE" != readback-missing ]]; then printf '%s\t%s\n' "$NEXT" "$3"; fi
+        fi
+      else return 9; fi ;;
+    config) : ;;
+    commit) committed=true; echo STUB_COMMIT ;;
+    push)
+      [[ "$#" == 3 && "$2" == origin && "$3" == "HEAD:$BRANCH" ]] || return 9
+      echo STUB_PUSH
+      [[ "$MODE" != push-failed ]] || return 8
+      pushed=true ;;
+    *) return 9 ;;
+  esac
 }
-const rejected=runPushStub('remote: error: GH013: Repository rule violations',1);
-assert.equal(rejected.status,1);
-assert.match(rejected.stdout,/LEGACY_MAIN_WRITER_RULESET_BLOCKED/);
-assert.equal((rejected.stdout.match(/remote: error: GH013/g)||[]).length,1);
-assert.doesNotMatch(rejected.stdout,/Push failed, retrying|SLEEP:/);
-const transient=runPushStub('non-fast-forward',1);
-assert.equal(transient.status,1);
-assert.equal((transient.stdout.match(/non-fast-forward/g)||[]).length,3);
-for(const attempt of [1,2,3]){
-  assert.ok(transient.stdout.includes('Push failed, retrying ('+attempt+'/3)'));
-  assert.ok(transient.stdout.includes('SLEEP:'+(attempt*2)));
+node(){
+  [[ "$1" == scripts/foundation-protected-handoff.mjs && "$2" == verify-and-stage ]] || return 9
+  echo STUB_VERIFY
+  [[ "$MODE" != verify-failed ]]
 }
-assert.doesNotMatch(transient.stdout,/LEGACY_MAIN_WRITER_RULESET_BLOCKED/);
-const pushed=runPushStub('published',0);
-assert.equal(pushed.status,0);
-assert.equal((pushed.stdout.match(/published/g)||[]).length,1);
-assert.doesNotMatch(pushed.stdout,/Push failed, retrying|SLEEP:|LEGACY_MAIN_WRITER_RULESET_BLOCKED/);
-console.log('Foundation shadow eligibility and GH013 fail-fast shell behavior: PASS (offline regression)');
+`;
+  return spawnSync('bash',['-c',harness+'\n'+actualPublicationShell],{encoding:'utf8',env:{...process.env,BASE:sha,NEXT:next,BRANCH:branch,MODE:mode}});
+}
+for(const mode of ['wrong-repo','invalid-run','wrong-checkout','stale-first','existing','lookup-failed','verify-failed','stale-after-commit']){
+  const result=runFoundationPublicationStub(mode);
+  assert.notEqual(result.status,0,mode);
+  assert.doesNotMatch(result.stdout,/STUB_PUSH|FOUNDATION_HANDOFF_BRANCH=/,mode);
+}
+for(const mode of ['push-failed','readback-mismatch','readback-missing','success']){
+  const result=runFoundationPublicationStub(mode);
+  assert.notEqual(result.status,0,mode);
+  assert.match(result.stdout,/STUB_VERIFY[\s\S]*STUB_COMMIT[\s\S]*STUB_PUSH/,mode);
+  if(mode==='success')assert.match(result.stdout,/FOUNDATION_HANDOFF_BRANCH=data\/foundation-handoff-1-1[\s\S]*FOUNDATION_PROTECTED_PUBLICATION_PENDING/);
+  else assert.doesNotMatch(result.stdout,/FOUNDATION_HANDOFF_BRANCH=/,mode);
+}
+console.log('Foundation publication shell: stale refs, validation, branch collision, lookup failure and readback fail closed PASS');
+await import('./test-foundation-protected-handoff.mjs');
+console.log('Foundation protected handoff and shadow eligibility: PASS');
 
 const incidentBytes=3_605_296;
 const paddedJson=(size)=>{
