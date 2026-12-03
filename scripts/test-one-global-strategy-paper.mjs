@@ -314,6 +314,13 @@ const capturesFrom=(quotes,sessions,receivedAt)=>[
 const captures=capturesFrom(fixture.quotes,fixture.sessions,now);
 const buyReceipt=buildStrategyExecutionReceipt({event:run.outputPaperLedger.events[0],instrument:listing,captures,
   entitlements:fixture.entitlements,reviewedCommit,decisionSnapshotSha256:run.decisionSnapshotSha256});
+for(const registryKey of ['sources','sessions','fx']){
+  const invalidRegistry=structuredClone(buyReceipt);
+  invalidRegistry.entitlements[registryKey].unshift(null);
+  await assert.rejects(storage.archiveExecutionReceipt(invalidRegistry,operating),/^Error: STRATEGY_EXECUTION_RECEIPT_INVALID$/);
+  assert.throws(()=>buildStrategyExecutionReceipt({event:run.outputPaperLedger.events[0],instrument:listing,captures,
+    entitlements:invalidRegistry.entitlements,reviewedCommit,decisionSnapshotSha256:run.decisionSnapshotSha256}),/^Error: STRATEGY_EXECUTION_RECEIPT_INVALID$/);
+}
 const changedReceipt=structuredClone(buyReceipt);
 changedReceipt.captures[0].bodyBase64=Buffer.from('tampered-fixture').toString('base64');
 await assert.rejects(storage.archiveExecutionReceipt(changedReceipt,operating),/STRATEGY_EXECUTION_RECEIPT_INVALID/);

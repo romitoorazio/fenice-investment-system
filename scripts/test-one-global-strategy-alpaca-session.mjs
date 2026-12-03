@@ -30,7 +30,13 @@ assert.equal(native.observation.observedAt,'2026-12-03T18:59:55.000Z');
 assert.deepEqual(native.rawBody,originalBytes);
 const aliasNative=await collectAlpacaStrategySession({...args,env:{ALPACA_API_KEY:env.APCA_API_KEY_ID,ALPACA_API_SECRET:env.APCA_API_SECRET_KEY}});
 assert.deepEqual(aliasNative.rawBody,originalBytes);
+const beforeXmil=requests;
 await assert.rejects(collectAlpacaStrategySession({...args,exchangeMic:'XMIL',entry:{...entry,exchangeMic:'XMIL'}}),/STRATEGY_ALPACA_SESSION_INVALID/);
+assert.equal(requests,beforeXmil);
+for(const badEnv of [null,{APCA_API_KEY_ID:123,APCA_API_SECRET_KEY:{}},{APCA_API_KEY_ID:'fixture',APCA_API_SECRET_KEY:123}]){
+  await assert.rejects(collectAlpacaStrategySession({...args,env:badEnv}),/^Error: STRATEGY_ALPACA_SESSION_INVALID$/);
+}
+assert.equal(requests,beforeXmil);
 const capture=captureStrategyObservation(native);
 assert.deepEqual(normalizeStrategyCaptures([capture],now,{nativeOnly:true}).sessions,[native.observation]);
 for(const phase of ['closed','pre','post','lunch']){
