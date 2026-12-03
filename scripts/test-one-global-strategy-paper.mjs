@@ -7,7 +7,8 @@ import {
   ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID,runWorldPaperV7,
 } from "../lib/trading/world-paper-v7.mjs";
 import {auditOneGlobalStrategyLedger} from "../lib/trading/one-global-strategy-ledger-audit.mjs";
-import {createR2StrategyPaperStore} from "../lib/trading/one-global-r2-prospective-paper-store.mjs";
+import {operatingAuthorityFromWitness} from '../lib/trading/one-global-strategy-operating-authority.mjs';
+import {createR2StrategyPaperStore,createR2StrategyOperatingAuthorityStore} from "../lib/trading/one-global-r2-prospective-paper-store.mjs";
 const read=name=>JSON.parse(readFileSync("data/"+name,"utf8"));
 const now="2026-11-10T14:00:00.000Z";
 const goodUntil="2026-12-01T00:00:00.000Z";
@@ -270,8 +271,8 @@ assert.equal(current.brokerConnectivityAllowed,false);
 // The transport is synthetic and never contacts Cloudflare or market providers.
 const files=new Map();
 let objectVersion=0,clockNow=now;
-const storage=createR2StrategyPaperStore({reviewedCommit,clock:()=>clockNow,transport:async req=>{
-  assert.match(req.key,/^strategy-paper-5000\/(?:ledger\.json|snapshots\/[a-f0-9]{64}\.json)$/);
+const transport=async req=>{
+  assert.match(req.key,/^strategy-paper-5000\/(?:ledger\.json|snapshots\/[a-f0-9]{64}\.json|authority\/[a-f0-9]{40}\.json)$/);
   const found=files.get(req.key);
   const match=req.condition["if-match"];
   if((match&&match!==found?.etag)||(req.condition["if-none-match"]==="*"&&found))return {status:412};
@@ -279,7 +280,8 @@ const storage=createR2StrategyPaperStore({reviewedCommit,clock:()=>clockNow,tran
   assert(req.condition["if-none-match"]==="*"||match);
   files.set(req.key,{etag:'"'+(++objectVersion)+'"',body:Buffer.from(req.body)});
   return {status:200};
-}});
+};
+const storage=createR2StrategyPaperStore({reviewedCommit,clock:()=>clockNow,transport});
 assert.equal(await storage.read(),null);
 await assert.rejects(storage.initialize(null),/STRATEGY_OWNER_AUTHORITY_REQUIRED/);
 assert.equal(files.size,0);
@@ -287,7 +289,19 @@ const initialized=await Promise.all([storage.initialize(ownerApproval),storage.i
 assert.equal(initialized.filter(value=>value.created).length,1);
 const starting=await storage.read();
 assert.deepEqual(starting.record.ledger,dry.outputPaperLedger);
-const entry={expectedEtag:starting.etag,ledger:run.outputPaperLedger,authority:ownerApproval,receiptDigests:["1".repeat(64)]};
+const operating=operatingAuthorityFromWitness({reviewedCommit,issueCommentId:1,approvedAt:ownerApproval.approvedAt,nowIso:now});
+const grants=createR2StrategyOperatingAuthorityStore({reviewedCommit,clock:()=>clockNow,transport});
+const entry={expectedEtag:starting.etag,ledger:run.outputPaperLedger,authority:operating,receiptDigests:["1".repeat(64)]};
+await assert.rejects(storage.append(entry),/STRATEGY_PERSISTED_OPERATING_AUTHORITY_REQUIRED/);
+await grants.create(operating);
+// An event predating the immutable grant cannot be appended, even if its
+// owner-approval window otherwise covers that time. The ledger stays intact.
+const earlyLedger=structuredClone(run.outputPaperLedger);
+earlyLedger.events.at(-1).executedAt=new Date(Date.parse(now)-1).toISOString();
+await assert.rejects(storage.append({...entry,ledger:earlyLedger}),/STRATEGY_EVENT_OUTSIDE_OWNER_WINDOW/);
+assert.equal((await storage.read()).etag,starting.etag);
+await assert.rejects(storage.append({...entry,authority:ownerApproval}),/STRATEGY_PERSISTED_OPERATING_AUTHORITY_REQUIRED/);
+assert.equal((await storage.read()).etag,starting.etag);
 await assert.rejects(storage.append({...entry,receiptDigests:["bad"]}),/STRATEGY_RECORD_REPLAY_INVALID/);
 assert.equal((await storage.read()).etag,starting.etag);
 const concurrent=await Promise.allSettled([storage.append(entry),storage.append(entry)]);
@@ -296,7 +310,7 @@ const afterEntry=await storage.read();
 assert.deepEqual(afterEntry.record.ledger,run.outputPaperLedger);
 await assert.rejects(storage.append(entry));
 clockNow=tomorrow;
-await storage.append({expectedEtag:afterEntry.etag,authority:ownerApproval,
+await storage.append({expectedEtag:afterEntry.etag,authority:operating,
   ledger:profitExit.outputPaperLedger,receiptDigests:["2".repeat(64)]});
 const closedJournal=await storage.read();
 assert.deepEqual(closedJournal.record.receiptDigests,["1".repeat(64),"2".repeat(64)]);
@@ -307,3 +321,6 @@ const currentSnapshot=snapshots.find(key=>files.get(key).body.equals(active.body
 files.delete(currentSnapshot);
 await assert.rejects(storage.read(),/STRATEGY_SNAPSHOT_NOT_VERIFIED/);
 console.log("PASS ONE GLOBAL signal-to-PAPER bridge: real repository 0 COMPRA, synthetic buy with licensed dual sources and explicit PAPER-only approval, invalid evidence and duplicates fail closed");
+
+// Production quality already requires this suite on the exact released SHA.
+await import('./test-one-global-strategy-operating-authority.mjs');
