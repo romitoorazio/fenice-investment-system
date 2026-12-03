@@ -8,6 +8,10 @@ const paths=event=>{
   return new Set([...section.matchAll(/^      - "([^"]+)"/gm)].map(x=>x[1]));
 };
 const push=paths('push'),pr=paths('pull_request');
+assert(push.has('data/investment-committee.json'),'Reviewed committee publication must wake read-only PAPER readiness');
+assert(pr.has('data/investment-committee.json'),'Committee data PR must validate the strategy consumer');
+assert.match(workflow,/permissions:\n  contents: read/,'Scoreboard must remain read-only');
+assert.match(workflow,/node scripts\/run-one-global-strategy-paper\.mjs --output=fenice-one-global-strategy-readiness\.json/);
 // A test-only fix must run the suite that owns that test on the PR head.
 // The release guard must not borrow unrelated green CI as its evidence.
 for(const path of push)assert(pr.has(path),'Missing pull_request coverage: '+path);
