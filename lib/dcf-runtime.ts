@@ -151,6 +151,16 @@ function buildRobustness(args: {
   };
 }
 
+function priceObservedAt(asset: TerminalReport["assets"][number] | undefined, calculatedAt: string): string | null {
+  const value = asset?.technical?.observedAt;
+  // The DCF uses the daily research price, not the separate intraday quote.
+  if (!asset || typeof asset.price !== 'number' || !Number.isFinite(asset.price) || asset.price <= 0 ||
+      asset.price !== asset.technical?.price ||
+      typeof value !== 'string' || !Number.isFinite(Date.parse(value)) ||
+      new Date(value).toISOString() !== value || Date.parse(value) > Date.parse(calculatedAt)) return null;
+  return value;
+}
+
 function buildCompany(
   company: FundamentalResearchReport["companies"][number],
   asset: TerminalReport["assets"][number] | undefined,
@@ -185,8 +195,9 @@ function buildCompany(
     sector: company.sector,
     businessStage: stage,
     currency,
-    observedAt: generatedAt,
-    source: "SEC EDGAR + Fenice World Terminal",
+    observedAt: priceObservedAt(asset, generatedAt),
+    calculatedAt: generatedAt,
+    source: "SEC EDGAR + Fenice World Terminal (daily research reference, not a live quote)",
     currentPrice: Number.isFinite(currentPrice) ? currentPrice : undefined,
     freeCashFlow: Number.isFinite(fcf) ? fcf : undefined,
     cash,
@@ -224,6 +235,9 @@ function buildCompany(
     rationale: ["Free cash flow positivo e azioni diluite confrontabili non sono entrambi disponibili."],
     warnings: ["Nessun fair value viene prodotto con dati incompleti."],
   };
+  if (!common.observedAt) return { ...common, status: "dati insufficienti", confidence: 35, score: 35, scenarios: [],
+    rationale: ["Timestamp del prezzo di riferimento mancante o non riconciliato."],
+    warnings: ["Il calcolo non può trasformare un prezzo senza provenienza in un dato recente."] };
   if (!asset || !Number.isFinite(currentPrice) || currentPrice <= 0 || (currency && priceCurrency && currency !== priceCurrency)) return {
     ...common,
     status: "non confrontabile",
