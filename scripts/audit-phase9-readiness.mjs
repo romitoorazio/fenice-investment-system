@@ -12,6 +12,7 @@ import { computeV7B2Fingerprint } from "../lib/trading/paper-v7-b2-fingerprint.m
 import { replayV7PhaseBLedger } from "../lib/trading/paper-v7-phase-b-v6-parity.mjs";
 import { replayShadowExits } from "./run-v8-shadow-exits.mjs";
 import { auditOneGlobalStrategyLedger } from "../lib/trading/one-global-strategy-ledger-audit.mjs";
+import { ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID } from "../lib/trading/world-paper-v7.mjs";
 
 const FILE = fileURLToPath(import.meta.url);
 const ROOT = resolve(FILE, "../..");
@@ -59,7 +60,7 @@ export function validOneGlobalLegacyRetirement({policy,archiveBlobsMatch,nowIso}
 export function auditPhase9({
   approval, b2Ledger, b2Days, fingerprint, baselineAncestor,
   v8Status, v8Days, v8Approval, v8Samples, shadowExitLedger, strategyLedger, coverage, nowIso,
-  legacyRetirement, legacyArchiveBlobsMatch=false,
+  legacyRetirement, legacyArchiveBlobsMatch=false, strategyCampaignId=null,
 }) {
   const reasons = [];
   const legacyArchiveWarnings = [];
@@ -137,7 +138,9 @@ export function auditPhase9({
   // ONE GLOBAL can be replayed and measured without granting the resulting
   // virtual P/L a Phase 9 certificate. The World V7 event stores source family
   // labels, NOT independently verifiable original venue/vendor receipts.
-  const strategy = auditOneGlobalStrategyLedger({ ledger: strategyLedger, nowIso });
+  const strategy = auditOneGlobalStrategyLedger({
+    ledger: strategyLedger, nowIso, paperCampaignId: strategyCampaignId,
+  });
   if (!strategy.journalPresent) add("ONE_GLOBAL_STRATEGY_JOURNAL_NOT_PERSISTED");
   else if (!strategy.valid) add("ONE_GLOBAL_STRATEGY_JOURNAL_INVALID");
   else if (strategy.closedVirtualRoundTrips === 0) add("ONE_GLOBAL_FORWARD_VIRTUAL_EXITS_NOT_YET_OBSERVED");
@@ -223,7 +226,8 @@ async function main() {
     v8Approval: read("paper-v8-technical-approval.json"),
     v8Samples: read("paper-v8-technical-samples.json"),
     shadowExitLedger: read("paper-v8-shadow-exits.json"),
-    strategyLedger: read("one-global-strategy-paper-ledger.json"),
+    strategyLedger: read("one-global-strategy-paper-5000-genesis.json"),
+    strategyCampaignId: ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID,
     legacyRetirement: read("one-global-legacy-retirement.json"),
     legacyArchiveBlobsMatch: ARCHIVED_B2_SOURCES.every(name => {
       const blob=execFileSync("git",["hash-object",name],{cwd:ROOT,encoding:"utf8"}).trim();

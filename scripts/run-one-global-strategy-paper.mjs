@@ -9,9 +9,11 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, mkdirSync, realpathSync } from "node:fs";
 import { resolve, dirname, isAbsolute, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { runWorldPaperV7 } from "../lib/trading/world-paper-v7.mjs";
 import {
-  proposeOneGlobalVirtualExits,summarizeOneGlobalVirtualAccounting,
+  ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID, ONE_GLOBAL_STRATEGY_PAPER_CAPITAL_EURO, runWorldPaperV7,
+} from "../lib/trading/world-paper-v7.mjs";
+import {
+  proposeOneGlobalVirtualExits,summarizeOneGlobalVirtualAccounting,validOneGlobalExitPolicy,
 } from "../lib/trading/one-global-strategy-exits.mjs";
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const iso=v=>typeof v==="string"&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v)
@@ -20,8 +22,7 @@ const positive=n=>typeof n==="number"&&Number.isFinite(n)&&n>0;
 const plainSymbol=v=>typeof v==="string"&&/^[A-Z0-9][A-Z0-9._:-]{0,23}$/.test(v);
 const snapHash=v=>createHash("sha256").update(JSON.stringify(v)).digest("hex");
 const uniq=values=>[...new Set(values)];
-const LIMITS=Object.freeze({maxCommitteeAgeMs:24*3600000,maxIntentAgeMs:180000,capitalEuro:1000,
-  maxNotionalEuro:50,maxCandidateCount:30});
+const LIMITS=Object.freeze({maxCommitteeAgeMs:24*3600000,maxPositionFraction:.05,maxCandidateCount:30});
 
 const PRIVATE_ARRAYS=Object.freeze({
   observations:["quotes","sessions","fx"],
@@ -68,21 +69,27 @@ export function loadPrivateOneGlobalEvidence({observationsPath=null,rightsRegist
 }
 
 
-export function assessOneGlobalStrategyAuthority(authority,nowIso){
+export function assessOneGlobalStrategyAuthority(authority,nowIso,reviewedCommit=null){
   const now=iso(nowIso),from=iso(authority?.approvedAt),until=iso(authority?.expiresAt);
   // Existing V8 technical and legacy V6/B2 approvals cannot authorize strategy PAPER.
   return Number.isFinite(now)&&Number.isFinite(from)&&Number.isFinite(until)
     &&authority?.mode==="ONE_GLOBAL_FORWARD_STRATEGY_PAPER"
+    &&authority?.campaignId===ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID
+    &&authority?.initialCapitalEuro===ONE_GLOBAL_STRATEGY_PAPER_CAPITAL_EURO
     &&authority?.approved===true&&authority?.humanConfirmation===true
     &&authority?.approvedForWorldPaper===true&&authority?.approvalEvidence?.kind==="EXPLICIT_OWNER_CONSENT"
     &&typeof authority?.approvalEvidence?.reviewedCommit==="string"
-    &&/^[a-f0-9]{40}$/.test(authority.approvalEvidence.reviewedCommit)
+    &&/^[a-f0-9]{40}$/.test(reviewedCommit??"")
+    &&authority.approvalEvidence.reviewedCommit===reviewedCommit
+    &&validOneGlobalExitPolicy(authority.exitPolicy)
     &&authority?.allowBackfill===false
     &&authority?.liveTradingAllowed===false&&authority?.brokerConnectivityAllowed===false
     &&authority?.realBrokerOrdersAllowed===false
     &&now>=from&&now<until&&until-from<=90*86400000;
 }
-export function selectOneGlobalStrategyIntents({committee,instruments,nowIso}){
+export function selectOneGlobalStrategyIntents({
+  committee,instruments,nowIso,paperEquityEuro=ONE_GLOBAL_STRATEGY_PAPER_CAPITAL_EURO,
+}){
   const now=iso(nowIso),asOf=iso(committee?.generatedAt);
   const reasons=[];
   if(now===null)reasons.push("CLOCK_INVALID");
@@ -92,6 +99,7 @@ export function selectOneGlobalStrategyIntents({committee,instruments,nowIso}){
     reasons.push("COMMITTEE_SOURCE_QUALITY_NOT_VERIFIED");
   if(committee?.executionGate!=="PRONTO_CON_CONFERMA")
     reasons.push("COMMITTEE_NOT_READY_WITH_CONFIRMATION");
+  if(!positive(paperEquityEuro))reasons.push("STRATEGY_PAPER_EQUITY_UNAVAILABLE");
   if(!Array.isArray(committee?.allDecisions)
      ||committee.allDecisions.length>300||!Array.isArray(instruments))
     reasons.push("MISSING_OR_INVALID_INSTRUMENT_OR_COMMITTEE_UNIVERSE");
@@ -136,7 +144,8 @@ export function selectOneGlobalStrategyIntents({committee,instruments,nowIso}){
         ||!Array.isArray(d?.buyGapEvidence?.gaps))gaps.push("BUY_EVIDENCE_GAPS_OR_INVALID");
       if(d?.entryPlan?.orderMode!=="LIMITE"
         ||!positive(d.entryPlan.maxEntryPrice)
-        ||!positive(d.entryPlan.firstTrancheEuro))gaps.push("NO_VALID_LIMIT_ENTRY_PLAN");
+        ||!positive(d.entryPlan.firstTranchePercent)
+        ||d.entryPlan.firstTranchePercent>100)gaps.push("NO_VALID_LIMIT_ENTRY_PLAN");
       if(d?.priceEvidence?.executionEligible===true
         &&d?.priceEvidence?.paperCertificationEligible===false)
         gaps.push("CONTRADICTORY_REFERENCE_QUOTE");
@@ -153,7 +162,8 @@ export function selectOneGlobalStrategyIntents({committee,instruments,nowIso}){
     }
     if(d.decision==="COMPRA"&&canPlan&&gaps.length===0){
       const instrument=matches[0];
-      const maxNotionalEuro=Math.min(d.entryPlan.firstTrancheEuro,LIMITS.maxNotionalEuro);
+      const maxNotionalEuro=Math.floor(paperEquityEuro
+        *Math.min(d.entryPlan.firstTranchePercent/100,LIMITS.maxPositionFraction)*100)/100;
       const id="oneglobal-"+snapHash({generatedAt:committee.generatedAt,symbol:d.symbol,mic:instrument.exchangeMic}).slice(0,24);
       intents.push({
         id,symbol:d.symbol,exchangeMic:instrument.exchangeMic,side:"BUY",
@@ -183,12 +193,15 @@ export function selectOneGlobalStrategyIntents({committee,instruments,nowIso}){
 }
 export function evaluateOneGlobalStrategyPaper({
   committee,instruments,nowIso,authority=null,entitlements={sources:[],sessions:[],fx:[]},
-  sessions=[],quotes=[],fx=[],previousLedger=null,
+  sessions=[],quotes=[],fx=[],previousLedger=null,reviewedCommit=null,
 }){
-  const plan=selectOneGlobalStrategyIntents({committee,instruments,nowIso});
-  const authorized=assessOneGlobalStrategyAuthority(authority,nowIso);
-  const base=runWorldPaperV7({nowIso,instruments,sessions,quotes,fx,entitlements,
-    paperRunAuthorized:false,intents:[],previousLedger});
+  const inputs={nowIso,instruments,sessions,quotes,fx,entitlements,previousLedger,
+    paperCampaignId:ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID};
+  const base=runWorldPaperV7(inputs);
+  const paperEquityEuro=base.paperLedger.cashEuro+Object.values(base.paperLedger.positions)
+    .reduce((sum,position)=>sum+position.quantity*position.unitCostEuro,0);
+  const plan=selectOneGlobalStrategyIntents({committee,instruments,nowIso,paperEquityEuro});
+  const authorized=assessOneGlobalStrategyAuthority(authority,nowIso,reviewedCommit);
   const exits=proposeOneGlobalVirtualExits({
     ledger:base.paperLedger,listings:base.listings,nowIso,
     authorityValid:authorized,policy:authority?.exitPolicy??null,
@@ -208,10 +221,8 @@ export function evaluateOneGlobalStrategyPaper({
     if(market?.ready && market.verifiedPrice>intent.maximumLimitPrice)
       blockers.push("LIVE_VERIFIED_PRICE_ABOVE_STRATEGY_ENTRY_LIMIT");
     if(exitKeys.has(key))blockers.push("NO_REENTRY_DURING_STRATEGY_EXIT");
-    if(blockers.length===0 && plan.reasons.length===0){
-      const {maximumLimitPrice,...core}=intent;
-      approvedIntents.push({...core,approvedForWorldPaper:true});
-    }
+    if(blockers.length===0 && plan.reasons.length===0)
+      approvedIntents.push({...intent,approvedForWorldPaper:true});
     proposals.push({id:intent.id,symbol:intent.symbol,exchangeMic:intent.exchangeMic,
       marketReady:market?.ready===true,entryLimit:intent.maximumLimitPrice,
       fractionalPaperOnly:true,transferableToBroker:false,
@@ -221,9 +232,9 @@ export function evaluateOneGlobalStrategyPaper({
   // committee ATTENDI must not obstruct a separately authorized risk exit.
   const enabled=authorized&&(exits.intents.length>0
     ||(plan.reasons.length===0&&approvedIntents.length>0));
-  const cycle=enabled ? runWorldPaperV7({nowIso,instruments,sessions,quotes,fx,entitlements,
-    paperRunAuthorized:true,intents:[...exits.intents,...approvedIntents],previousLedger}) : base;
-  const virtualAccounting=summarizeOneGlobalVirtualAccounting(cycle.paperLedger);
+  const cycle=enabled ? runWorldPaperV7({...inputs,
+    paperRunAuthorized:true,intents:[...exits.intents,...approvedIntents]}) : base;
+  const virtualAccounting=summarizeOneGlobalVirtualAccounting(cycle.paperLedger,cycle.listings);
   const researchCandidates=plan.candidates.map(x=>({
     ...x,
     reasons:uniq([...x.reasons,
@@ -232,6 +243,8 @@ export function evaluateOneGlobalStrategyPaper({
   }));
   return {
     version:1,generatedAt:nowIso,scope:"ONE_GLOBAL_FORWARD_STRATEGY_PAPER_DIAGNOSTIC",
+    campaignId:ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID,
+    initialCapitalEuro:ONE_GLOBAL_STRATEGY_PAPER_CAPITAL_EURO,
     source:"CURRENT_COMMITTEE_AND_EXACT_VENUE_GATED",
     decisionSnapshotSha256:plan.decisionSnapshotSha256,
     committeeAsOf:plan.committeeAsOf,
@@ -297,7 +310,7 @@ async function main(){
     fx:privateInputs.observations.fx,
     entitlements:privateInputs.rights,
     authority:null,
-    previousLedger:load("one-global-strategy-paper-ledger.json"),
+    previousLedger:load("one-global-strategy-paper-5000-genesis.json"),
   });
   if(result.authorizedForForwardStrategyPaper!==false
     ||result.cycle.newlySimulatedOrders!==0||result.cycle.simulatedFills.length!==0
@@ -310,6 +323,7 @@ async function main(){
   publicReport.virtualExitPlans=publicReport.virtualExitPlans.map(plan=>({
     ...plan,projectedNetReturnPercent:null,
   }));
+  publicReport.strategyVirtualAccounting=summarizeOneGlobalVirtualAccounting(outputPaperLedger);
   publicReport.privateMarketDataPreflight={
     provided:privateInputs.provided,
     operatorRightsRegistryProvided:privateInputs.provided,
@@ -325,6 +339,7 @@ async function main(){
   mkdirSync(dirname(out),{recursive:true});
   writeFileSync(out,JSON.stringify(publicReport,null,2)+"\n",{mode:0o600});
   console.log("FENICE ONE GLOBAL strategy PAPER bridge: "+JSON.stringify({
+    campaignId:result.campaignId,initialCapitalEuro:result.initialCapitalEuro,
     buySignals:result.buySignals,researchIntents:result.qualifiedResearchIntents,
     runtimeVerifiedVenues:result.qualifiedMarketListings,
     privateEvidenceProvided:privateInputs.provided,

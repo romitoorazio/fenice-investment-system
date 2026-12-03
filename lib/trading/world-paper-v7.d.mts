@@ -1,3 +1,5 @@
+export declare const ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID: "fenice-one-global-strategy-paper-5000-v1";
+export declare const ONE_GLOBAL_STRATEGY_PAPER_CAPITAL_EURO: 5000;
 export type WorldPaperV7Instrument = {
   ticker: string; exchangeMic?: string; currency: string; region: string;
   country?: string; status: string; assetClass: string; paperExecutionAllowed?: boolean;
@@ -30,7 +32,12 @@ export type WorldPaperV7Result = {
   listings: WorldPaperV7Listing[];
   fills: Array<Record<string, unknown>>;
   rejectedIntents: Array<{ intentId: string | null; key: string; reasons: string[] }>;
-  paperLedger: { cashEuro: number; positions: Record<string, { quantity: number; unitCostEuro: number }>; events: unknown[]; lastHash: string };
+  paperLedger: {
+    campaignId?: typeof ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID;
+    initialCapitalEuro?: typeof ONE_GLOBAL_STRATEGY_PAPER_CAPITAL_EURO;
+    cashEuro: number; positions: Record<string, { quantity: number; unitCostEuro: number }>;
+    events: unknown[]; lastHash: string;
+  };
 };
 export declare function runWorldPaperV7(input?: {
   instruments?: WorldPaperV7Instrument[];
@@ -41,5 +48,6 @@ export declare function runWorldPaperV7(input?: {
   intents?: Array<Record<string, unknown>>;
   previousLedger?: Record<string, unknown> | null;
   paperRunAuthorized?: boolean;
+  paperCampaignId?: typeof ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID | null;
   nowIso?: string;
 }): WorldPaperV7Result;
