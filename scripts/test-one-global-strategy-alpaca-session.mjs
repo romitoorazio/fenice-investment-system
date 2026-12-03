@@ -39,6 +39,10 @@ for(const bad of [{clocks:[{...row,market:{mic:'XNYS'}}]},{clocks:[row,row]},
   await assert.rejects(collectAlpacaStrategySession({...args,fetcher:async()=>Response.json(bad)}),
     /STRATEGY_ALPACA_SESSION_INVALID/);
 }
+const nearClose=await collectAlpacaStrategySession({...args,fetcher:async()=>Response.json({clocks:[{
+  ...row,phase_until:'2026-12-03T19:00:01.000Z',next_market_close:'2026-12-03T19:00:01.000Z'}]})});
+const nearCloseCapture=captureStrategyObservation(nearClose);
+assert.throws(()=>normalizeStrategyCaptures([nearCloseCapture],'2026-12-03T19:00:02.000Z',{nativeOnly:true}),/STRATEGY_EXECUTION_RECEIPT_INVALID/);
 const changed=structuredClone(capture);changed.observation.exchangeMic='XNYS';
 assert.throws(()=>normalizeStrategyCaptures([changed],now,{nativeOnly:true}),/STRATEGY_EXECUTION_RECEIPT_INVALID/);
 assert(!JSON.stringify(capture).includes(env.APCA_API_SECRET_KEY));
