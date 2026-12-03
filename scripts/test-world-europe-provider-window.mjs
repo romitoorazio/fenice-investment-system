@@ -35,3 +35,15 @@ assert.match(workflow,/quoteFamiliesApproved!==0/);
 assert.match(workflow,/liveTradingAllowed!==false/);
 assert.match(workflow,/privatePricePublished!==false/);
 console.log("PASS EUROPE OPEN diagnostics CET/CEST, 2 venues / 6 credit budget, no fabricated market rights, no PAPER/LIVE");
+
+assert.doesNotMatch(workflow,/git push origin HEAD:main/,"protected main must never be directly written");
+assert.match(workflow,/STALE_PROVIDER_OBSERVATION/);
+assert.match(workflow,/Math\.max\(\.\.\.times\)/);
+assert.match(workflow,/baseSha256:hash/);
+assert.match(workflow,/certificationCredit:0/);
+assert.match(workflow,/git show ":\$file" \| cmp - "\$archive\/\$file"/);
+assert.match(workflow,/git push origin "HEAD:refs\/heads\/\$branch"/);
+assert.match(workflow,/PROVIDER_HANDOFF_STALE_AFTER_PUSH/);
+assert.match(workflow,/PROVIDER_PROTECTED_PUBLICATION_PENDING/);
+assert.ok(workflow.indexOf("Retain merged provider handoff before protected publication") < workflow.indexOf('git push origin "HEAD:refs/heads/$branch"'));
+console.log("PASS protected European diagnostic handoff contract");
