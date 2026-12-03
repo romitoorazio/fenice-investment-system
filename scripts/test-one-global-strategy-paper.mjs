@@ -406,3 +406,5 @@ await import('./test-one-global-strategy-operating-authority.mjs');
 await import('./test-one-global-strategy-twelve-data.mjs');
 
 await import('./test-one-global-strategy-alpaca-session.mjs');
+
+await import('./test-one-global-strategy-alpaca-quote.mjs');
