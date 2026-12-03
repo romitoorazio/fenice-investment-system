@@ -41,22 +41,20 @@ assert.match(script,/:\(exclude\)data\/\*\*/);
 assert.match(script,/:\(exclude\)\*\*\/\*\.md/);
 assert.match(script,/codeChangedSincePrevious = false/);
 
-assert.match(workflow, /for attempt in 1 2 3; do/,
-  "concurrent Foundation/V7 data pushes must be retried a bounded number of times");
-assert.match(workflow, /git fetch origin main[\s\S]*?git reset --hard origin\/main/,
-  "every retry must start from the latest remote head without a force push");
-assert.match(workflow, /git diff --quiet "\$TESTED_SHA"\.\.HEAD -- \. ':.?\(exclude\)data\/\*\*'/,
-  "a changed code revision cannot inherit an older CI attestation");
-assert.match(workflow, /decision="\$\(node scripts\/decide-engineering-evidence-publication\.mjs\)"/,
-  "the publication budget must be re-checked after every competing main update");
-assert.match(workflow, /git diff --cached --quiet/,
-  "replayed identical evidence must never produce a duplicate commit");
-assert.match(workflow, /if git push origin HEAD:main >"\$generated_dir\/push\.log" 2>&1; then/,
-  "the only allowed push is an ordinary fast-forward with captured output");
+const writer = workflow.split("- name: Stage evidence-only branch for protected review\n")[1]?.split("\n  # Read-only")[0] ?? "";
+assert.match(workflow, /github\.event\.workflow_run\.head_repository\.full_name == github\.repository/);
+assert.match(writer, /git fetch origin main[\s\S]*?git reset --hard origin\/main/);
+assert.match(writer, /git diff --quiet "\$TESTED_SHA"\.\.HEAD -- \. ':\(exclude\)data\/\*\*'/);
+assert.match(writer, /decision="\$\(node scripts\/decide-engineering-evidence-publication\.mjs\)"/);
+assert.match(writer, /git diff --cached --quiet/);
+assert.match(writer, /git cat-file blob ":\$report" \| cmp - "\$generated_dir\/evidence\.json"/);
 const pushCommands = workflow.split("\n").filter(line => /^\s*(?:if\s+)?git push\b/.test(line));
-assert.equal(pushCommands.length, 1, "only one guarded push command is allowed");
-assert.match(workflow, /if grep -Fq 'GH013:' "\$generated_dir\/push\.log"; then\n[^\n]*\n\s*exit 1\n\s*fi\n\s*echo "::warning::Concurrent data push/,
-  "a protected-main rejection must fail closed before any concurrency retry");
+assert.deepEqual(pushCommands.map(line=>line.trim()), ['git push origin "HEAD:refs/heads/$branch"']);
+assert.match(writer, /branch="data\/engineering-evidence-handoff-\$GITHUB_RUN_ID-\$GITHUB_RUN_ATTEMPT"/);
+assert.match(writer, /existing="\$\(git ls-remote --heads origin "refs\/heads\/\$branch"\)"/);
+assert.equal((writer.match(/git ls-remote --heads origin refs\/heads\/main/g)||[]).length,2);
+assert.match(writer, /ENGINEERING_EVIDENCE_HANDOFF_STALE/);
+assert.match(writer, /ENGINEERING_EVIDENCE_PUBLICATION_PENDING/);
 const archiveStep = workflow.split("- name: Archive generated engineering evidence for protected handoff\n")[1]?.split("\n      - name:")[0];
 assert.ok(archiveStep, "exact generated evidence must survive a rejected publication");
 assert.match(archiveStep, /if: steps\.applicability\.outputs\.eligible == 'true' && steps\.publication\.outputs\.publish == 'true'/);
@@ -66,8 +64,8 @@ assert.match(archiveStep, /path: data\/engineering-validation-evidence\.json/);
 assert.match(archiveStep, /if-no-files-found: error/);
 assert.match(archiveStep, /retention-days: 7/);
 assert.ok(workflow.indexOf("- name: Write fail-closed engineering evidence") < workflow.indexOf("- name: Archive generated engineering evidence for protected handoff")
-  && workflow.indexOf("- name: Archive generated engineering evidence for protected handoff") < workflow.indexOf("- name: Persist evidence only"),
-  "archive must occur after generation and before legacy persistence");
+  && workflow.indexOf("- name: Archive generated engineering evidence for protected handoff") < workflow.indexOf("- name: Stage evidence-only branch for protected review"),
+  "archive must occur after generation and before staging the handoff branch");
 assert.doesNotMatch(workflow, /git push --force|git push -f\b|git reset --soft/,
   "never destroy competing data commits or rewrite main history");
 console.log("Fenice engineering evidence data-only publication budget: PASS");

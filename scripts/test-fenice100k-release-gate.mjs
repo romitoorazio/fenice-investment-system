@@ -242,6 +242,7 @@ assert.match(readiness,/deploymentCommit: process\.env\.VERCEL_GIT_COMMIT_SHA/);
 assert.match(readiness,/deploymentEnvironment: process\.env\.VERCEL_ENV/);
 assert.match(readiness,/productionCommitEvidence/);
 assert.match(readiness,/readGitHubProductionChecks/);
+assert.match(readiness,/externalProductionCI\.verified \? `\$\{externalProductionCI\.passedChecks\.length\}\/\$\{externalProductionCI\.requiredChecks\.length\} controlli PASS` : "NON VERIFICATA"/);
 const api = await readFile(new URL("../app/api/trading/readiness/route.ts",import.meta.url),"utf8");
 assert.match(api,/credentialRotation: assessHistoricalCredentialRotation\(\)/);
 assert.match(api,/releaseCommitEvidence: assessProductionCommitEvidence/);

@@ -17,6 +17,7 @@ jobs:
   persist:
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.event == 'push' &&
       !startsWith(github.event.workflow_run.head_commit.message, 'data: record engineering validation evidence')
@@ -74,8 +75,8 @@ jobs:
           CI_WORKFLOW_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: node --experimental-strip-types scripts/write-engineering-validation-evidence.mjs
 
-      # Retain exact CI-generated evidence for a protected evidence-only PR when
-      # main rejects the legacy writer. An artifact alone grants no release authority.
+      # Retain exact CI-generated evidence for a protected evidence-only PR.
+      # Neither an artifact nor a handoff branch grants release authority.
       - name: Archive generated engineering evidence for protected handoff
         if: steps.applicability.outputs.eligible == 'true' && steps.publication.outputs.publish == 'true'
         uses: actions/upload-artifact@v4
@@ -85,71 +86,59 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Persist evidence only
+      - name: Stage evidence-only branch for protected review
         if: steps.applicability.outputs.eligible == 'true' && steps.publication.outputs.publish == 'true'
         env:
           TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
-          git config user.name "fenice-engineering-evidence-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          # Foundation, V7 and Terminal can push new DATA revisions while
-          # this CI attestation is being prepared. Never force-push and never
-          # discard their commits: regenerate the one evidence-only commit
-          # against the latest main with a tightly bounded retry.
+          [[ "$TESTED_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ && "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          report=data/engineering-validation-evidence.json
+          branch="data/engineering-evidence-handoff-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           generated_dir="$(mktemp -d)"
           trap 'rm -rf "$generated_dir"' EXIT
-          cp data/engineering-validation-evidence.json "$generated_dir/evidence.json"
+          cp "$report" "$generated_dir/evidence.json"
 
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git reset --hard origin/main
+          git fetch origin main
+          git reset --hard origin/main
+          base="$(git rev-parse HEAD)"
+          if ! git merge-base --is-ancestor "$TESTED_SHA" HEAD ||
+             ! git diff --quiet "$TESTED_SHA"..HEAD -- . ':(exclude)data/**' ':(exclude)**/*.md'; then
+            echo "::warning::Code changed since successful CI. Exact artifact retained; no branch staged."
+            exit 0
+          fi
+          decision="$(node scripts/decide-engineering-evidence-publication.mjs)"
+          if [[ "$decision" == publish=false ]]; then
+            echo "Newer or equivalent engineering evidence already exists."
+            exit 0
+          fi
+          [[ "$decision" == publish=true ]]
+          git diff --cached --quiet
+          cp "$generated_dir/evidence.json" "$report"
+          git add -- "$report"
+          if git diff --cached --quiet; then
+            echo "Engineering evidence is already current."
+            exit 0
+          fi
+          [[ "$(git diff --cached --name-only)" == "$report" ]]
+          git cat-file blob ":$report" | cmp - "$generated_dir/evidence.json"
+          git config user.name "fenice-engineering-evidence-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "data: record engineering validation evidence"
 
-            # The original main CI cannot certify a newer code revision.
-            # Data-only and documentation-only pushes may safely be rebased.
-            if ! git merge-base --is-ancestor "$TESTED_SHA" HEAD; then
-              echo "::warning::Tested CI commit is no longer on main. Fresh CI evidence required."
-              exit 0
-            fi
-            if ! git diff --quiet "$TESTED_SHA"..HEAD -- . ':(exclude)data/**' ':(exclude)**/*.md'; then
-              echo "::warning::Code changed since successful CI; waiting for the newer CI run."
-              exit 0
-            fi
-
-            # Another writer may have already published equally current
-            # evidence; do not overwrite it with an older CI attestation.
-            decision="$(node scripts/decide-engineering-evidence-publication.mjs)"
-            if [[ "$decision" != "publish=true" ]]; then
-              if [[ "$decision" == "publish=false" ]]; then
-                echo "Newer or equivalent CI evidence is already sufficiently fresh."
-                exit 0
-              fi
-              echo "::error::Unrecognized engineering evidence publication decision."
-              exit 1
-            fi
-
-            cp "$generated_dir/evidence.json" data/engineering-validation-evidence.json
-            git add data/engineering-validation-evidence.json
-            if git diff --cached --quiet; then
-              echo "Engineering evidence is already current."
-              exit 0
-            fi
-            git commit -m "data: record engineering validation evidence"
-            if git push origin HEAD:main >"$generated_dir/push.log" 2>&1; then
-              cat "$generated_dir/push.log"
-              exit 0
-            fi
-            cat "$generated_dir/push.log"
-            if grep -Fq 'GH013:' "$generated_dir/push.log"; then
-              echo "::error::Protected main rejected engineering evidence publication (GH013). Use the exact CI-generated artifact through a reviewed evidence-only PR; no release authority has been granted."
-              exit 1
-            fi
-            echo "::warning::Concurrent data push; retrying guarded evidence publication ($attempt/3)."
-            sleep $((attempt * 2))
-          done
-
-          echo "::error::Unable to publish engineering validation evidence after 3 safe attempts."
+          existing="$(git ls-remote --heads origin "refs/heads/$branch")"
+          [[ -z "$existing" ]]
+          current="$(git ls-remote --heads origin refs/heads/main)"
+          [[ "${current%%$'\t'*}" == "$base" ]]
+          git push origin "HEAD:refs/heads/$branch"
+          current="$(git ls-remote --heads origin refs/heads/main)"
+          if [[ "${current%%$'\t'*}" != "$base" ]]; then
+            echo "::error::ENGINEERING_EVIDENCE_HANDOFF_STALE: main advanced; retained branch requires fresh validation."
+            exit 1
+          fi
+          echo "ENGINEERING_EVIDENCE_HANDOFF_BRANCH=$branch"
+          echo "::error::ENGINEERING_EVIDENCE_PUBLICATION_PENDING: reviewed evidence-only PR required; no release or PAPER authority."
           exit 1
 
   # Read-only incident evidence: do not execute code from a failed workflow.

@@ -44,7 +44,7 @@ const evidencePublicationGate = "if: steps.applicability.outputs.eligible == 'tr
 const evidencePublicationSteps = [
   "Write fail-closed engineering evidence",
   "Archive generated engineering evidence for protected handoff",
-  "Persist evidence only",
+  "Stage evidence-only branch for protected review",
 ];
 for (const name of evidencePublicationSteps) {
   assert.ok(engineering.includes("- name: " + name + "\n        " + evidencePublicationGate),
