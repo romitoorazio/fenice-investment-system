@@ -65,6 +65,7 @@ jobs:
           try {
             // A premature attempt cannot consume a slot; R2 claims prevent any duplicate inference on a rerun.
             // Revalidate the reconciled main transport on this exact feature head.
+            // Revalidate the final Foundation governance integration on this head.
             if(Date.now()<Date.parse('2026-12-03T00:00:00Z')){console.log('E2E_FRESH_SLOT_NOT_AVAILABLE');process.exit(1);}
             const expectedSha=process.env.GITHUB_SHA;
             const readHead=async()=>{

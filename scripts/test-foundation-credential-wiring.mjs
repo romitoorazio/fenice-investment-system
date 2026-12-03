@@ -18,3 +18,6 @@ console.log("Foundation and manual fallback: FINRA OAuth wired, PAPER publicatio
 
 // Run the deterministic same-run raw provenance regression in existing CI.
 await import("./test-world-bank-raw-evidence.mjs");
+
+// Verify deterministic final governance without any source requests.
+await import("./test-final-foundation-governance.mjs");
