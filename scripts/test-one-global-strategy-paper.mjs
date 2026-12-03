@@ -380,3 +380,5 @@ console.log("PASS ONE GLOBAL signal-to-PAPER bridge: real repository 0 COMPRA, s
 
 // Production quality already requires this suite on the exact released SHA.
 await import('./test-one-global-strategy-operating-authority.mjs');
+
+await import('./test-one-global-strategy-twelve-data.mjs');
