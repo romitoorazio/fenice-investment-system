@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { checkDcfCashFlowBasis, AUDITED_SINGLE_YEAR_FCF_TO_OCF_MIN }
  from "../lib/intelligence/dcf-cashflow-basis.mjs";
@@ -57,6 +57,7 @@ assert.equal(nvdaDcf.status,"disponibile");
 assert.equal(nvdaDcf.observedAt,asset("NVDA").technical.observedAt);
 assert.equal(nvdaDcf.calculatedAt,dcf.generatedAt);
 assert.notEqual(nvdaDcf.observedAt,nvdaDcf.calculatedAt,"recomputation must not refresh source time");
+assert.ok(dcf.companies.some(x=>x.status==="disponibile"));
 for(const row of dcf.companies.filter(x=>x.status==="disponibile")){
   assert.equal(row.observedAt,asset(row.symbol).technical.observedAt);
   assert.equal(row.currentPrice,asset(row.symbol).technical.price);
@@ -70,3 +71,27 @@ assert.equal(dcf.companies.some(x=>x.cashFlowBasis?.state==="CURRENCY_NOT_COMPAR
 const sameFundamentals=await readFile(new URL("../data/fundamental-research.json",import.meta.url),"utf8");
 assert.equal(sameFundamentals,originalFundamentals,"Do not rewrite SEC filed fundamentals or frozen state");
 console.log("Fenice DCF cash/debt, currency and audited single-year FCF normalization: PASS");
+
+// Actual producer negative cases with original files restored even on failure.
+const terminalUrl=new URL("../data/terminal-intelligence.json",import.meta.url);
+const reportUrl=new URL("../data/dcf-analysis.json",import.meta.url);
+const originalTerminal=await readFile(terminalUrl,"utf8");
+const originalReport=await readFile(reportUrl,"utf8");
+try {
+  for(const stamp of [undefined,"invalid","2026-12-01 10:00:00Z","2099-01-01T00:00:00.000Z"]){
+    const fixture=JSON.parse(originalTerminal);
+    fixture.assets.find(x=>x.symbol==="NVDA").technical.observedAt=stamp;
+    await writeFile(terminalUrl,JSON.stringify(fixture));
+    const child=spawnSync(process.execPath,["scripts/run-dcf-engine.mjs"],{cwd:root,encoding:"utf8",timeout:30000});
+    assert.equal(child.status,0,child.stderr);
+    const row=JSON.parse(await readFile(reportUrl,"utf8")).companies.find(x=>x.symbol==="NVDA");
+    assert.equal(row.observedAt,null);
+    assert.equal(row.status,"dati insufficienti");
+    assert.equal(row.fairValueBase,undefined);
+  }
+} finally {
+  await writeFile(terminalUrl,originalTerminal);
+  await writeFile(reportUrl,originalReport);
+}
+assert.match(runtime,/freshTerminal \? terminal\.assets : \[\]/);
+console.log("PASS missing, malformed, noncanonical and future DCF price timestamps");
