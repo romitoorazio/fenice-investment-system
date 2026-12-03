@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { selectRecentClinicalResearch } from "./clinical-research-discovery.mjs";
 import { archiveWorldBankReading } from "./world-bank-raw-evidence.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -108,26 +109,22 @@ async function collectClinicalTrials(snapshot, health) {
     const query = encodeURIComponent("AREA[StudyType]INTERVENTIONAL AND (AI OR CRISPR OR gene therapy OR oncology)");
     const { data, latencyMs } = await request(`https://clinicaltrials.gov/api/v2/studies?query.term=${query}&pageSize=20&format=json`);
     const studies = Array.isArray(data?.studies) ? data.studies : [];
-    for (const study of studies.slice(0, 15)) {
-      const protocol = study.protocolSection || {};
-      const identification = protocol.identificationModule || {};
-      const status = protocol.statusModule || {};
-      const nctId = identification.nctId;
-      if (!nctId) continue;
+    const recent = selectRecentClinicalResearch(studies);
+    for (const study of recent.slice(0, 15)) {
       snapshot.discoveries.push({
-        id: `ct-${nctId}`,
-        name: identification.briefTitle || nctId,
+        id: `ct-${study.id}`,
+        name: study.title,
         category: "BIOTECH",
-        signal: `Studio clinico ${status.overallStatus || "in aggiornamento"}; fase ${(protocol.designModule?.phases || []).join(", ") || "non indicata"}.`,
+        signal: `Studio clinico ${study.overallStatus}; fase ${study.phases || "non indicata"}.`,
         score: 64,
         risk: 76,
-        date: status.studyFirstPostDateStruct?.date,
+        date: study.date,
         source: "ClinicalTrials.gov",
-        url: `https://clinicaltrials.gov/study/${nctId}`,
+        url: `https://clinicaltrials.gov/study/${study.id}`,
       });
     }
-    upsertProvider(snapshot, { id, name: "ClinicalTrials.gov", state: studies.length ? "operativo" : "parziale", coverage: ["studi clinici", "biotech", "terapia genica", "oncologia"], detail: `${studies.length} studi recenti acquisiti.`, ...(studies.length ? { lastSuccessAt: new Date().toISOString() } : {}) });
-    health.push({ id, status: studies.length ? "healthy" : "degraded", records: studies.length, latencyMs, checkedAt: new Date().toISOString() });
+    upsertProvider(snapshot, { id, name: "ClinicalTrials.gov", state: studies.length ? "operativo" : "parziale", coverage: ["studi clinici", "biotech", "terapia genica", "oncologia"], detail: `${recent.length} studi attivi aggiornati negli ultimi 30 giorni su ${studies.length} ricevuti.`, ...(studies.length ? { lastSuccessAt: new Date().toISOString() } : {}) });
+    health.push({ id, status: studies.length ? "healthy" : "degraded", records: recent.length, latencyMs, checkedAt: new Date().toISOString() });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     upsertProvider(snapshot, { id, name: "ClinicalTrials.gov", state: "errore", coverage: ["studi clinici", "biotech"], detail });
@@ -171,6 +168,13 @@ async function main() {
   };
   snapshot.headline = `${snapshot.markets.length} strumenti, ${snapshot.discoveries.length} segnali, ${snapshot.macro.length} indicatori e ${snapshot.providers.length} fonti controllate.`;
 
+  snapshot.executionPolicy = {
+    ...snapshot.executionPolicy,
+    autonomousTrading: false,
+    humanConfirmationRequired: true,
+    brokerConnectivityAllowed: false,
+    leverageAutomationAllowed: false,
+  };
   const serialized = `${JSON.stringify(snapshot, null, 2)}\n`;
   await writeFile(snapshotPath, serialized, "utf8");
   await writeFile(healthPath, `${JSON.stringify({ generatedAt: new Date().toISOString(), job, sources: health }, null, 2)}\n`, "utf8");

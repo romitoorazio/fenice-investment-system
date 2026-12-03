@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { selectRecentClinicalResearch } from "./clinical-research-discovery.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const catalogPath = path.join(root, "data", "internet-source-catalog.json");
@@ -106,20 +107,16 @@ function normalizeJson(source, data) {
     })).filter((item) => item.id);
   }
   if (source.id === "clinical-trials") {
-    return (data.studies || []).slice(0, 50).map((study) => {
-      const p = study.protocolSection || {};
-      const id = p.identificationModule?.nctId;
-      return {
-        id: `${source.id}-${id}`,
-        title: p.identificationModule?.briefTitle || id,
-        summary: `Studio ${p.statusModule?.overallStatus || "in aggiornamento"}; fase ${(p.designModule?.phases || []).join(", ") || "non indicata"}.`,
-        date: p.statusModule?.studyFirstPostDateStruct?.date,
-        url: id ? `https://clinicaltrials.gov/study/${id}` : undefined,
-        category: "BIOTECH",
-        risk: 76,
-        score: 64,
-      };
-    }).filter((item) => item.title);
+    return selectRecentClinicalResearch(data?.studies).slice(0, 50).map(study => ({
+      id: `${source.id}-${study.id}`,
+      title: study.title,
+      summary: `Studio ${study.overallStatus}; fase ${study.phases || "non indicata"}.`,
+      date: study.date,
+      url: `https://clinicaltrials.gov/study/${study.id}`,
+      category: "BIOTECH",
+      risk: 76,
+      score: 64,
+    }));
   }
   if (source.id === "coingecko-trending") {
     return (data.coins || []).slice(0, 20).map((entry) => ({
