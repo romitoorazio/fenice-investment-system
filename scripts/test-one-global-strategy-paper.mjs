@@ -342,6 +342,10 @@ const registryReader=createR2StrategyMarketRegistryReader({env:{},transport:asyn
 assert.deepEqual(await registryReader.read(reviewedCommit),fixture.entitlements);
 const missingRegistry=createR2StrategyMarketRegistryReader({env:{},transport:async()=>({status:404})});
 await assert.rejects(missingRegistry.read(reviewedCommit),/STRATEGY_REGISTRY_MISSING/);
+const wrongCommitRegistry=createR2StrategyMarketRegistryReader({env:{},transport:async()=>({status:200,etag:'"fixture-registry"',body:Buffer.from(JSON.stringify({
+  kind:'ONE_GLOBAL_STRATEGY_MARKET_REGISTRY',version:1,reviewedCommit:'b'.repeat(40),entitlements:fixture.entitlements
+}))})});
+await assert.rejects(wrongCommitRegistry.read(reviewedCommit),/STRATEGY_REGISTRY_INVALID/);
 const changedReceipt=structuredClone(buyReceipt);
 changedReceipt.captures[0].bodyBase64=Buffer.from('tampered-fixture').toString('base64');
 await assert.rejects(storage.archiveExecutionReceipt(changedReceipt,operating),/STRATEGY_EXECUTION_RECEIPT_INVALID/);

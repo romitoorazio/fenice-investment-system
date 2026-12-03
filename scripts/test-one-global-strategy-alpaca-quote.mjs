@@ -15,6 +15,7 @@ const fetcher=async(url,opt)=>{
   calls++;assert.equal(url.origin,'https://data.alpaca.markets');assert.equal(url.pathname,'/v2/stocks/NVDA/quotes/latest');
   assert.equal(url.searchParams.get('feed'),'sip');assert.equal(url.searchParams.get('currency'),'USD');
   assert.equal(opt.method,'GET');assert.equal(opt.redirect,'error');assert.equal(opt.cache,'no-store');
+  assert.equal(opt.headers['accept-encoding'],'identity');
   assert.equal(opt.headers['APCA-API-KEY-ID'],env.APCA_API_KEY_ID);
   assert.equal(opt.headers['APCA-API-SECRET-KEY'],env.APCA_API_SECRET_KEY);
   return new Response(original,{headers:{'content-type':'application/json'}});
@@ -52,6 +53,8 @@ for(const makeResponse of [
   ()=>new Response(original,{headers:{'content-length':'invalid'}}),
   ()=>new Response(Uint8Array.from([0xff,0xff])),
   ()=>new Response('{bad'),
+  ()=>new Response(original,{headers:{'content-encoding':'gzip'}}),
+  ()=>new Response(original,{headers:{'content-encoding':'br'}}),
   ()=>Response.redirect('https://example.invalid/',302),
   ()=>{const res=new Response(original);Object.defineProperty(res,'redirected',{value:true});return res;}
 ]){
