@@ -200,6 +200,11 @@ jobs:
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
           git push origin "HEAD:refs/heads/$branch"
           test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$(git rev-parse HEAD)"
+          # Retain exact bytes for audit but do not advertise a stale handoff for merge.
+          if [[ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]]; then
+            echo "::error::TERMINAL_HANDOFF_STALE_AFTER_PUSH: quarantine branch; do not merge; regenerate against current main"
+            exit 1
+          fi
           echo "TERMINAL_HANDOFF_BRANCH=$branch"
           echo "::error::TERMINAL_PROTECTED_PUBLICATION_PENDING: authorized reviewed data-only PR required; no PAPER credit"
           exit 1
