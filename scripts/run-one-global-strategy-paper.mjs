@@ -13,8 +13,10 @@ import {
   ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID, ONE_GLOBAL_STRATEGY_PAPER_CAPITAL_EURO, runWorldPaperV7,
 } from "../lib/trading/world-paper-v7.mjs";
 import {
-  proposeOneGlobalVirtualExits,summarizeOneGlobalVirtualAccounting,validOneGlobalExitPolicy,
+  assessOneGlobalStrategyAuthority,proposeOneGlobalVirtualExits,summarizeOneGlobalVirtualAccounting,
 } from "../lib/trading/one-global-strategy-exits.mjs";
+import { createR2StrategyPaperStore } from "../lib/trading/one-global-r2-prospective-paper-store.mjs";
+export { assessOneGlobalStrategyAuthority };
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const iso=v=>typeof v==="string"&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v)
   &&Number.isFinite(Date.parse(v))&&new Date(Date.parse(v)).toISOString()===v?Date.parse(v):null;
@@ -69,24 +71,6 @@ export function loadPrivateOneGlobalEvidence({observationsPath=null,rightsRegist
 }
 
 
-export function assessOneGlobalStrategyAuthority(authority,nowIso,reviewedCommit=null){
-  const now=iso(nowIso),from=iso(authority?.approvedAt),until=iso(authority?.expiresAt);
-  // Existing V8 technical and legacy V6/B2 approvals cannot authorize strategy PAPER.
-  return Number.isFinite(now)&&Number.isFinite(from)&&Number.isFinite(until)
-    &&authority?.mode==="ONE_GLOBAL_FORWARD_STRATEGY_PAPER"
-    &&authority?.campaignId===ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID
-    &&authority?.initialCapitalEuro===ONE_GLOBAL_STRATEGY_PAPER_CAPITAL_EURO
-    &&authority?.approved===true&&authority?.humanConfirmation===true
-    &&authority?.approvedForWorldPaper===true&&authority?.approvalEvidence?.kind==="EXPLICIT_OWNER_CONSENT"
-    &&typeof authority?.approvalEvidence?.reviewedCommit==="string"
-    &&/^[a-f0-9]{40}$/.test(reviewedCommit??"")
-    &&authority.approvalEvidence.reviewedCommit===reviewedCommit
-    &&validOneGlobalExitPolicy(authority.exitPolicy)
-    &&authority?.allowBackfill===false
-    &&authority?.liveTradingAllowed===false&&authority?.brokerConnectivityAllowed===false
-    &&authority?.realBrokerOrdersAllowed===false
-    &&now>=from&&now<until&&until-from<=90*86400000;
-}
 export function selectOneGlobalStrategyIntents({
   committee,instruments,nowIso,paperEquityEuro=ONE_GLOBAL_STRATEGY_PAPER_CAPITAL_EURO,
 }){
@@ -287,10 +271,13 @@ async function main(){
   const options=new Map();
   for(const raw of process.argv.slice(2)){
     const parsed=/^--([a-z-]+)=(.+)$/.exec(raw);
-    if(!parsed||!["output","observations","rights-registry"].includes(parsed[1])
+    if(!parsed||!["output","observations","rights-registry","storage"].includes(parsed[1])
       ||options.has(parsed[1]))throw Error("ONE_GLOBAL_UNSAFE_OR_UNKNOWN_ARG");
     options.set(parsed[1],parsed[2]);
   }
+  const storage=options.get("storage");
+  if(storage!==undefined&&storage!=="private-r2")throw Error("ONE_GLOBAL_STORAGE_MODE_UNKNOWN");
+  const persisted=storage==="private-r2"?await createR2StrategyPaperStore().read():null;
   const load=name=>JSON.parse(readFileSync(resolve(ROOT,"data",name),"utf8"));
   const privateInputs=loadPrivateOneGlobalEvidence({
     observationsPath:options.get("observations"),
@@ -310,7 +297,7 @@ async function main(){
     fx:privateInputs.observations.fx,
     entitlements:privateInputs.rights,
     authority:null,
-    previousLedger:load("one-global-strategy-paper-5000-genesis.json"),
+    previousLedger:persisted?.record.ledger??load("one-global-strategy-paper-5000-genesis.json"),
   });
   if(result.authorizedForForwardStrategyPaper!==false
     ||result.cycle.newlySimulatedOrders!==0||result.cycle.simulatedFills.length!==0
@@ -318,6 +305,8 @@ async function main(){
     ||result.strategyVirtualAccounting.certifiedForwardTrades!==0)
     throw Error("ONE_GLOBAL_PRIVATE_PREFLIGHT_MUST_NEVER_EXECUTE");
   const {outputPaperLedger,...publicReport}=result;
+  publicReport.privateStrategyLedger=persisted?"R2_SNAPSHOT_AND_REPLAY_VERIFIED"
+    :storage?"R2_GENESIS_NOT_INITIALIZED":"LOCAL_GENESIS_ONLY";
   // Never expose source-provided prices or quote-derived projected returns.
   // They can be used privately for strict eligibility decisions only.
   publicReport.virtualExitPlans=publicReport.virtualExitPlans.map(plan=>({
