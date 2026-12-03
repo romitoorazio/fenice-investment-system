@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - "scripts/run-dcf-engine.mjs"
+      - "scripts/dcf-protected-handoff.mjs"
       - "lib/dcf.ts"
       - "lib/dcf-runtime.ts"
       - "components/DcfEngine.tsx"
@@ -34,8 +35,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 0
+
+      - name: Require exact current main for DCF
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "romitoorazio/fenice-investment-system"
+          test "$GITHUB_REF" = "refs/heads/main"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
@@ -65,39 +75,46 @@ jobs:
           console.log('DCF companies:', d.companyCount, 'available', d.availableCount, 'coverage', d.coveragePercent, 'robustness=validated');
           NODE
 
-      - name: Commit DCF analysis
+      - name: Stage bounded DCF research handoff
+        id: dcf_handoff
+        shell: bash
         run: |
-          if git diff --quiet -- data/dcf-analysis.json; then
-            echo "No DCF changes to commit"
-            exit 0
-          fi
+          set -euo pipefail
+          node scripts/dcf-protected-handoff.mjs stage "$RUNNER_TEMP/dcf-handoff"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
 
+      - name: Retain verified DCF handoff before publication
+        uses: actions/upload-artifact@v4
+        with:
+          name: dcf-handoff-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dcf-handoff/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Commit DCF analysis
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ && "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          test "$GITHUB_REPOSITORY" = "romitoorazio/fenice-investment-system"
+          test "$GITHUB_REF" = "refs/heads/main"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          branch="data/dcf-handoff-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          remote_branch="$(git ls-remote origin "refs/heads/$branch")"
+          test -z "$remote_branch"
+          node scripts/dcf-protected-handoff.mjs verify-and-stage "$RUNNER_TEMP/dcf-handoff"
           git config user.name "fenice-valuation-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          temp_dir="$(mktemp -d)"
-          cp data/dcf-analysis.json "$temp_dir/dcf-analysis.json"
-
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git reset --hard origin/main
-            cp "$temp_dir/dcf-analysis.json" data/dcf-analysis.json
-            git add data/dcf-analysis.json
-
-            if git diff --cached --quiet; then
-              echo "DCF analysis already published"
-              exit 0
-            fi
-
-            git commit -m "Update Fenice DCF analysis"
-            if git push origin HEAD:main; then
-              echo "DCF analysis published"
-              exit 0
-            fi
-
-            echo "Push attempt $attempt failed because main advanced; retrying"
-            sleep $((attempt * 2))
-          done
-
-          echo "Unable to publish DCF analysis after 3 attempts"
+          git commit -m "data: DCF research handoff $GITHUB_RUN_ID"
+          test "$(git rev-parse HEAD^)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          git push origin "HEAD:refs/heads/$branch"
+          test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$(git rev-parse HEAD)"
+          if [[ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]]; then
+            echo "::error::DCF_HANDOFF_STALE_AFTER_PUSH: quarantine branch; regenerate against current main"
+            exit 1
+          fi
+          echo "DCF_HANDOFF_BRANCH=$branch"
+          echo "::error::DCF_PROTECTED_PUBLICATION_PENDING: authorized reviewed data-only PR required; no PAPER credit"
           exit 1
