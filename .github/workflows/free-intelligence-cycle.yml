@@ -74,7 +74,11 @@ jobs:
               const catalogs=['instrument-master','world-paper-v7-research-seeds'].map(name=>JSON.parse(readFileSync('data/'+name+'.json','utf8')).instruments);
               if(catalogs.some(list=>!Array.isArray(list)))throw Error('RADAR_CATALOG_INVALID');
               radarCatalog=makeRadarCatalog(catalogs.flat());
-            }catch{console.log('RADAR_HANDOFF_CATALOG_UNAVAILABLE');}
+            }catch{
+              console.log('RADAR_HANDOFF_CATALOG_UNAVAILABLE');
+              // Still archive the independent research report, but do not pass the handoff check.
+              process.exitCode=1;
+            }
             const now=Date.now();
             const result=await runFreeIntelligenceCycle({env:process.env,archive:createFreeIntelligenceR2Archive(),radarCatalog,now});
             console.log('FREE_INTELLIGENCE_CYCLE: '+result.state);
