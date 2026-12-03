@@ -54,6 +54,16 @@ assert.deepEqual(amazonDcf.scenarios,[]);
 assert.equal(amazonDcf.fairValueBase,undefined);
 assert.equal(amazonDcf.upsideBasePercent,undefined);
 assert.equal(nvdaDcf.status,"disponibile");
+assert.equal(nvdaDcf.observedAt,asset("NVDA").technical.observedAt);
+assert.equal(nvdaDcf.calculatedAt,dcf.generatedAt);
+assert.notEqual(nvdaDcf.observedAt,nvdaDcf.calculatedAt,"recomputation must not refresh source time");
+for(const row of dcf.companies.filter(x=>x.status==="disponibile")){
+  assert.equal(row.observedAt,asset(row.symbol).technical.observedAt);
+  assert.equal(row.currentPrice,asset(row.symbol).technical.price);
+  assert.ok(Date.parse(row.observedAt)<=Date.parse(row.calculatedAt));
+}
+const runtime=await readFile(new URL("../lib/dcf-runtime.ts",import.meta.url),"utf8");
+assert.match(runtime,/observedAt: priceObservedAt\(asset, generatedAt\)/);
 assert.equal(nvdaDcf.cashFlowBasis.state,"BASIC_INPUTS_VERIFIED");
 assert.equal(dcf.companies.some(x=>x.cashFlowBasis?.state==="CURRENCY_NOT_COMPARABLE"),true,
   "Unconverted listings must remain incomparable");
