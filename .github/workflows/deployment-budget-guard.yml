@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/autonomy.yml"
+      - ".github/workflows/valuation.yml"
+      - "scripts/dcf-protected-handoff.mjs"
+      - "scripts/test-dcf-protected-handoff.mjs"
       - ".github/workflows/paper-validation-early-trigger.yml"
       - ".github/workflows/paper-probe-operator-trigger.yml"
       - "scripts/test-paper-dispatch-fanout-budget.mjs"
@@ -29,6 +32,9 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/autonomy.yml"
+      - ".github/workflows/valuation.yml"
+      - "scripts/dcf-protected-handoff.mjs"
+      - "scripts/test-dcf-protected-handoff.mjs"
       - ".github/workflows/paper-validation-early-trigger.yml"
       - ".github/workflows/paper-probe-operator-trigger.yml"
       - "scripts/test-paper-dispatch-fanout-budget.mjs"
@@ -73,3 +79,5 @@ jobs:
         run: node scripts/test-paper-dispatch-fanout-budget.mjs
       - name: Reject malformed Alpha Vantage IPO calendar rows
         run: node scripts/test-alpha-vantage-ipo-calendar.mjs
+      - name: Verify DCF protected research handoff
+        run: node scripts/test-dcf-protected-handoff.mjs
