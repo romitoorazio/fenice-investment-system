@@ -48,6 +48,8 @@ jobs:
         run: node scripts/test-terminal-trigger-config.mjs
       - name: Verify protected Terminal archive and research ledger integrity
         run: node scripts/test-terminal-protected-handoff.mjs
+      - name: Verify protected Quality diagnostic handoff and session gates
+        run: node scripts/test-intelligence-quality-market-window.mjs
       - name: Prevent partial Johannesburg/Tokyo/New York daily candles from generating outcomes
         run: node scripts/test-yahoo-completed-daily-candles.mjs
       - name: Verify daily quotes are research-only and stale signals cannot receive allocations

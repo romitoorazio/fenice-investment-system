@@ -49,9 +49,10 @@ assert.match(
   "Execution coverage freshness may only be required when providers were refreshed",
 );
 
+const stageBlock = workflow.split("- name: Stage bounded quality evidence handoff")[1]?.split("- name: Retain verified quality handoff before publication")[0] || "";
 const publishBlock = workflow.split("- name: Publish refreshed quality evidence")[1] || "";
 assert.match(
-  publishBlock,
+  stageBlock,
   /if \[ "\$EXECUTION_SESSION_OPEN" = "true" \]; then[\s\S]*cp data\/execution-market-evidence\.json[\s\S]*cp data\/execution-market-coverage\.json/,
   "Closed-market runs must not stage execution-provider artifacts for publication",
 );
@@ -62,3 +63,29 @@ assert.match(
 );
 
 console.log("Intelligence Quality closed-market provider budget invariants: PASS");
+
+assert.match(workflow,/ref: \$\{\{ github\.sha \}\}/);
+assert.match(workflow,/Require exact current main before quality generation/);
+const directMain=/git push[^\n]*[\s"']\+?(?:[^\s"']*:)?(?:refs\/heads\/)?main(?:[\s"';]|$)/m;
+for(const line of ["git push origin HEAD:main",'git push origin "HEAD:refs/heads/main"',"git push origin +HEAD:refs/heads/main","git push --force origin main"]){
+  assert.match(line,directMain);
+}
+assert.doesNotMatch(publishBlock,directMain);
+assert.doesNotMatch(publishBlock,/git reset --hard|--force(?:\s|$)/);
+const guard=workflow.split("- name: Require exact current main before quality generation")[1]?.split("- name: Setup Node.js")[0]||"";
+for(const required of ['test "$GITHUB_REPOSITORY" = "romitoorazio/fenice-investment-system"','test "$GITHUB_REF" = "refs/heads/main"','test "$(git rev-parse HEAD)" = "$GITHUB_SHA"','test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"']){
+  assert.ok(guard.includes(required),required);
+}
+assert.doesNotMatch(stageBlock,/git ls-remote/,"preserve archive even when main moved during generation");
+const retainBlock=workflow.split("- name: Retain verified quality handoff before publication")[1]?.split("- name: Publish refreshed quality evidence")[0]||"";
+assert.match(retainBlock,/uses: actions\/upload-artifact@v4[\s\S]*path: \$\{\{ runner\.temp \}\}\/quality-handoff\/[\s\S]*if-no-files-found: error[\s\S]*retention-days: 7/);
+assert.match(publishBlock,/git push --atomic --force-with-lease="refs\/heads\/\$branch:\$head" origin "HEAD:refs\/heads\/\$quarantine" ":refs\/heads\/\$branch"/);
+assert.match(publishBlock,/quarantine="data\/quality-quarantine-\$GITHUB_RUN_ID-\$GITHUB_RUN_ATTEMPT"/);
+assert.match(publishBlock,/test "\$\(git ls-remote origin refs\/heads\/main \| cut -f1\)" = "\$GITHUB_SHA"/);
+assert.match(stageBlock,/baseSha256:hash\(prior\)/);
+assert.match(publishBlock,/hash\(prior\)!==x\.baseSha256/);
+assert.match(publishBlock,/!b\.equals\(indexed\)/);
+assert.match(publishBlock,/git push origin "HEAD:refs\/heads\/\$branch"/);
+assert.match(publishBlock,/QUALITY_HANDOFF_STALE_AFTER_PUSH[\s\S]*exit 1[\s\S]*QUALITY_HANDOFF_BRANCH[\s\S]*QUALITY_PROTECTED_PUBLICATION_PENDING/);
+assert.ok(workflow.indexOf("Retain verified quality handoff before publication")<workflow.indexOf('git push origin "HEAD:refs/heads/$branch"'));
+console.log("PASS protected Quality diagnostic handoff; no direct main write or certification credit");

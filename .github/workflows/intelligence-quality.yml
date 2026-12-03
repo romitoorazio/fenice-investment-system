@@ -59,8 +59,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 0
+
+      - name: Require exact current main before quality generation
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "romitoorazio/fenice-investment-system"
+          test "$GITHUB_REF" = "refs/heads/main"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
@@ -227,50 +236,122 @@ jobs:
           );
           NODE
 
+      - name: Stage bounded quality evidence handoff
+        env:
+          EXECUTION_SESSION_OPEN: ${{ steps.execution_session.outputs.allowed }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          # Retain exact original bytes even when main advanced during generation.
+          archive="$RUNNER_TEMP/quality-handoff"
+          mkdir "$archive"
+          mkdir "$archive/data"
+          cp data/latest-snapshot.json data/intelligence-quality.json data/source-health.json data/global-source-health.json "$archive/data/"
+          if [ "$EXECUTION_SESSION_OPEN" = "true" ]; then
+            cp data/execution-market-evidence.json "$archive/data/"
+            cp data/execution-market-coverage.json "$archive/data/"
+          fi
+          node --input-type=module - "$archive" <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import {createHash} from 'node:crypto';
+          import {execFileSync} from 'node:child_process';
+          const archive=process.argv[2], hash=b=>createHash('sha256').update(b).digest('hex');
+          const expected=['global-source-health','intelligence-quality','latest-snapshot','source-health'];
+          const open=process.env.EXECUTION_SESSION_OPEN==='true';
+          if(open)expected.push('execution-market-coverage','execution-market-evidence');
+          const files=expected.sort().map(n=>'data/'+n+'.json');
+          const observed=fs.readdirSync(path.join(archive,'data')).sort().map(n=>'data/'+n);
+          if(JSON.stringify(files)!==JSON.stringify(observed))throw Error('QUALITY_HANDOFF_SCOPE');
+          const entries=files.map(p=>{
+            const b=fs.readFileSync(path.join(archive,p));
+            if(!b.length||b.length>25*1024*1024||!b.equals(fs.readFileSync(p)))throw Error('QUALITY_HANDOFF_BYTES');
+            const prior=execFileSync('git',['show','HEAD:'+p],{maxBuffer:32*1024*1024});
+            return {path:p,size:b.length,sha256:hash(b),baseSha256:hash(prior)};
+          });
+          fs.writeFileSync(path.join(archive,'manifest.json'),JSON.stringify({
+            version:1,kind:'QUALITY_PROTECTED_DIAGNOSTIC_HANDOFF',baseCommit:process.env.GITHUB_SHA,
+            runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,
+            event:process.env.GITHUB_EVENT_NAME,executionSessionOpen:open,publicationConfirmed:false,
+            certificationCredit:0,liveTradingAllowed:false,files:entries
+          },null,2)+'\n',{flag:'wx'});
+          NODE
+
+      - name: Retain verified quality handoff before publication
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-handoff-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/quality-handoff/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Publish refreshed quality evidence
         env:
           EXECUTION_SESSION_OPEN: ${{ steps.execution_session.outputs.allowed }}
+        shell: bash
         run: |
+          set -euo pipefail
+          [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ && "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          test "$GITHUB_REPOSITORY" = "romitoorazio/fenice-investment-system"
+          test "$GITHUB_REF" = "refs/heads/main"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          archive="$RUNNER_TEMP/quality-handoff"
+          test -z "$(git diff --cached --name-only)"
+          git add data/latest-snapshot.json data/intelligence-quality.json data/source-health.json data/global-source-health.json
+          if [ "$EXECUTION_SESSION_OPEN" = "true" ]; then
+            git add data/execution-market-evidence.json data/execution-market-coverage.json
+          fi
+          node --input-type=module - "$archive" <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import {createHash} from 'node:crypto';
+          import {execFileSync} from 'node:child_process';
+          const archive=process.argv[2],hash=b=>createHash('sha256').update(b).digest('hex');
+          const m=JSON.parse(fs.readFileSync(path.join(archive,'manifest.json')));
+          const expected=['data/global-source-health.json','data/intelligence-quality.json','data/latest-snapshot.json','data/source-health.json'];
+          const open=process.env.EXECUTION_SESSION_OPEN==='true';
+          if(open)expected.push('data/execution-market-coverage.json','data/execution-market-evidence.json');
+          if(m.kind!=='QUALITY_PROTECTED_DIAGNOSTIC_HANDOFF'||m.baseCommit!==process.env.GITHUB_SHA||
+            m.runId!==process.env.GITHUB_RUN_ID||m.runAttempt!==process.env.GITHUB_RUN_ATTEMPT||
+            m.event!==process.env.GITHUB_EVENT_NAME||m.executionSessionOpen!==open||m.publicationConfirmed!==false||
+            m.certificationCredit!==0||m.liveTradingAllowed!==false||
+            JSON.stringify(m.files.map(x=>x.path).sort())!==JSON.stringify(expected.sort()))throw Error('QUALITY_MANIFEST');
+          const staged=execFileSync('git',['diff','--cached','--name-only','-z']).toString().split('\0').filter(Boolean);
+          if(staged.some(p=>!expected.includes(p)))throw Error('QUALITY_INDEX_SCOPE');
+          for(const x of m.files){
+            const b=fs.readFileSync(path.join(archive,x.path));
+            const prior=execFileSync('git',['show','HEAD:'+x.path],{maxBuffer:32*1024*1024});
+            const indexed=execFileSync('git',['show',':'+x.path],{maxBuffer:32*1024*1024});
+            if(b.length!==x.size||hash(b)!==x.sha256||hash(prior)!==x.baseSha256||!b.equals(indexed))throw Error('QUALITY_INDEX_BYTES');
+          }
+          NODE
+          if git diff --cached --quiet; then
+            echo "No quality evidence changes to commit"
+            exit 0
+          fi
+          branch="data/quality-handoff-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          remote_refs="$(git ls-remote origin "refs/heads/$branch")"
+          test -z "$remote_refs"
           git config user.name "fenice-quality-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          generated_dir="$(mktemp -d)"
-          cp data/latest-snapshot.json "$generated_dir/latest-snapshot.json"
-          cp data/intelligence-quality.json "$generated_dir/intelligence-quality.json"
-          cp data/source-health.json "$generated_dir/source-health.json"
-          cp data/global-source-health.json "$generated_dir/global-source-health.json"
-          if [ "$EXECUTION_SESSION_OPEN" = "true" ]; then
-            cp data/execution-market-evidence.json "$generated_dir/execution-market-evidence.json"
-            cp data/execution-market-coverage.json "$generated_dir/execution-market-coverage.json"
+          git commit -m "data: quality diagnostic handoff $GITHUB_RUN_ID"
+          test "$(git rev-parse HEAD^)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          git push origin "HEAD:refs/heads/$branch"
+          test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$(git rev-parse HEAD)"
+          if [[ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]]; then
+            # Preserve the just-created commit under a unique non-publication ref.
+            # Atomic move, leased only against our exact branch; never alter main.
+            quarantine="data/quality-quarantine-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            remote_quarantine="$(git ls-remote origin "refs/heads/$quarantine")"
+            test -z "$remote_quarantine"
+            head="$(git rev-parse HEAD)"
+            git push --atomic --force-with-lease="refs/heads/$branch:$head" origin "HEAD:refs/heads/$quarantine" ":refs/heads/$branch"
+            echo "::error::QUALITY_HANDOFF_STALE_AFTER_PUSH: quarantined; regenerate against current main"
+            exit 1
           fi
-
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git reset --hard origin/main
-            cp "$generated_dir/latest-snapshot.json" data/latest-snapshot.json
-            cp "$generated_dir/intelligence-quality.json" data/intelligence-quality.json
-            cp "$generated_dir/source-health.json" data/source-health.json
-            cp "$generated_dir/global-source-health.json" data/global-source-health.json
-            git add data/latest-snapshot.json data/intelligence-quality.json data/source-health.json data/global-source-health.json
-            if [ "$EXECUTION_SESSION_OPEN" = "true" ]; then
-              cp "$generated_dir/execution-market-evidence.json" data/execution-market-evidence.json
-              cp "$generated_dir/execution-market-coverage.json" data/execution-market-coverage.json
-              git add data/execution-market-evidence.json data/execution-market-coverage.json
-            fi
-
-            if git diff --cached --quiet; then
-              echo "No quality evidence changes to commit"
-              exit 0
-            fi
-
-            git commit -m "data: refresh intelligence quality evidence"
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-
-            echo "Push race detected, retrying ($attempt/3)"
-            sleep $((attempt * 2))
-          done
-
-          echo "Unable to publish intelligence quality evidence after 3 attempts"
+          echo "QUALITY_HANDOFF_BRANCH=$branch"
+          echo "::error::QUALITY_PROTECTED_PUBLICATION_PENDING: independent reviewed data-only PR required; no certification credit"
           exit 1
