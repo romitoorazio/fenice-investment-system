@@ -38,6 +38,29 @@ for(const bad of [{...payload,symbol:'AAPL'},{...payload,currency:'EUR'},
 }
 await assert.rejects(collectAlpacaStrategyQuote({...args,fetcher:async()=>new Response('',{status:403})}),
   /^Error: STRATEGY_ALPACA_QUOTE_INVALID$/);
+const iex=await collectAlpacaStrategyQuote({...args,instrument:{...instrument,exchangeMic:'IEXG'},
+  entry:{...entry,exchangeMic:'IEXG',feed:'iex'},fetcher:async url=>{
+    assert.equal(url.searchParams.get('feed'),'iex');
+    return Response.json({...payload,quote:{...q,bx:'V',ax:'V',z:'B'}});
+  }});
+assert.equal(iex.observation.exchangeMic,'IEXG');
+assert.equal(iex.observation.price,100.1);
+assert.deepEqual(normalizeStrategyCaptures([captureStrategyObservation(iex)],now,{nativeOnly:true}).quotes,[iex.observation]);
+for(const makeResponse of [
+  ()=>new Response('x'.repeat(200001)),
+  ()=>new Response(original,{headers:{'content-length':'200001'}}),
+  ()=>new Response(original,{headers:{'content-length':'invalid'}}),
+  ()=>new Response(Uint8Array.from([0xff,0xff])),
+  ()=>new Response('{bad'),
+  ()=>Response.redirect('https://example.invalid/',302),
+  ()=>{const res=new Response(original);Object.defineProperty(res,'redirected',{value:true});return res;}
+]){
+  await assert.rejects(collectAlpacaStrategyQuote({...args,fetcher:async()=>makeResponse()}),
+    /^Error: STRATEGY_ALPACA_QUOTE_INVALID$/);
+}
+const changedBytes=structuredClone(capture);
+changedBytes.bodyBase64=Buffer.from(JSON.stringify({...payload,quote:{...q,bp:99}})).toString('base64');
+assert.throws(()=>normalizeStrategyCaptures([changedBytes],now,{nativeOnly:true}),/STRATEGY_EXECUTION_RECEIPT_INVALID/);
 const tampered=structuredClone(capture);tampered.observation.price=99;
 assert.throws(()=>normalizeStrategyCaptures([tampered],now,{nativeOnly:true}),/STRATEGY_EXECUTION_RECEIPT_INVALID/);
 assert(!JSON.stringify(capture).includes(env.APCA_API_SECRET_KEY));
