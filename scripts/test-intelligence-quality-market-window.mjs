@@ -84,8 +84,22 @@ assert.match(publishBlock,/quarantine="data\/quality-quarantine-\$GITHUB_RUN_ID-
 assert.match(publishBlock,/test "\$\(git ls-remote origin refs\/heads\/main \| cut -f1\)" = "\$GITHUB_SHA"/);
 assert.match(stageBlock,/baseSha256:hash\(prior\)/);
 assert.match(publishBlock,/hash\(prior\)!==x\.baseSha256/);
-assert.match(publishBlock,/!b\.equals\(indexed\)/);
+assert.match(publishBlock,/publicationPaths\.includes\(x\.path\)\?!b\.equals\(indexed\):!prior\.equals\(indexed\)/);
 assert.match(publishBlock,/git push origin "HEAD:refs\/heads\/\$branch"/);
 assert.match(publishBlock,/QUALITY_HANDOFF_STALE_AFTER_PUSH[\s\S]*exit 1[\s\S]*QUALITY_HANDOFF_BRANCH[\s\S]*QUALITY_PROTECTED_PUBLICATION_PENDING/);
 assert.ok(workflow.indexOf("Retain verified quality handoff before publication")<workflow.indexOf('git push origin "HEAD:refs/heads/$branch"'));
 console.log("PASS protected Quality diagnostic handoff; no direct main write or certification credit");
+
+assert.match(stageBlock,/cp data\/latest-snapshot\.json data\/intelligence-quality\.json data\/source-health\.json data\/global-source-health\.json/);
+assert.match(stageBlock,/version:2,kind:'QUALITY_PROTECTED_DIAGNOSTIC_HANDOFF'/);
+assert.match(stageBlock,/publicationPaths,files:entries/);
+assert.match(publishBlock,/m\.version!==2/);
+assert.match(publishBlock,/JSON\.stringify\(m\.publicationPaths\)!==JSON\.stringify\(publicationPaths\)/);
+assert.match(publishBlock,/staged\.some\(p=>!publicationPaths\.includes\(p\)\)/);
+const stageCommands=publishBlock.split("\n").filter(l=>l.trim().startsWith("git add "));
+assert.deepEqual(stageCommands.map(l=>l.trim()),[
+  "git add data/intelligence-quality.json data/global-source-health.json",
+  "git add data/execution-market-evidence.json data/execution-market-coverage.json",
+]);
+assert.doesNotMatch(publishBlock,/git add[^\n]*data\/(?:latest-snapshot|source-health)\.json/);
+console.log("PASS full diagnostic archive retained; Foundation canonical radar/source health never overwritten");
