@@ -21,3 +21,23 @@ await import("./test-world-bank-raw-evidence.mjs");
 
 // Verify deterministic final governance without any source requests.
 await import("./test-final-foundation-governance.mjs");
+
+const { selectRecentClinicalResearch } = await import("./clinical-research-discovery.mjs");
+const study=(number,date,overallStatus="RECRUITING")=>({protocolSection:{
+  identificationModule:{nctId:"NCT"+String(number).padStart(8,"0")},
+  statusModule:{overallStatus,lastUpdatePostDateStruct:{date},studyFirstPostDateStruct:{date:"2019-01-01"}},
+}});
+const now=Date.parse("2026-12-03T00:00:00Z");
+assert.deepEqual(selectRecentClinicalResearch([
+  study(1,"2026-12-02"),study(1,"2026-11-29"),study(2,"2026-12-02","COMPLETED"),
+  study(3,"2026-12-02","TERMINATED"),study(4,"2026-11-02"),study(5,"2026-12-04"),
+  study(6,"2026-11-31"),study(7,"2026-11-03","ACTIVE_NOT_RECRUITING"),
+  study(8,undefined),study(9,"2026-12-02","UNKNOWN"),
+],now).map(x=>[x.id,x.date]),[["NCT00000001","2026-12-02"],["NCT00000007","2026-11-03"]]);
+const earlyWriter = await readFile(new URL("./run-foundation.mjs",import.meta.url),"utf8");
+const policy = earlyWriter.match(/snapshot\.executionPolicy = \{([\s\S]*?)\};/)?.[1];
+for(const flag of ["autonomousTrading","brokerConnectivityAllowed","leverageAutomationAllowed"])
+  assert.match(policy??"",new RegExp(flag+": false"));
+assert.match(policy??"",/humanConfirmationRequired: true/);
+assert.ok(earlyWriter.indexOf("snapshot.executionPolicy =")<earlyWriter.indexOf("const serialized ="));
+console.log("Foundation clinical discovery freshness and archive safety locks: PASS");
