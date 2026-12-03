@@ -159,7 +159,7 @@ const fullSteps=[
 const baselineJobs=recoveryJobs;
 recoveryJobs={...baselineJobs,jobs:[{...baselineJobs.jobs[0],steps:fullSteps}]};
 assert.equal(await diagnosed(terminalOrigin),true);
-recoveryJobs={...baselineJobs,jobs:[{...baselineJobs.jobs[0],steps:fullSteps.map(s=>s.number===10?{...s,outcome:'failure'}:s)}]};
+recoveryJobs={...baselineJobs,jobs:[{...baselineJobs.jobs[0],steps:fullSteps.map(s=>s.number===11?{...s,conclusion:'success'}:s)}]};
 assert.equal(await diagnosed(terminalOrigin),false);
 assert.equal(safeDenials.pop(),'RESEARCH_AUTH_UPSTREAM_STEP_OUTCOME');
 recoveryJobs=baselineJobs;
