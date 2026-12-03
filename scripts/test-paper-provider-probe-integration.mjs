@@ -22,6 +22,7 @@ globalThis.fetch=async (input,options={})=>{
   }
   if(process.env.PROBE_CASE==="CLOSED"||process.env.PROBE_CASE==="UNKNOWN")throw Error("CLOSED_PROVIDER_REQUEST");
   if(url.hostname==="api.twelvedata.com"){
+    if(options.redirect!=="error")throw Error("REDIRECT_MUST_BE_DENIED");
     const data=Object.fromEntries(url.searchParams.get("symbol").split(",").map(symbol=>[symbol,{
       symbol,close:"100",currency:"USD",mic_code:symbol==="SPY"?"ARCX":"XNAS",
       last_quote_at:Math.floor(now/1000),timestamp:Math.floor(now/1000),
@@ -59,6 +60,10 @@ try{
     assert.equal(report.brokerConnectivityAllowed,false);
     assert.equal(await readFile(path.join(dir,"data/paper-oms-state.json"),"utf8"),"protected-paper-state\n");
     assert(!JSON.stringify(report).includes("fixture-secret"));
+    for(const row of report.targets){
+      assert(!Object.hasOwn(row.alpaca,"midpoint"));
+      assert(!Object.hasOwn(row.twelveData,"price"));
+    }
     if(mode==="CLOSED"||mode==="UNKNOWN"){
       assert.equal(report.state,"SKIPPED_NO_OPEN_SESSION");
       assert.equal(report.quoteProvidersQueried,false);

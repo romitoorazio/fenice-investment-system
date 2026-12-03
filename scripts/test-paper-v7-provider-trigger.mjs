@@ -13,8 +13,14 @@ assert.match(job,/github\.event\.workflow_run\.name == 'Fenice Paper Validation'
 assert.match(job,/github\.event\.workflow_run\.event == 'workflow_dispatch'/);
 assert.match(job,/github\.event\.workflow_run\.event == 'schedule'/);
 assert.match(workflow,/cancel-in-progress: false/);
-assert.match(workflow,/ref: \$\{\{ github\.event_name == 'pull_request' && github\.event\.pull_request\.head\.sha \|\| 'main' \}\}/);
-assert.match(workflow,/if: github\.event_name != 'pull_request'\n\s+run: node --experimental-strip-types scripts\/probe-paper-provider-feasibility\.mjs/);
+assert.match(workflow,/ref: \$\{\{ github\.event_name == 'pull_request' && github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}/);
+assert.match(workflow,/if: github\.event_name != 'pull_request'\n\s+env:\n[\s\S]*?run: node --experimental-strip-types scripts\/probe-paper-provider-feasibility\.mjs/);
+assert.ok(workflow.includes('V7_PROVIDER_PROTECTED_PUBLICATION_PENDING'));
+assert.ok(workflow.includes('data/v7-provider-continuity.json'));
+assert.ok(workflow.includes('git push origin "HEAD:refs/heads/$branch"'));
+assert.doesNotMatch(workflow,/git push origin HEAD:main|git reset --hard origin\/main/);
+assert.ok(workflow.indexOf('Record current forward diagnostic continuity')<workflow.indexOf('Upload provider feasibility and V7 plans'));
+assert.ok(workflow.indexOf('Upload provider feasibility and V7 plans')<workflow.indexOf('Stage protected V7 diagnostic data handoff'));
 assert.match(workflow,/run: node scripts\/test-paper-v7-probe-priority\.mjs/);
 assert.match(planner,/NO_VERIFIED_OPEN_SESSION_SAMPLE/);
 assert.match(planner,/EXPIRED_OR_INVALID_PROVIDER_SAMPLE/);

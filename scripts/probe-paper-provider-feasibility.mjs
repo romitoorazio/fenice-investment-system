@@ -45,6 +45,7 @@ async function requestJson(url, headers = {}) {
   try {
     const response = await fetch(url, {
       signal: controller.signal,
+      redirect: "error",
       headers: {
         accept: "application/json",
         "user-agent": "FeniceInvestmentSystem/2.0 paper-provider-feasibility",
@@ -81,7 +82,7 @@ async function probeAlpaca(symbol) {
       return {configured:true,...initial,fallbackRequestFailed:true};
     }
   } catch (error) {
-    return { configured: true, ok: false, freshVerifiedQuote: false, reason: String(error?.message || "alpaca-fetch-failed") };
+    return { configured: true, ok: false, freshVerifiedQuote: false, reason: /^HTTP_[0-9]{3}$/.test(error?.message || "") ? error.message : "alpaca-fetch-failed" };
   }
 }
 
@@ -128,7 +129,7 @@ async function probeTwelveBatch(instruments) {
     }
   } catch (error) {
     for (const instrument of instruments) {
-      bySymbol.set(instrument.symbol, { configured: true, ok: false, freshVerifiedQuote: false, reason: String(error?.message || "twelve-data-fetch-failed") });
+      bySymbol.set(instrument.symbol, { configured: true, ok: false, freshVerifiedQuote: false, reason: /^HTTP_[0-9]{3}$/.test(error?.message || "") ? error.message : "twelve-data-fetch-failed" });
     }
   }
   return bySymbol;
@@ -222,7 +223,14 @@ const report = {
   maxAgeSeconds,
   maxSpreadPercent,
   quorumCompatibleSymbols: targets.filter((row) => row.quorumCompatible).map((row) => row.symbol),
-  targets,
+  // Computed comparisons are diagnostic metadata; do not retain raw vendor
+  // prices in reports, public artifacts or reviewed data handoffs.
+  targets: targets.map(row => {
+    const alpaca={...row.alpaca}, twelveData={...row.twelveData};
+    delete alpaca.midpoint;
+    delete twelveData.price;
+    return {...row,alpaca,twelveData};
+  }),
 };
 
 const outputPath = String(process.env.FENICE_PROVIDER_FEASIBILITY_REPORT || "paper-provider-feasibility.json").trim();
