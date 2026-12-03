@@ -71,8 +71,12 @@ function assertSafety(root,archive=root){
            !Number.isFinite(proof.price)||proof.price<=0||!Number.isFinite(proof.returnPercent))))die('DECISION_EVICTION_UNPROVEN');
     }
   }
+  const mutable=new Set(['lastPrice','lastPriceObservedAt','lastPriceCurrency','lastPriceEvidenceKind','lastMarkedAt','markToMarketPercent','checkpoints']);
   for(const old of retained){
     const row=ids.get(old.id);
+    for(const key of new Set([...Object.keys(old),...Object.keys(row)])){
+      if(!mutable.has(key)&&JSON.stringify(old[key])!==JSON.stringify(row[key]))die('DECISION_IMMUTABLE_FIELD_CHANGED');
+    }
     for(const [key,value] of Object.entries(old.checkpoints??{})){
       if(JSON.stringify(row.checkpoints?.[key])!==JSON.stringify(value))die('CHECKPOINT_CHANGED');
     }
@@ -81,6 +85,8 @@ function assertSafety(root,archive=root){
   const next=JSON.parse(readSafe(root,forwardPath));
   const before=JSON.parse(git(root,['show','HEAD:'+forwardPath]));
   replayWorldForwardResearchLedger(before);replayWorldForwardResearchLedger(next);
+  if(before.startedAt!==next.startedAt&&
+     !(before.startedAt===null&&before.events.length===0&&next.events.length>0&&next.startedAt===next.events[0].recordedAt))die('FORWARD_CAMPAIGN_START_CHANGED');
   if(next.events.length<before.events.length||before.events.some((event,i)=>JSON.stringify(event)!==JSON.stringify(next.events[i])))die('FORWARD_LEDGER_NOT_APPEND_ONLY');
 }
 export function stageTerminalHandoff({root,archive,env}){
