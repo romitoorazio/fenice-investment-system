@@ -307,3 +307,6 @@ const currentSnapshot=snapshots.find(key=>files.get(key).body.equals(active.body
 files.delete(currentSnapshot);
 await assert.rejects(storage.read(),/STRATEGY_SNAPSHOT_NOT_VERIFIED/);
 console.log("PASS ONE GLOBAL signal-to-PAPER bridge: real repository 0 COMPRA, synthetic buy with licensed dual sources and explicit PAPER-only approval, invalid evidence and duplicates fail closed");
+
+// Production quality already requires this suite on the exact released SHA.
+await import('./test-one-global-strategy-operating-authority.mjs');
