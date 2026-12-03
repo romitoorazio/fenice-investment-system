@@ -274,7 +274,7 @@ function buildCompany(company, asset) {
       warnings: ['Il calcolo non può trasformare un prezzo senza provenienza in un dato recente.'] };
   }
 
-  if (!asset || !Number.isFinite(currentPrice) || currentPrice <= 0 || (currency && priceCurrency && currency !== priceCurrency)) {
+  if (currency && priceCurrency && currency !== priceCurrency) {
     return {
       ...common,
       status: 'non confrontabile',
