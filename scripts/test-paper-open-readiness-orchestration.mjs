@@ -78,8 +78,8 @@ assert.equal(assessPersistedPaperSession({ ...currentSession, decision: { allowe
 assert.equal(assessPersistedPaperSession({ ...currentSession, decision: { allowed: true, ageSeconds: "0", reasons: [] } }, observedNow).marketOpen, false, "untyped age metadata must fail closed");
 assert.match(workflow, /- cron: "45 9 \* \* 1-5"\n\s+timezone: "America\/New_York"/,
   "one local 09:45 opening check must follow New York DST");
-assert.doesNotMatch(workflow, /- cron: "45 (13|14) \* \* 1-5"/,
-  "do not run a duplicate UTC opening trigger");
+assert.equal((workflow.match(/^\s*-\s*cron\s*:/gm) ?? []).length, 2,
+  "exactly one opening cron plus the 16:15 recovery; no duplicate opening trigger");
 assert(!workflow.includes('- cron: "5 15 * * 1-5"'), "must not delay the sole market-open diagnosis by more than 90 minutes");
 
 assert(workflow.includes('- cron: "15 16 * * 1-5"'), "must retain a DST-independent intraday recovery sampling window");
