@@ -305,7 +305,7 @@ export default async function ReadinessPage() {
               <p className="mt-1 text-xs text-slate-400">
                 SHA CI: {releaseGate.gates.riskSystem.validatedCommit?.slice(0,8) ?? "N/D"}.
                 {" "}SHA Vercel: {releaseGate.gates.riskSystem.productionCommitEvidence.deployedSha?.slice(0,8) ?? "N/D"}.
-                {" "}CI GitHub sul commit pubblicato: {externalProductionCI.verified ? "8/8 controlli PASS" : "NON VERIFICATA"}.
+                {" "}CI GitHub sul commit pubblicato: {externalProductionCI.verified ? `${externalProductionCI.passedChecks.length}/${externalProductionCI.requiredChecks.length} controlli PASS` : "NON VERIFICATA"}.
                 {" "}Rapporto CI incorporato: {releaseGate.gates.riskSystem.productionCommitEvidence.exactShaMatch
                   ? "SHA coincidente" : "storico o differente"}.
                 Nessun controllo sblocca il trading; la verifica del dominio Vercel rimane distinta.
