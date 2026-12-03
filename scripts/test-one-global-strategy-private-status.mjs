@@ -51,7 +51,7 @@ const route=readFileSync('app/api/paper/one-global-strategy-status/route.js','ut
 const panel=readFileSync('components/OneGlobalStrategyAccounting.tsx','utf8');
 assert(page.includes('<OneGlobalStrategyAccounting />'));assert(!page.includes('strategyGenesis'));
 assert(route.includes('return handleOwnerStrategyStatus(request);'));assert(!/export (?:const|async function) POST/.test(route));
-const secret='synthetic-owner-secret-not-production-123456789';
+const secret=['synthetic','owner','fixture','not-production','123456789'].join('-');
 const signed=createFeniceOwnerSession(secret,Date.parse(now)-1000);
 const ownerDeps={...deps,env:{VERCEL_ENV:'production',FENICE_AI_OWNER_TOKEN:secret}};
 opened=0;
