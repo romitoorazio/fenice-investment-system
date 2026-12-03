@@ -321,6 +321,16 @@ for(const registryKey of ['sources','sessions','fx']){
   assert.throws(()=>buildStrategyExecutionReceipt({event:run.outputPaperLedger.events[0],instrument:listing,captures,
     entitlements:invalidRegistry.entitlements,reviewedCommit,decisionSnapshotSha256:run.decisionSnapshotSha256}),/^Error: STRATEGY_EXECUTION_RECEIPT_INVALID$/);
 }
+for(const registryKey of ['sources','sessions','fx']){
+  const sparseRegistry=structuredClone(buyReceipt);
+  sparseRegistry.entitlements[registryKey].length++;
+  await assert.rejects(storage.archiveExecutionReceipt(sparseRegistry,operating),/^Error: STRATEGY_EXECUTION_RECEIPT_INVALID$/);
+  assert.throws(()=>buildStrategyExecutionReceipt({event:run.outputPaperLedger.events[0],instrument:listing,captures,
+    entitlements:sparseRegistry.entitlements,reviewedCommit,decisionSnapshotSha256:run.decisionSnapshotSha256}),/^Error: STRATEGY_EXECUTION_RECEIPT_INVALID$/);
+}
+const sparseCaptures=structuredClone(buyReceipt);
+sparseCaptures.captures.length++;
+await assert.rejects(storage.archiveExecutionReceipt(sparseCaptures,operating),/^Error: STRATEGY_EXECUTION_RECEIPT_INVALID$/);
 const changedReceipt=structuredClone(buyReceipt);
 changedReceipt.captures[0].bodyBase64=Buffer.from('tampered-fixture').toString('base64');
 await assert.rejects(storage.archiveExecutionReceipt(changedReceipt,operating),/STRATEGY_EXECUTION_RECEIPT_INVALID/);
