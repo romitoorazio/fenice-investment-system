@@ -128,7 +128,7 @@ jobs:
           }
           console.log("Europe provider access only; no quoted price, approved rights, PAPER or LIVE.");
           NODE
-      - name: Merge both sanitized European venue statuses atomically
+      - name: Stage bounded sanitized European venue handoff
         if: steps.selection.outputs.mics != ''
         shell: bash
         env:
@@ -137,10 +137,10 @@ jobs:
           set -euo pipefail
           git config user.name "fenice-world-v7-observer"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git reset --hard origin/main
-            node --input-type=module <<'NODE'
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          test -z "$(git status --porcelain)"
+          node --input-type=module <<'NODE'
           import fs from "node:fs";
           const file="data/world-v7-provider-observation.json";
           const old=JSON.parse(fs.readFileSync(file,"utf8"));
@@ -150,7 +150,6 @@ jobs:
               !old.records || typeof old.records!=="object" || Array.isArray(old.records))
             throw Error("UNSAFE_PREVIOUS_PROVIDER_OBSERVATION");
           const records={...old.records};
-          const incomingTimes=[];
           for (const mic of process.env.MICS.split(" ")) {
             if (!["XMIL","XETR","XTKS"].includes(mic)) throw Error("INVALID_VENUE");
             const v=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/world-v7-observation-"+mic+".json"));
@@ -160,22 +159,80 @@ jobs:
                 v.requestedApiCreditsMax>3 || Object.hasOwn(v.quote,"price") ||
                 !Number.isFinite(Date.parse(v.recordedAt)))
               throw Error("UNSAFE_INCOMING_PROVIDER_OBSERVATION");
+            const prior=records[mic];
+            if (prior && (!Number.isFinite(Date.parse(prior.recordedAt)) ||
+                Date.parse(v.recordedAt)<=Date.parse(prior.recordedAt)))
+              throw Error("STALE_PROVIDER_OBSERVATION");
             records[mic]=v;
-            incomingTimes.push(v.recordedAt);
           }
-          const generatedAt=incomingTimes.sort().at(-1);
+          const times=Object.values(records).map(v=>Date.parse(v.recordedAt));
+          if (times.some(t=>!Number.isFinite(t))) throw Error("INVALID_OBSERVATION_TIME");
+          const generatedAt=new Date(Math.max(...times)).toISOString();
           const merged={schemaVersion:1,generatedAt,
             mode:"PROVIDER_ACCESS_DIAGNOSTIC_ONLY",
             note:"One-provider access diagnostics are not sufficient for PAPER and do not grant quote rights.",
             records,paperReady:false,liveTradingAllowed:false,brokerConnectivityAllowed:false};
           fs.writeFileSync(file,JSON.stringify(merged,null,2)+"\n");
           NODE
-            git add -- data/world-v7-provider-observation.json
-            if git diff --cached --quiet; then exit 0; fi
-            git commit -m "data(world-v7): refresh sanitized Milan and Xetra access diagnostics"
-            if git push origin HEAD:main; then exit 0; fi
-            sleep "$attempt"
-          done
+          file=data/world-v7-provider-observation.json
+          test "$(git diff --name-only)" = "$file"
+          test -z "$(git ls-files --others --exclude-standard)"
+          archive="$RUNNER_TEMP/world-v7-provider-handoff"
+          mkdir "$archive"
+          mkdir "$archive/data"
+          cp "$file" "$archive/$file"
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import {createHash} from "node:crypto";
+          import {execFileSync} from "node:child_process";
+          const path="data/world-v7-provider-observation.json";
+          const bytes=fs.readFileSync(path);
+          const hash=b=>createHash("sha256").update(b).digest("hex");
+          const manifest={version:1,kind:"WORLD_V7_PROVIDER_RESEARCH_HANDOFF",
+            baseCommit:execFileSync("git",["rev-parse","HEAD"]).toString().trim(),
+            runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,
+            researchOnly:true,publicationConfirmed:false,certificationCredit:0,
+            liveTradingAllowed:false,brokerConnectivityAllowed:false,
+            files:[{path,size:bytes.length,sha256:hash(bytes),
+              baseSha256:hash(execFileSync("git",["show","HEAD:"+path]))}]};
+          fs.writeFileSync(process.env.RUNNER_TEMP+"/world-v7-provider-handoff/manifest.json",JSON.stringify(manifest,null,2)+"\n",{flag:"wx"});
+          NODE
+      - name: Retain merged provider handoff before protected publication
+        if: steps.selection.outputs.mics != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: world-v7-provider-handoff-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/world-v7-provider-handoff/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Stage unique branch for independently reviewed data-only PR
+        if: steps.selection.outputs.mics != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=data/world-v7-provider-observation.json
+          archive="$RUNNER_TEMP/world-v7-provider-handoff"
+          base="$(git rev-parse HEAD)"
+          git fetch origin main
+          test "$base" = "$(git rev-parse origin/main)"
+          branch="data/world-v7-provider-handoff-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          test -z "$(git ls-remote origin "refs/heads/$branch")"
+          cmp "$file" "$archive/$file"
+          test -z "$(git diff --cached --name-only)"
+          git add -- "$file"
+          test "$(git diff --cached --name-only)" = "$file"
+          git show ":$file" | cmp - "$archive/$file"
+          git commit -m "data(world-v7): protected provider access handoff $GITHUB_RUN_ID"
+          test "$(git rev-parse HEAD^)" = "$base"
+          git push origin "HEAD:refs/heads/$branch"
+          test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$(git rev-parse HEAD)"
+          git fetch origin main
+          if [ "$(git rev-parse origin/main)" != "$base" ]; then
+            echo "::error::PROVIDER_HANDOFF_STALE_AFTER_PUSH: quarantine branch; regenerate or independently reconcile"
+            exit 1
+          fi
+          echo "PROVIDER_HANDOFF_BRANCH=$branch"
+          echo "::error::PROVIDER_PROTECTED_PUBLICATION_PENDING: authorized reviewed data-only PR required; no PAPER credit"
           exit 1
       - name: Record missed or wrong-DST opening diagnostic without inventing proof
         if: github.event_name == 'schedule' && steps.window.outputs.allowed != 'true'
