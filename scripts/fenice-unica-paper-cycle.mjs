@@ -13,6 +13,7 @@ import {replayShadowExits} from "./run-v8-shadow-exits.mjs";
 import {reportV8VirtualPnL} from "./report-v8-virtual-pnl.mjs";
 import {replayWorldForwardResearchLedger} from "../lib/trading/one-global-forward-research.mjs";
 import {auditOneGlobalStrategyLedger} from "../lib/trading/one-global-strategy-ledger-audit.mjs";
+import {ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID} from "../lib/trading/world-paper-v7.mjs";
 import {assessOneGlobalStrategyAuthority} from "./run-one-global-strategy-paper.mjs";
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const isNumber=v=>Number.isFinite(Number(v));
@@ -56,7 +57,8 @@ function checkB2DeclaredDays(days,approval,nowMs){
 }
 export function evaluatePaperCycle({committee,terminal,coverage,approval,b2Ledger,b2Days,
   v8Status,worldLedger,v8Approval,v8Days,v8Samples,v8Exits,legacyRetirement,
-  forwardResearchLedger,strategyLedger,globalSourceHealth,strategyAuthority=null,nowIso}){
+  forwardResearchLedger,strategyLedger,globalSourceHealth,strategyAuthority=null,
+  strategyCampaignId=null,strategyReviewedCommit=null,nowIso}){
   const inspectedAt=nowIso??new Date().toISOString();
   const nowMs=isoTime(inspectedAt);
   if(nowMs===null)throw Error("ONE_GLOBAL_CERTIFICATION_CLOCK_INVALID");
@@ -176,7 +178,9 @@ export function evaluatePaperCycle({committee,terminal,coverage,approval,b2Ledge
   // stage as healthy. Green research sources are NOT executable PAPER rights.
   const forwardResearch=forwardResearchLedger
     ?replayWorldForwardResearchLedger(forwardResearchLedger):null;
-  const strategy=auditOneGlobalStrategyLedger({ledger:strategyLedger,nowIso:inspectedAt});
+  const strategy=auditOneGlobalStrategyLedger({
+    ledger:strategyLedger,nowIso:inspectedAt,paperCampaignId:strategyCampaignId,
+  });
   if(strategyLedger!==undefined&&!strategy.valid)
     throw Error("ONE_GLOBAL_STRATEGY_LEDGER_CHAIN_INVALID_"+strategy.reason);
   const buyDecisions=(committee?.allDecisions||[]).filter(x=>x?.decision==="COMPRA");
@@ -185,7 +189,7 @@ export function evaluatePaperCycle({committee,terminal,coverage,approval,b2Ledge
     throw Error("ONE_GLOBAL_COMMITTEE_BUY_COUNT_INCONSISTENT");
   const sourceResearchFresh=freshEvidence(globalSourceHealth?.generatedAt,nowMs,DAY);
   const sourceResearchGreen=sourceResearchFresh&&globalSourceHealth?.gate==="GREEN";
-  const strategicApproval=assessOneGlobalStrategyAuthority(strategyAuthority,inspectedAt);
+  const strategicApproval=assessOneGlobalStrategyAuthority(strategyAuthority,inspectedAt,strategyReviewedCommit);
   const worldStrategyReady=Object.values(worldLedger.venues||{})
     .filter(v=>v?.paperEligible===true).length;
   const forwardLatest=forwardResearchLedger?.events?.at(-1)?.recordedAt??null;
@@ -294,6 +298,7 @@ export function evaluatePaperCycle({committee,terminal,coverage,approval,b2Ledge
       prospectiveStrategyPaper:{
         approvedWithSeparateProspectiveOwnerAuthority:strategicApproval,
         journalStatus:strategy.status,ledgerHash:strategy.lastLedgerHash??null,
+        campaignId:strategy.campaignId??null,accounting:strategy.accounting??null,
         virtualBuys:strategy.virtualBuys,virtualSells:strategy.virtualSells,
         closedVirtualRoundTrips:strategy.closedVirtualRoundTrips,
         realizedNetEuro:strategy.realizedNetEuro,
@@ -380,10 +385,10 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
     v8Exits:"paper-v8-shadow-exits.json",
     legacyRetirement:"one-global-legacy-retirement.json",
     forwardResearchLedger:"one-global-forward-research-ledger.json",
-    strategyLedger:"one-global-strategy-paper-ledger.json",
+    strategyLedger:"one-global-strategy-paper-5000-genesis.json",
     globalSourceHealth:"global-source-health.json"};
   const inputs=Object.fromEntries(await Promise.all(Object.entries(keys).map(async ([key,file])=>[key,await load(file)])));
-  const report=evaluatePaperCycle(inputs);
+  const report=evaluatePaperCycle({...inputs,strategyCampaignId:ONE_GLOBAL_STRATEGY_PAPER_CAMPAIGN_ID});
   console.log(JSON.stringify(report,null,2));
   if(report.safeguards.liveTradingAllowed!==false||report.safeguards.brokerConnectivityAllowed!==false)
     process.exitCode=2;
