@@ -49,9 +49,10 @@ assert.match(
   "Execution coverage freshness may only be required when providers were refreshed",
 );
 
+const stageBlock = workflow.split("- name: Stage bounded quality evidence handoff")[1]?.split("- name: Retain verified quality handoff before publication")[0] || "";
 const publishBlock = workflow.split("- name: Publish refreshed quality evidence")[1] || "";
 assert.match(
-  publishBlock,
+  stageBlock,
   /if \[ "\$EXECUTION_SESSION_OPEN" = "true" \]; then[\s\S]*cp data\/execution-market-evidence\.json[\s\S]*cp data\/execution-market-coverage\.json/,
   "Closed-market runs must not stage execution-provider artifacts for publication",
 );
@@ -62,3 +63,14 @@ assert.match(
 );
 
 console.log("Intelligence Quality closed-market provider budget invariants: PASS");
+
+assert.match(workflow,/ref: \$\{\{ github\.sha \}\}/);
+assert.match(workflow,/Require exact current main before quality generation/);
+assert.doesNotMatch(publishBlock,/git push\s+\S+\s+["']?(?:HEAD:)?(?:refs\/heads\/)?main\b|git reset --hard|--force/);
+assert.match(stageBlock,/baseSha256:hash\(prior\)/);
+assert.match(publishBlock,/hash\(prior\)!==x\.baseSha256/);
+assert.match(publishBlock,/!b\.equals\(indexed\)/);
+assert.match(publishBlock,/git push origin "HEAD:refs\/heads\/\$branch"/);
+assert.match(publishBlock,/QUALITY_HANDOFF_STALE_AFTER_PUSH[\s\S]*exit 1[\s\S]*QUALITY_HANDOFF_BRANCH[\s\S]*QUALITY_PROTECTED_PUBLICATION_PENDING/);
+assert.ok(workflow.indexOf("Retain verified quality handoff before publication")<workflow.indexOf('git push origin "HEAD:refs/heads/$branch"'));
+console.log("PASS protected Quality diagnostic handoff; no direct main write or certification credit");
