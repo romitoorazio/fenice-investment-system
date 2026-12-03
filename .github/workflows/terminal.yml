@@ -10,6 +10,8 @@ on:
     branches: [main]
     paths:
       - "scripts/run-terminal-engine.mjs"
+      - "scripts/terminal-protected-handoff.mjs"
+      - "scripts/test-terminal-protected-handoff.mjs"
       - "lib/intelligence/world-terminal-universe.mjs"
       - "data/world-paper-v7-research-seeds.json"
       - "scripts/test-world-terminal-universe.mjs"
@@ -52,8 +54,8 @@ permissions:
 
 # The shared fenice-data-writer group can silently replace a pending
 # Terminal refresh when unrelated data bots run in quick succession, even
-# with cancel-in-progress: false. Isolate the Terminal queue; its existing
-# 3-attempt fetch/reset/reapply/push loop protects concurrent main updates.
+# with cancel-in-progress: false. Isolate the Terminal queue; the
+# exact-main guard prevents stale research replay onto a newer ledger.
 concurrency:
   group: fenice-world-terminal-writer
   cancel-in-progress: false
@@ -68,8 +70,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ (vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true' && github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Fenice Foundation' && github.event.workflow_run.event == 'schedule' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository) && github.sha || 'main' }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
+
+      - name: Require exact current main before Terminal generation
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "romitoorazio/fenice-investment-system"
+          test "$GITHUB_REF" = "refs/heads/main"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
@@ -153,71 +164,44 @@ jobs:
         if: ${{ always() && steps.research_shadow.outcome == 'failure' }}
         run: echo "::warning::Research shadow publication unconfirmed; no cutover or PAPER credit"
 
+      - name: Stage bounded Terminal research handoff
+        run: node scripts/terminal-protected-handoff.mjs stage "$RUNNER_TEMP/terminal-handoff"
+
+      - name: Retain verified Terminal handoff before publication
+        uses: actions/upload-artifact@v4
+        with:
+          name: terminal-handoff-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/terminal-handoff/
+          if-no-files-found: error
+          retention-days: 7
+
+      # Keep failure until exact data publication is separately confirmed.
+      # This job is not successful while authoritative publication is pending.
+      # Authorized publication reviewer owns cleanup: delete only the exact data handoff
+      # branch after its reviewed PR is merged and archived evidence is retained.
+      # Never delete an unmerged recovery branch or any protected ref.
       - name: Commit terminal intelligence without touching PAPER state
         shell: bash
         run: |
           set -euo pipefail
+          [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ && "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          test "$GITHUB_REPOSITORY" = "romitoorazio/fenice-investment-system"
+          test "$GITHUB_REF" = "refs/heads/main"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          branch="data/terminal-handoff-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          existing_branch="$(git ls-remote origin "refs/heads/$branch")"
+          test -z "$existing_branch"
+          node scripts/terminal-protected-handoff.mjs verify-and-stage "$RUNNER_TEMP/terminal-handoff"
           git config user.name "fenice-terminal-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          generated_dir="$(mktemp -d)"
-          mapfile -t changed_data < <(
-            {
-              git diff --name-only -- data
-              git ls-files --others --exclude-standard -- data
-            } | sort -u
-          )
-
-          generated_files=()
-          for file in "${changed_data[@]}"; do
-            [ -n "$file" ] || continue
-            case "$file" in
-              data/paper-*|data/execution-market-*)
-                echo "Protected PAPER dataset not published by World Terminal: $file"
-                continue
-                ;;
-            esac
-            if [ -f "$file" ]; then
-              generated_files+=("$file")
-              mkdir -p "$generated_dir/$(dirname "$file")"
-              cp "$file" "$generated_dir/$file"
-            fi
-          done
-
-          if [ "${#generated_files[@]}" -eq 0 ]; then
-            echo "No terminal changes to publish"
-            exit 0
-          fi
-
-          printf 'World Terminal will publish only:\n'
-          printf ' - %s\n' "${generated_files[@]}"
-
-          for attempt in 1 2 3 4 5 6; do
-            git fetch origin main
-            git reset --hard origin/main
-
-            for file in "${generated_files[@]}"; do
-              mkdir -p "$(dirname "$file")"
-              cp "$generated_dir/$file" "$file"
-            done
-            git add -- "${generated_files[@]}"
-
-            if git diff --cached --quiet; then
-              echo "No terminal changes to commit"
-              exit 0
-            fi
-
-            git commit -m "Update Fenice World Terminal and Investment Committee"
-            if git push origin HEAD:main; then
-              echo "Terminal intelligence published"
-              exit 0
-            fi
-
-            echo "Push race detected, retrying ($attempt/6)"
-            sleep $((attempt * 2))
-          done
-
-          echo "Unable to publish Terminal data after 6 attempts"
+          git commit -m "data: Terminal research handoff $GITHUB_RUN_ID"
+          test "$(git rev-parse HEAD^)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          git push origin "HEAD:refs/heads/$branch"
+          test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$(git rev-parse HEAD)"
+          echo "TERMINAL_HANDOFF_BRANCH=$branch"
+          echo "::error::TERMINAL_PROTECTED_PUBLICATION_PENDING: authorized reviewed data-only PR required; no PAPER credit"
           exit 1
 
       # Explicit provenance for the existing R2 recovery workflow. Never mark
