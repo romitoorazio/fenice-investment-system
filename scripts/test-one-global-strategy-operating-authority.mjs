@@ -100,6 +100,8 @@ assert.equal((await handleStrategyOperatingAuthority(req(undefined,'bad'),deps))
 assert.equal((await handleStrategyOperatingAuthority(req({issueCommentId:123,approvedAt,capital:9999}),deps)).status,400);
 assert.equal((await handleStrategyOperatingAuthority(req(),{...deps,env:{...deps.env,VERCEL_ENV:'preview'}})).status,403);
 assert.equal((await handleStrategyOperatingAuthority(req({issueCommentId:124,approvedAt}),deps)).status,401);
+assert.equal((await handleStrategyOperatingAuthority(req({issueCommentId:'123',approvedAt}),deps)).status,400);
+assert.equal((await handleStrategyOperatingAuthority(req({issueCommentId:123,approvedAt:'2026-12-03'}),deps)).status,400);
 assert.equal(ledgerReads,0);assert.equal(grants,0);
 assert.equal((await handleStrategyOperatingAuthority(req(),{...deps,createLedger:()=>({read:async()=>null})})).status,409);
 assert.equal(grants,0);

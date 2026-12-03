@@ -294,6 +294,12 @@ const grants=createR2StrategyOperatingAuthorityStore({reviewedCommit,clock:()=>c
 const entry={expectedEtag:starting.etag,ledger:run.outputPaperLedger,authority:operating,receiptDigests:["1".repeat(64)]};
 await assert.rejects(storage.append(entry),/STRATEGY_PERSISTED_OPERATING_AUTHORITY_REQUIRED/);
 await grants.create(operating);
+// An event predating the immutable grant cannot be appended, even if its
+// owner-approval window otherwise covers that time. The ledger stays intact.
+const earlyLedger=structuredClone(run.outputPaperLedger);
+earlyLedger.events.at(-1).executedAt=new Date(Date.parse(now)-1).toISOString();
+await assert.rejects(storage.append({...entry,ledger:earlyLedger}),/STRATEGY_EVENT_OUTSIDE_OWNER_WINDOW/);
+assert.equal((await storage.read()).etag,starting.etag);
 await assert.rejects(storage.append({...entry,authority:ownerApproval}),/STRATEGY_PERSISTED_OPERATING_AUTHORITY_REQUIRED/);
 assert.equal((await storage.read()).etag,starting.etag);
 await assert.rejects(storage.append({...entry,receiptDigests:["bad"]}),/STRATEGY_RECORD_REPLAY_INVALID/);
