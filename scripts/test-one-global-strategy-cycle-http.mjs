@@ -6,7 +6,7 @@ const flags={certificationCredit:0,brokerConnectivityAllowed:false,liveTradingAl
 const req=(body)=>new Request('https://example.invalid/',{method:'POST',headers:{Authorization:'Bearer fixture'},...(body===undefined?{}:{body})});
 let reads=0,cycles=0,registries=0;
 const entitlements={sources:[],sessions:[],fx:[]};
-const args={env,authorize:async({deploymentCommit})=>({authorized:true,reviewedCommit:deploymentCommit,sourceCommit:source}),
+const args={env,authorize:async({deploymentCommit})=>({authorized:true,deploymentCommitFromRuntime:deploymentCommit,sourceCommit:source}),
   loadInputs:async commit=>{reads++;assert.equal(commit,source);return {committee:{allDecisions:[]},instruments:[]};},
   registryReader:()=>({read:async commit=>{registries++;assert.equal(commit,release);return entitlements;}}),
   collector:({entitlements:e})=>async()=>({captures:[],entitlements:e}),
@@ -15,11 +15,27 @@ const args={env,authorize:async({deploymentCommit})=>({authorized:true,reviewedC
     return {state:'NO_NEW_VIRTUAL_FILLS',newFills:0,buySignals:0,qualifiedMarketListings:0,...flags};}};
 assert.equal((await handlePrivateStrategyCycle(req(),{...args,env:{}})).status,403);
 assert.equal((await handlePrivateStrategyCycle(req(),{...args,authorize:async()=>({authorized:false})})).status,401);
+assert.equal((await handlePrivateStrategyCycle(new Request('https://example.invalid/'),args)).status,405);
+for(const identity of [{authorized:true,deploymentCommitFromRuntime:source,sourceCommit:source},
+  {authorized:true,deploymentCommitFromRuntime:release,sourceCommit:'main'}])
+  assert.equal((await handlePrivateStrategyCycle(req(),{...args,authorize:async()=>identity})).status,401);
 assert.equal((await handlePrivateStrategyCycle(req('{}'),args)).status,400);
+const streamed=bytes=>new Request('https://example.invalid/',{method:'POST',duplex:'half',
+  headers:{Authorization:'Bearer fixture','Content-Length':String(bytes.length)},
+  body:new ReadableStream({start(controller){if(bytes.length)controller.enqueue(Uint8Array.from(bytes));controller.close();}})});
+assert.equal((await handlePrivateStrategyCycle(streamed([1]),args)).status,400);
 assert.equal(reads,0);assert.equal(cycles,0);assert.equal(registries,0);
 const response=await handlePrivateStrategyCycle(req(),args);
 assert.equal(response.status,200);assert.deepEqual(await response.json(),{state:'NO_NEW_VIRTUAL_FILLS',newFills:0,buySignals:0,qualifiedMarketListings:0,...flags});
 assert.equal(cycles,1);assert.equal(registries,1);
+const emptyStream=streamed([]);
+assert.notEqual(emptyStream.body,null);
+assert.equal((await handlePrivateStrategyCycle(emptyStream,args)).status,200);
+assert.equal(cycles,2);assert.equal(registries,2);
+const invalidReport=await handlePrivateStrategyCycle(req(),{...args,runCycle:async()=>({
+  ...flags,state:'NO_NEW_VIRTUAL_FILLS',newFills:0,certificationCredit:1})});
+assert.equal(invalidReport.status,409);
+assert.equal((await invalidReport.json()).newFills,null);
 const missing=await handlePrivateStrategyCycle(req(),{...args,registryReader:()=>({read:async()=>{throw Error('R2_PROSPECTIVE_STRATEGY_REGISTRY_MISSING');}})});
 assert.equal(missing.status,409);assert.equal((await missing.json()).state,'PRIVATE_REGISTRY_MISSING');
 const unclear=await handlePrivateStrategyCycle(req(),{...args,runCycle:async()=>{throw Error('private upstream');}});

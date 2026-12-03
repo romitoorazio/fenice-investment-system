@@ -11,6 +11,7 @@ on:
       - 'lib/trading/one-global-cloud-workflow-auth.mjs'
       - 'scripts/invoke-one-global-strategy-cycle.mjs'
       - 'scripts/test-one-global-strategy-cycle-http.mjs'
+      - 'scripts/test-one-global-strategy-cycle-invoker.mjs'
       - 'scripts/test-one-global-cloud-workflow-auth.mjs'
 permissions:
   contents: read
@@ -27,6 +28,7 @@ jobs:
         with:
           node-version: '22'
       - run: node scripts/test-one-global-cloud-workflow-auth.mjs
+      - run: node scripts/test-one-global-strategy-cycle-invoker.mjs
       - run: node scripts/test-one-global-strategy-paper.mjs
   cycle:
     if: >-
