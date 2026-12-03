@@ -54,9 +54,25 @@ function assertSafety(root,archive=root){
   if(!Array.isArray(prior.records)||prior.version!==1)die('DECISION_BASELINE_INVALID');
   const ids=new Map(d.records.map(row=>[row.id,row]));
   if(ids.size!==d.records.length||d.records.some(row=>typeof row.id!=='string'||!row.id))die('DECISION_ID_INVALID');
-  for(const old of prior.records){
+  const beforeIds=new Set(prior.records.map(row=>row.id));
+  const retained=prior.records.filter(row=>ids.has(row.id));
+  const evicted=prior.records.length-retained.length;
+  if(retained.some((row,i)=>row.id!==prior.records[evicted+i]?.id)||
+     retained.some((row,i)=>row.id!==d.records[i]?.id)||
+     d.records.slice(retained.length).some(row=>beforeIds.has(row.id)))die('DECISION_HISTORY_REORDERED');
+  if(evicted){
+    const time=Date.parse(d.generatedAt);
+    if(!Number.isFinite(time)||d.records.length!==12000||policy.safelyEvictedRecords!==evicted)die('DECISION_EVICTION_UNPROVEN');
+    for(const old of prior.records.slice(0,evicted)){
+      const created=Date.parse(old.createdAt),proof=old.checkpoints?.['30d'],measured=Date.parse(proof?.measuredAt);
+      if(!Number.isFinite(created)||time-created<30*86400000||
+         (Number.isFinite(old.entryReferencePrice)&&old.entryReferencePrice>0&&
+          (!Number.isFinite(measured)||measured<created+30*86400000||measured>time||
+           !Number.isFinite(proof.price)||proof.price<=0||!Number.isFinite(proof.returnPercent))))die('DECISION_EVICTION_UNPROVEN');
+    }
+  }
+  for(const old of retained){
     const row=ids.get(old.id);
-    if(!row)continue;
     for(const [key,value] of Object.entries(old.checkpoints??{})){
       if(JSON.stringify(row.checkpoints?.[key])!==JSON.stringify(value))die('CHECKPOINT_CHANGED');
     }
