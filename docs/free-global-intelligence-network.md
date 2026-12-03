@@ -36,3 +36,17 @@ No changes to PAPER execution rules, historical evidence, broker connectivity or
 Real end-to-end runs 46963975670 and 46969477192 both archived five source references and an invalid analysis state (OpenRouter, then Groq). Both failed overall. Preserve their immutable records and consumed slots. An invalid final response may trigger exactly one alternate analysis using the same discovered evidence, with a separate reserved slot. OpenRouter maps to Groq slots 6–11; Groq maps to Gemini slots 6–9 or OpenRouter slots 6–7; Gemini maps to OpenRouter slots 8–13; Workers AI maps to OpenRouter slots 14–19. These mappings are disjoint from primary slots 0–5 and from each other. At most 24 additional inference attempts per day (48 total), subject to unchanged per-provider caps and free-account confirmations. No extra Tavily request. No fallback on network, billing, quota or reservation errors. Record the primary and final output issue codes separately without logging text. Reject truncated output; request concise final text and low reasoning effort for Groq GPT-OSS 20B, with up to 1024 completion tokens. No reasoning text is stored. Validate on a fresh eligible UTC slot; a successful archive alone does not constitute a passed analysis.
 
 Scheduled-cycle caps apply only to reserved cycle requests. Historical direct provider smoke probes are outside these counters and must not be repeated routinely; account-wide usage includes all direct probes and other consumers. Missing reported cost or credit count is a probe failure. Duplicate reservations are verified separately from R2 faults; only verified duplicates can be skipped successfully. Analysis accepts frozen discovery objects from the actual in-process search adapter, and rejects substantial copied excerpts before archiving.
+
+## Private radar handoff
+New successful scheduled reports can include bounded research leads. The workflow
+matches only dated discovery titles against an exact listing identity or an
+unambiguous multiword issuer in the local catalog. It stores listing IDs and
+source reference IDs in the same private R2 report; it does not persist titles,
+excerpts, model instructions or price evidence in the handoff. No additional
+search or inference calls. Old reports without this field are not backfilled.
+
+The owner-authenticated Radar panel reads six recent UTC report slots and exposes
+only listing identities, timestamps and reference counts. A successful empty
+handoff differs from a missing report or storage failure. The private read uses
+the existing R2 research configuration in Vercel. This is a separate watchlist,
+not an input to ranking, the committee's BUY decisions, PAPER or any broker.

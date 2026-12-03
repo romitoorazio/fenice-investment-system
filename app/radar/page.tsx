@@ -3,6 +3,7 @@ import snapshot from "@/data/latest-snapshot.json";
 import type { AutonomySnapshot } from "@/lib/autonomy";
 import { buildMissionControl } from "@/lib/mission";
 import WorldEquityRadar from "@/components/WorldEquityRadar";
+import FeniceRadarResearchLeads from "@/components/FeniceRadarResearchLeads";
 import {getWorldTacticalEvidence} from "@/lib/ui/one-global-world-radar-evidence";
 
 export const dynamic = "force-dynamic";
@@ -111,6 +112,7 @@ export default async function RadarPage() {
         </header>
 
         <WorldEquityRadar evidence={worldEvidence}/>
+        <FeniceRadarResearchLeads/>
         <p className="text-sm text-slate-400">Le metriche seguenti descrivono il feed multi asset: includono criptovalute e sono separate dal radar azionario mondiale qui sopra.</p>
 
         <section className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
