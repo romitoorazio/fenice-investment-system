@@ -243,7 +243,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          # Retain exact original bytes even when main advanced during generation.
           archive="$RUNNER_TEMP/quality-handoff"
           mkdir "$archive"
           mkdir "$archive/data"
@@ -342,7 +342,14 @@ jobs:
           git push origin "HEAD:refs/heads/$branch"
           test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$(git rev-parse HEAD)"
           if [[ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]]; then
-            echo "::error::QUALITY_HANDOFF_STALE_AFTER_PUSH: quarantine branch; regenerate against current main"
+            # Preserve the just-created commit under a unique non-publication ref.
+            # Atomic move, leased only against our exact branch; never alter main.
+            quarantine="data/quality-quarantine-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            remote_quarantine="$(git ls-remote origin "refs/heads/$quarantine")"
+            test -z "$remote_quarantine"
+            head="$(git rev-parse HEAD)"
+            git push --atomic --force-with-lease="refs/heads/$branch:$head" origin "HEAD:refs/heads/$quarantine" ":refs/heads/$branch"
+            echo "::error::QUALITY_HANDOFF_STALE_AFTER_PUSH: quarantined; regenerate against current main"
             exit 1
           fi
           echo "QUALITY_HANDOFF_BRANCH=$branch"
