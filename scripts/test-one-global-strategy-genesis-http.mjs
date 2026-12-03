@@ -15,8 +15,8 @@ const deps={env,clock,authorize:async({token,deploymentCommit,nowMs})=>{
   auths++;assert.equal(deploymentCommit,sha);assert.equal(nowMs,clock().getTime());
   if(token!=='fixture-identity')throw Error('deny');
   return {authorized:true,reviewedCommit:sha,issuedAt:clock().getTime()/1000};
-},createStore:({env:actualEnv,reviewedCommit})=>{
-  stores++;assert.equal(actualEnv,env);assert.equal(reviewedCommit,sha);
+},createStore:({env:actualEnv,reviewedCommit,requestTimeoutMs})=>{
+  stores++;assert.equal(actualEnv,env);assert.equal(reviewedCommit,sha);assert.equal(requestTimeoutMs,5000);
   return {initialize:async a=>{
     assert.deepEqual(a,authority);return {created:++initializations===1};
   },read:async()=>({record})};
