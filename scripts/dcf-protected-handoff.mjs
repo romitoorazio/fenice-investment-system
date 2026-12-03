@@ -28,6 +28,7 @@ function evidence(root){
   if(!Array.isArray(report.companies)||!Number.isFinite(report.coveragePercent)||
      report.companyCount!==report.companies.length||report.companyCount<8||report.availableCount<4||
      report.availableCount!==report.companies.filter(c=>c.status==='disponibile').length||
+     report.coveragePercent!==Math.round(100*report.availableCount/report.companyCount)||
      !report.source||!Number.isFinite(Date.parse(report.generatedAt)))die('REPORT_INVALID');
   const tree=git(root,'ls-tree','-z','HEAD','--',file).toString();
   if(!/^100(?:644|755) blob [a-f0-9]{40}\t/.test(tree))die('BASELINE_INVALID');
@@ -63,6 +64,7 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
       if(git(args.root,'diff','--cached','--name-only','-z').length)die('PREEXISTING_INDEX');
       git(args.root,'add','--',file);
       if(git(args.root,'diff','--cached','--name-only','-z').toString()!==file+'\0')die('INDEX_SCOPE');
+      if(!git(args.root,'cat-file','blob',':'+file).equals(read(archive,file)))die('INDEX_BYTES_MISMATCH');
       console.log('DCF_HANDOFF_VERIFIED: 1 file');
     }else die('MODE_INVALID');
   }catch{console.error('DCF_PROTECTED_HANDOFF_FAILED_CLOSED');process.exitCode=1;}
