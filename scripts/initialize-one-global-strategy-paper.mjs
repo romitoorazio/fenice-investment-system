@@ -49,7 +49,7 @@ export async function invokeGenesis({authority,env=process.env,fetcher=fetch}){
   const {value}=JSON.parse(raw);
   if(typeof value!=="string"||value.length<100||value.length>16000)throw Error("PAPER_GENESIS_OIDC_UNAVAILABLE");
   const response=await fetcher(STRATEGY_GENESIS_AUDIENCE,{method:"POST",redirect:"error",
-    signal:AbortSignal.timeout(50000),headers:{Authorization:"Bearer "+value,"Content-Type":"application/json"},
+    signal:AbortSignal.timeout(75000),headers:{Authorization:"Bearer "+value,"Content-Type":"application/json"},
     body:JSON.stringify({issueCommentId:authority.approvalEvidence.issueCommentId,approvedAt:authority.approvedAt})});
   const body=await response.text();
   if(body.length>2000)throw Error("PAPER_GENESIS_RESPONSE_INVALID");
