@@ -1,0 +1,74 @@
+name: Fenice Free Intelligence Cycle
+on:
+  push:
+    branches:
+      - feature/free-global-intelligence-network
+    paths:
+      - .github/workflows/free-intelligence-cycle.yml
+      - lib/ai/fenice-free-intelligence-*.mjs
+      - scripts/test-free-intelligence-*.mjs
+  pull_request:
+    paths:
+      - .github/workflows/free-intelligence-cycle.yml
+      - lib/ai/fenice-free-intelligence-*.mjs
+      - lib/intelligence/research-snapshot-r2-shadow.mjs
+      - scripts/test-free-intelligence-*.mjs
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: node --test scripts/test-free-intelligence-network.mjs scripts/test-free-intelligence-cycle.mjs
+  research-cycle:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.FENICE_FREE_INTELLIGENCE_ENABLED == 'true' && vars.FENICE_FREE_INTELLIGENCE_RETENTION_CONFIRMED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: fenice-free-intelligence-cycle
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Run one reserved research-only slot
+        env:
+          FENICE_FREE_INTELLIGENCE_ENABLED: ${{ vars.FENICE_FREE_INTELLIGENCE_ENABLED }}
+          FENICE_FREE_INTELLIGENCE_RETENTION_CONFIRMED: ${{ vars.FENICE_FREE_INTELLIGENCE_RETENTION_CONFIRMED }}
+          FENICE_GEMINI_FREE_CONFIRMED: ${{ vars.FENICE_FREE_INTELLIGENCE_ENABLED }}
+          FENICE_TAVILY_FREE_CONFIRMED: ${{ vars.FENICE_FREE_INTELLIGENCE_ENABLED }}
+          FENICE_OPENROUTER_FREE_CONFIRMED: ${{ vars.FENICE_FREE_INTELLIGENCE_ENABLED }}
+          FENICE_GROQ_FREE_CONFIRMED: ${{ vars.FENICE_FREE_INTELLIGENCE_ENABLED }}
+          FENICE_CLOUDFLARE_FREE_CONFIRMED: ${{ vars.FENICE_FREE_INTELLIGENCE_ENABLED }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CLOUDFLARE_AI_API_TOKEN: ${{ secrets.CLOUDFLARE_AI_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_RESEARCH_ENDPOINT: ${{ secrets.R2_RESEARCH_ENDPOINT }}
+          R2_RESEARCH_BUCKET_NAME: ${{ secrets.R2_RESEARCH_BUCKET_NAME }}
+          R2_RESEARCH_ACCESS_KEY_ID: ${{ secrets.R2_RESEARCH_ACCESS_KEY_ID }}
+          R2_RESEARCH_SECRET_ACCESS_KEY: ${{ secrets.R2_RESEARCH_SECRET_ACCESS_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          import {createFreeIntelligenceR2Archive} from './lib/ai/fenice-free-intelligence-r2.mjs';
+          import {runFreeIntelligenceCycle} from './lib/ai/fenice-free-intelligence-cycle.mjs';
+          try {
+            const result=await runFreeIntelligenceCycle({env:process.env,archive:createFreeIntelligenceR2Archive()});
+            console.log('FREE_INTELLIGENCE_CYCLE: '+result.state);
+            if(result.state==='RESEARCH_REPORT_ARCHIVED'){
+              console.log('ANALYSIS_STATE: '+result.analysisState);
+              console.log('SOURCE_COUNT: '+result.sourceCount);
+              if(result.analysisState!=='UNVERIFIED_ANALYSIS')process.exitCode=1;
+            }else if(!['ATTEMPT_ALREADY_CLAIMED','NO_DISCOVERY'].includes(result.state))process.exitCode=1;
+          }catch{console.log('FREE_INTELLIGENCE_CYCLE_FAILED');process.exitCode=1;}
+          JS

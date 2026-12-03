@@ -1,0 +1,41 @@
+name: Fenice Free Intelligence Output Diagnostics
+on:
+  push:
+    branches:
+      - feature/free-global-intelligence-network
+    paths:
+      - .github/workflows/free-intelligence-output-diagnostics.yml
+permissions:
+  contents: read
+jobs:
+  read-only-archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Read exact previous research reports without external inference
+        env:
+          R2_RESEARCH_ENDPOINT: ${{ secrets.R2_RESEARCH_ENDPOINT }}
+          R2_RESEARCH_BUCKET_NAME: ${{ secrets.R2_RESEARCH_BUCKET_NAME }}
+          R2_RESEARCH_ACCESS_KEY_ID: ${{ secrets.R2_RESEARCH_ACCESS_KEY_ID }}
+          R2_RESEARCH_SECRET_ACCESS_KEY: ${{ secrets.R2_RESEARCH_SECRET_ACCESS_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          import {createHash} from 'node:crypto';
+          import {createResearchR2Transport} from './lib/intelligence/research-snapshot-r2-shadow.mjs';
+          const allowed=new Set(['FINAL_TEXT_MISSING_OR_WRONG_TYPE','FINAL_TEXT_EMPTY','FINAL_TEXT_TOO_LONG','FINAL_TEXT_TOKEN_LIMIT','VERBATIM_EXCERPT_REJECTED']);
+          try{
+            const send=createResearchR2Transport(process.env,{freeIntelligenceOnly:true});
+            for(const hour of [20,21]){
+              const hash=createHash('sha256').update('fenice-free-intel-v1:report:2026-12-02:'+hour).digest('hex');
+              const result=await send({method:'GET',key:'free-intelligence/v1/'+hash+'.json'});
+              if(result.status!==200)throw Error('READBACK_FAILED');
+              const p=JSON.parse(result.body.toString('utf8'));
+              if(p.kind!=='FREE_INTEL_REPORT'||p.day!=='2026-12-02'||p.hour!==hour||p.researchOnly!==true||p.executionEvidence!==false||p.brokerOrderAllowed!==false||p.liveTradingAllowed!==false||p.brokerConnectivityAllowed!==false||p.analysisState!=='INVALID_MODEL_OUTPUT')throw Error('REPORT_SCOPE_INVALID');
+              console.log('ARCHIVED_HOUR_'+hour+'_OUTPUT_ISSUE: '+(allowed.has(p.primaryOutputIssue)?p.primaryOutputIssue:'NOT_RECORDED'));
+            }
+            console.log('READ_ONLY_DIAGNOSTICS_OK_NO_PROVIDER_CALLS');
+          }catch{console.log('ARCHIVE_DIAGNOSTICS_FAILED');process.exitCode=1;}
+          JS
