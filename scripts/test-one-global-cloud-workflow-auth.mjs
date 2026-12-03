@@ -63,3 +63,18 @@ for(const delta of [{actor:'other'},{actor_id:'1'},{run_attempt:'2'},{runner_env
 }
 await assert.rejects(genesisAuth({token:jwt(genesisClaims).slice(0,-20)+'a'.repeat(20),nowMs,fetcher,deploymentCommit:claims.sha}),/AUTH_DENIED/);
 console.log('PASS dedicated genesis identity: separate audience, exact production SHA, owner actor, event and first hosted run.');
+
+const {authorizeOneGlobalStrategyCycleWorkflow:cycleAuth,STRATEGY_CYCLE_AUDIENCE}=await import('../lib/trading/one-global-cloud-workflow-auth.mjs');
+const cycleClaims={...claims,aud:STRATEGY_CYCLE_AUDIENCE,workflow_ref:claims.workflow_ref.replace('one-global-eod-private-paper','one-global-strategy-paper-cycle'),
+  workflow_sha:claims.sha,runner_environment:'github-hosted',run_attempt:'1'};
+const cycleCheck=(c=cycleClaims,deploymentCommit='b'.repeat(40))=>cycleAuth({token:jwt(c),nowMs,fetcher,deploymentCommit});
+assert.deepEqual(await cycleCheck(),{authorized:true,deploymentCommitFromRuntime:'b'.repeat(40),sourceCommit:claims.sha});
+assert.deepEqual(await cycleCheck({...cycleClaims,event_name:'workflow_dispatch',actor:'romitoorazio',actor_id:'255534957'}),
+  {authorized:true,deploymentCommitFromRuntime:'b'.repeat(40),sourceCommit:claims.sha});
+for(const delta of [{run_attempt:'2'},{aud:SIGNAL_CYCLE_AUDIENCE},{workflow_ref:claims.workflow_ref},{runner_environment:'self-hosted'},
+  {workflow_sha:'b'.repeat(40)},{event_name:'workflow_run'},{event_name:'workflow_dispatch',actor:'other',actor_id:'1'}]){
+  const before=calls;await assert.rejects(cycleCheck({...cycleClaims,...delta}),/AUTH_DENIED/);assert.equal(calls,before);
+}
+await assert.rejects(cycleCheck(cycleClaims,'bad'),/AUTH_DENIED/);
+await assert.rejects(check(cycleClaims),/AUTH_DENIED/);
+console.log('PASS dedicated scheduled PAPER identity: separate audience, protected source commit and deployment binding.');
