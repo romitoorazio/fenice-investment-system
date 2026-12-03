@@ -378,7 +378,10 @@ git() {
       elif [[ "$3" == "$BRANCH" ]]; then
         if [[ "$MODE" == lookup-failed ]]; then return 7; fi
         if [[ "$MODE" == existing ]]; then printf '%s\t%s\n' "$NEXT" "$3"
-        elif [[ "$pushed" == true && "$MODE" != readback-mismatch ]]; then printf '%s\t%s\n' "$NEXT" "$3"; fi
+        elif [[ "$pushed" == true ]]; then
+          if [[ "$MODE" == readback-mismatch ]]; then printf '%s\t%s\n' "$BASE" "$3"
+          elif [[ "$MODE" != readback-missing ]]; then printf '%s\t%s\n' "$NEXT" "$3"; fi
+        fi
       else return 9; fi ;;
     config) : ;;
     commit) committed=true; echo STUB_COMMIT ;;
@@ -403,7 +406,7 @@ for(const mode of ['wrong-repo','invalid-run','wrong-checkout','stale-first','ex
   assert.notEqual(result.status,0,mode);
   assert.doesNotMatch(result.stdout,/STUB_PUSH|FOUNDATION_HANDOFF_BRANCH=/,mode);
 }
-for(const mode of ['push-failed','readback-mismatch','success']){
+for(const mode of ['push-failed','readback-mismatch','readback-missing','success']){
   const result=runFoundationPublicationStub(mode);
   assert.notEqual(result.status,0,mode);
   assert.match(result.stdout,/STUB_VERIFY[\s\S]*STUB_COMMIT[\s\S]*STUB_PUSH/,mode);
