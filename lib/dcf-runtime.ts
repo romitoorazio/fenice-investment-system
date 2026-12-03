@@ -294,7 +294,13 @@ function buildCompany(
 
 export function buildRuntimeDcf(fundamental: FundamentalResearchReport, terminal: TerminalReport): DcfReport {
   const generatedAt = new Date().toISOString();
-  const assets = new Map(terminal.assets.map((asset) => [asset.symbol, asset]));
+  const sourceTime = Date.parse(terminal.generatedAt);
+  const age = Date.parse(generatedAt) - sourceTime;
+  const freshTerminal = typeof terminal.generatedAt === "string" &&
+    Number.isFinite(sourceTime) && new Date(sourceTime).toISOString() === terminal.generatedAt &&
+    age >= 0 && age <= 24 * 3600000;
+  // Stale inputs cannot produce a comparable current valuation.
+  const assets = new Map((freshTerminal ? terminal.assets : []).map((asset) => [asset.symbol, asset]));
   const companies = fundamental.companies.map((company) => buildCompany(company, assets.get(company.ticker), generatedAt));
   companies.sort((left, right) => {
     const order: Record<DcfCompany["status"], number> = { disponibile: 0, "non confrontabile": 1, "dati insufficienti": 2, "non applicabile": 3 };
@@ -329,6 +335,7 @@ export function buildRuntimeDcf(fundamental: FundamentalResearchReport, terminal
     ],
     companies,
     warnings: [
+      ...(!freshTerminal ? ["Snapshot Terminal scaduto, futuro o non verificabile: prezzi e valutazioni correnti non disponibili."] : []),
       "Il DCF usa ancora un free cash flow annuale: il dataset corrente non contiene una serie pluriennale FCF sufficiente per una normalizzazione storica difendibile.",
       "Non sono ancora inclusi compensi azionari, acquisizioni future e costo del capitale specifico per società.",
       "La matrice di sensibilità misura quanto il fair value dipende dalle ipotesi, ma non sostituisce una normalizzazione pluriennale del free cash flow.",
