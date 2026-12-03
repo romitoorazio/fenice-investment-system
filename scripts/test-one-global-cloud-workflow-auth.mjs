@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {generateKeyPairSync,sign} from 'node:crypto';
-import {authorizeOneGlobalCloudWorkflow as auth,SIGNAL_CYCLE_AUDIENCE} from '../lib/trading/one-global-cloud-workflow-auth.mjs';
+import {authorizeOneGlobalCloudWorkflow as auth,SIGNAL_CYCLE_AUDIENCE,authorizeOneGlobalStrategyGenesisWorkflow as genesisAuth,STRATEGY_GENESIS_AUDIENCE} from '../lib/trading/one-global-cloud-workflow-auth.mjs';
 const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:2048});
 const key={...publicKey.export({format:'jwk'}),kid:'synthetic-github-key',use:'sig',alg:'RS256'};
 const nowMs=Date.parse('2026-11-14T15:00:00.000Z'),now=nowMs/1000;
@@ -45,3 +45,21 @@ await assert.rejects(auth({token:token.slice(0,-20)+'a'.repeat(20),nowMs,fetcher
 await assert.rejects(auth({token,nowMs,fetcher:async()=>Response.json({keys:[{...key,kid:'wrong'}]})}),/AUTH_DENIED/);
 await assert.rejects(auth({token,nowMs,fetcher:async()=>{throw Error('sensitive-raw-token');}}),/^Error: CLOUD_WORKFLOW_AUTH_DENIED$/);
 console.log('PASS GitHub OIDC: real RSA verification, exact audience/repo IDs/main/workflow, immutable subject, PR/fork/expiry/algorithm/signature/key/transport denial.');
+
+const genesisClaims={...claims,aud:STRATEGY_GENESIS_AUDIENCE,event_name:'issue_comment',
+  workflow_ref:claims.workflow_ref.replace('one-global-eod-private-paper','one-global-strategy-paper-genesis'),
+  workflow_sha:claims.sha,actor:'romitoorazio',actor_id:'255534957',run_attempt:'1',runner_environment:'github-hosted'};
+const genesisCheck=(c=genesisClaims,deploymentCommit=claims.sha)=>genesisAuth({token:jwt(c),nowMs,fetcher,deploymentCommit});
+assert.deepEqual(await genesisCheck(),{authorized:true,reviewedCommit:claims.sha,issuedAt:now});
+await assert.rejects(check(genesisClaims),/AUTH_DENIED/);
+await assert.rejects(genesisCheck(claims),/AUTH_DENIED/);
+await assert.rejects(genesisCheck(genesisClaims,'b'.repeat(40)),/AUTH_DENIED/);
+for(const delta of [{actor:'other'},{actor_id:'1'},{run_attempt:'2'},{runner_environment:'self-hosted'},
+  {workflow_sha:'b'.repeat(40)},{workflow_ref:claims.workflow_ref},{event_name:'workflow_dispatch'},
+  {aud:SIGNAL_CYCLE_AUDIENCE},{ref:'refs/pull/826/merge'},{exp:now},{repository_id:'1'}]){
+  const before=calls;
+  await assert.rejects(genesisCheck({...genesisClaims,...delta}),/AUTH_DENIED/);
+  assert.equal(calls,before,'incorrect genesis identity must be denied before network');
+}
+await assert.rejects(genesisAuth({token:jwt(genesisClaims).slice(0,-20)+'a'.repeat(20),nowMs,fetcher,deploymentCommit:claims.sha}),/AUTH_DENIED/);
+console.log('PASS dedicated genesis identity: separate audience, exact production SHA, owner actor, event and first hosted run.');
