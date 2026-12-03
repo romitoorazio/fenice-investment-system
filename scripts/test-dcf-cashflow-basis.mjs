@@ -95,3 +95,32 @@ try {
 }
 assert.match(runtime,/freshTerminal \? terminal\.assets : \[\]/);
 console.log("PASS missing, malformed, noncanonical and future DCF price timestamps");
+
+// Exercise the actual TypeScript runtime (type-only imports are stripped by Node).
+const runtimeCheck=spawnSync(process.execPath,["--experimental-strip-types","--input-type=module","-e",`
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { buildRuntimeDcf } from "./lib/dcf-runtime.ts";
+const fundamental=JSON.parse(readFileSync("data/fundamental-research.json","utf8"));
+const source=JSON.parse(readFileSync("data/terminal-intelligence.json","utf8"));
+const now=Date.now();
+const fresh={...source,generatedAt:new Date(now-60000).toISOString()};
+const good=buildRuntimeDcf(fundamental,fresh);
+assert.ok(good.companies.length>0);
+assert.ok(good.companies.some(c=>c.status==="disponibile"&&c.observedAt&&c.currentPrice>0));
+for(const stamp of [new Date(now-25*3600000).toISOString(),new Date(now+3600000).toISOString(),"2026-12-03 12:00:00Z",undefined,"invalid"]){
+  const report=buildRuntimeDcf(fundamental,{...source,generatedAt:stamp});
+  assert.equal(report.companyCount,good.companyCount);
+  assert.equal(report.availableCount,0);
+  assert.ok(report.warnings.some(w=>w.includes("Snapshot Terminal scaduto")));
+  for(const c of report.companies){
+    assert.equal(c.observedAt,null);
+    assert.equal(c.currentPrice,undefined);
+    assert.equal(c.fairValueBase,undefined);
+    assert.equal(c.calculatedAt,report.generatedAt);
+  }
+}
+console.log("PASS runtime DCF rejects stale, future, malformed and absent snapshots");
+`],{cwd:root,encoding:"utf8",timeout:30000});
+assert.equal(runtimeCheck.status,0,runtimeCheck.stderr+"\n"+runtimeCheck.stdout);
+console.log(runtimeCheck.stdout.trim());
