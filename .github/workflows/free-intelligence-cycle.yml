@@ -61,17 +61,24 @@ jobs:
         run: |
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
-          import {makeRadarCatalog} from './lib/ai/fenice-free-intelligence-radar.mjs';
-          import {createFreeIntelligenceR2Archive} from './lib/ai/fenice-free-intelligence-r2.mjs';
-          import {runFreeIntelligenceCycle} from './lib/ai/fenice-free-intelligence-cycle.mjs';
+          import {makeRadarCatalog,projectRadarReports} from './lib/ai/fenice-free-intelligence-radar.mjs';
+          import {createFreeIntelligenceR2Archive,createFreeIntelligenceRadarReader} from './lib/ai/fenice-free-intelligence-r2.mjs';
+          import {freeIntelligenceHour,runFreeIntelligenceCycle} from './lib/ai/fenice-free-intelligence-cycle.mjs';
           try {
             const instruments=['instrument-master','world-paper-v7-research-seeds'].flatMap(name=>JSON.parse(readFileSync('data/'+name+'.json','utf8')).instruments);
-            const result=await runFreeIntelligenceCycle({env:process.env,archive:createFreeIntelligenceR2Archive(),radarCatalog:makeRadarCatalog(instruments)});
+            const now=Date.now(),radarCatalog=makeRadarCatalog(instruments);
+            const result=await runFreeIntelligenceCycle({env:process.env,archive:createFreeIntelligenceR2Archive(),radarCatalog,now});
             console.log('FREE_INTELLIGENCE_CYCLE: '+result.state);
             if(result.state==='RESEARCH_REPORT_ARCHIVED'){
               console.log('ANALYSIS_STATE: '+result.analysisState);
               console.log('SOURCE_COUNT: '+result.sourceCount);
-              if(Number.isSafeInteger(result.radarLeadCount)) console.log('RADAR_RESEARCH_LEADS: '+result.radarLeadCount);
+              if(Number.isSafeInteger(result.radarLeadCount)){
+                const {day,hour}=freeIntelligenceHour(now);
+                const report=await createFreeIntelligenceRadarReader()(day,hour);
+                const handoff=projectRadarReports([{report,day,hour}],radarCatalog,Date.now());
+                if(handoff.linkedReports!==1||handoff.leads.length!==result.radarLeadCount) throw Error('RADAR_HANDOFF_READBACK_MISMATCH');
+                console.log('RADAR_HANDOFF_READBACK_VERIFIED: '+handoff.leads.length);
+              }
               if(result.analysisState!=='UNVERIFIED_ANALYSIS')process.exitCode=1;
             }else if(!['ATTEMPT_ALREADY_CLAIMED','NO_DISCOVERY'].includes(result.state))process.exitCode=1;
           }catch{console.log('FREE_INTELLIGENCE_CYCLE_FAILED');process.exitCode=1;}

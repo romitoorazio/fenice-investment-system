@@ -47,6 +47,8 @@ search or inference calls. Old reports without this field are not backfilled.
 
 The owner-authenticated Radar panel reads six recent UTC report slots and exposes
 only listing identities, timestamps and reference counts. A successful empty
-handoff differs from a missing report or storage failure. The private read uses
-the existing R2 research configuration in Vercel. This is a separate watchlist,
+handoff differs from a missing report or storage failure. The production Vercel project needs the four R2_RESEARCH_* values for that
+bucket, using a distinct object-read-only credential pair. Never copy the writer
+credential pair from GitHub or reuse any PAPER storage credentials. The Actions
+workflow independently rereads the archived handoff and logs its count only. This is a separate watchlist,
 not an input to ranking, the committee's BUY decisions, PAPER or any broker.
