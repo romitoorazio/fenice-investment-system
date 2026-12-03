@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, mkdtemp, mkdir, writeFile, copyFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -103,3 +105,64 @@ assert.deepEqual(stageCommands.map(l=>l.trim()),[
 ]);
 assert.doesNotMatch(publishBlock,/git add[^\n]*data\/(?:latest-snapshot|source-health)\.json/);
 console.log("PASS full diagnostic archive retained; Foundation canonical radar/source health never overwritten");
+
+
+// Execute the actual workflow heredocs against an isolated Git repository,
+// not a rewritten copy of the verifier. No network or real evidence writes.
+const heredoc = block => {
+  const match=block.match(/node --input-type=module - "\$archive" <<'NODE'\n([\s\S]*?)\n\s*NODE/);
+  assert.ok(match,"workflow verifier heredoc missing");
+  return match[1];
+};
+const fixture=await mkdtemp(path.join(tmpdir(),"fenice-quality-scope-"));
+const repo=path.join(fixture,"repo"), archive=path.join(fixture,"archive");
+try {
+  await mkdir(path.join(repo,"data"),{recursive:true});
+  await mkdir(path.join(archive,"data"),{recursive:true});
+  const git=(...args)=>{
+    const p=spawnSync("git",args,{cwd:repo,encoding:"utf8"});
+    assert.equal(p.status,0,p.stderr);return p.stdout.trim();
+  };
+  git("init","-q");git("config","user.name","Offline fixture");
+  git("config","user.email","fixture@example.invalid");
+  const files=["global-source-health","intelligence-quality","latest-snapshot","source-health","execution-market-coverage","execution-market-evidence"].map(n=>"data/"+n+".json");
+  for(const name of files)await writeFile(path.join(repo,name),JSON.stringify({baseline:name}));
+  git("add","data");git("commit","-qm","fixture baseline");
+  const env={...process.env,GITHUB_SHA:git("rev-parse","HEAD"),GITHUB_RUN_ID:"1",GITHUB_RUN_ATTEMPT:"1",GITHUB_EVENT_NAME:"push",EXECUTION_SESSION_OPEN:"true"};
+  for(const name of files){
+    await writeFile(path.join(repo,name),JSON.stringify({diagnostic:name}));
+    await copyFile(path.join(repo,name),path.join(archive,name));
+  }
+  const run=block=>spawnSync(process.execPath,["--input-type=module","-",archive],{cwd:repo,env,input:heredoc(block),encoding:"utf8"});
+  const staged=run(stageBlock);assert.equal(staged.status,0,staged.stderr);
+  const manifest=JSON.parse(await readFile(path.join(archive,"manifest.json"),"utf8"));
+  assert.equal(manifest.files.length,6);
+  assert.deepEqual(manifest.publicationPaths,files.filter(p=>!["data/latest-snapshot.json","data/source-health.json"].includes(p)).sort());
+  git("add",...manifest.publicationPaths);
+  let checked=run(publishBlock);assert.equal(checked.status,0,checked.stderr);
+  git("add","data/latest-snapshot.json");
+  checked=run(publishBlock);assert.notEqual(checked.status,0);assert.match(checked.stderr,/QUALITY_INDEX_SCOPE/);
+  git("reset","HEAD","--","data/latest-snapshot.json");
+  const permitted=manifest.publicationPaths[0];
+  await writeFile(path.join(repo,permitted),"tampered index bytes");
+  git("add",permitted);
+  checked=run(publishBlock);assert.notEqual(checked.status,0);assert.match(checked.stderr,/QUALITY_INDEX_BYTES/);
+  await copyFile(path.join(archive,permitted),path.join(repo,permitted));
+  git("add",permitted);
+  checked=run(publishBlock);assert.equal(checked.status,0,checked.stderr);
+  // Closed-session archive: no execution pair staged or published.
+  git("reset","HEAD","--","data");
+  await rm(path.join(archive,"manifest.json"));
+  for(const name of files.filter(p=>p.startsWith("data/execution-market-")))await rm(path.join(archive,name));
+  env.EXECUTION_SESSION_OPEN="false";
+  checked=run(stageBlock);assert.equal(checked.status,0,checked.stderr);
+  const closed=JSON.parse(await readFile(path.join(archive,"manifest.json"),"utf8"));
+  assert.deepEqual(closed.publicationPaths,["data/global-source-health.json","data/intelligence-quality.json"]);
+  git("add",...closed.publicationPaths);
+  checked=run(publishBlock);assert.equal(checked.status,0,checked.stderr);
+  git("add","data/execution-market-evidence.json");
+  checked=run(publishBlock);assert.notEqual(checked.status,0);assert.match(checked.stderr,/QUALITY_INDEX_SCOPE/);
+} finally {
+  await rm(fixture,{recursive:true,force:true});
+}
+console.log("PASS actual Quality workflow validators: open/closed scope, preserved radar and tampered index");
