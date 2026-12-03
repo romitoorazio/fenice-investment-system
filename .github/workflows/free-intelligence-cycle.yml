@@ -7,12 +7,16 @@ on:
       - .github/workflows/free-intelligence-cycle.yml
       - lib/ai/fenice-free-intelligence-*.mjs
       - scripts/test-free-intelligence-*.mjs
+      - data/instrument-master.json
+      - data/world-paper-v7-research-seeds.json
   pull_request:
     paths:
       - .github/workflows/free-intelligence-cycle.yml
       - lib/ai/fenice-free-intelligence-*.mjs
       - lib/intelligence/research-snapshot-r2-shadow.mjs
       - scripts/test-free-intelligence-*.mjs
+      - data/instrument-master.json
+      - data/world-paper-v7-research-seeds.json
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
@@ -62,11 +66,16 @@ jobs:
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
           import {makeRadarCatalog,projectRadarReports} from './lib/ai/fenice-free-intelligence-radar.mjs';
-          import {createFreeIntelligenceR2Archive,createFreeIntelligenceRadarReader} from './lib/ai/fenice-free-intelligence-r2.mjs';
+          import {createFreeIntelligenceR2Archive,createFreeIntelligenceRadarReader,freeRadarFailureCode} from './lib/ai/fenice-free-intelligence-r2.mjs';
           import {freeIntelligenceHour,runFreeIntelligenceCycle} from './lib/ai/fenice-free-intelligence-cycle.mjs';
           try {
-            const instruments=['instrument-master','world-paper-v7-research-seeds'].flatMap(name=>JSON.parse(readFileSync('data/'+name+'.json','utf8')).instruments);
-            const now=Date.now(),radarCatalog=makeRadarCatalog(instruments);
+            let radarCatalog;
+            try{
+              const catalogs=['instrument-master','world-paper-v7-research-seeds'].map(name=>JSON.parse(readFileSync('data/'+name+'.json','utf8')).instruments);
+              if(catalogs.some(list=>!Array.isArray(list)))throw Error('RADAR_CATALOG_INVALID');
+              radarCatalog=makeRadarCatalog(catalogs.flat());
+            }catch{console.log('RADAR_HANDOFF_CATALOG_UNAVAILABLE');}
+            const now=Date.now();
             const result=await runFreeIntelligenceCycle({env:process.env,archive:createFreeIntelligenceR2Archive(),radarCatalog,now});
             console.log('FREE_INTELLIGENCE_CYCLE: '+result.state);
             if(result.state==='RESEARCH_REPORT_ARCHIVED'){
@@ -74,10 +83,17 @@ jobs:
               console.log('SOURCE_COUNT: '+result.sourceCount);
               if(Number.isSafeInteger(result.radarLeadCount)){
                 const {day,hour}=freeIntelligenceHour(now);
-                const report=await createFreeIntelligenceRadarReader()(day,hour);
-                const handoff=projectRadarReports([{report,day,hour}],radarCatalog,Date.now());
-                if(handoff.linkedReports!==1||handoff.leads.length!==result.radarLeadCount) throw Error('RADAR_HANDOFF_READBACK_MISMATCH');
-                console.log('RADAR_HANDOFF_READBACK_VERIFIED: '+handoff.leads.length);
+                try{
+                  const report=await createFreeIntelligenceRadarReader()(day,hour);
+                  const handoff=projectRadarReports([{report,day,hour}],radarCatalog,Date.now());
+                  if(handoff.linkedReports!==1||handoff.leads.length!==result.radarLeadCount){
+                    console.log('RADAR_HANDOFF_READBACK_MISMATCH');
+                    process.exitCode=1;
+                  }else console.log('RADAR_HANDOFF_READBACK_VERIFIED: '+handoff.leads.length);
+                }catch(error){
+                  console.log('RADAR_HANDOFF_READBACK_ERROR_'+freeRadarFailureCode(error));
+                  process.exitCode=1;
+                }
               }
               if(result.analysisState!=='UNVERIFIED_ANALYSIS')process.exitCode=1;
             }else if(!['ATTEMPT_ALREADY_CLAIMED','NO_DISCOVERY'].includes(result.state))process.exitCode=1;

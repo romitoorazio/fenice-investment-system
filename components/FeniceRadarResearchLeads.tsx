@@ -30,7 +30,7 @@ export default function FeniceRadarResearchLeads(){
     {report.state==="UNAVAILABLE"&&<p role="status">Archivio privato non verificabile al momento.</p>}
     {report.state==="NO_LINKED_REPORT_YET"&&<p role="status">{report.archivedReports
       ?"Ci sono rapporti recenti, ma nessuno è ancora passato dal nuovo collegamento."
-      :"Nessun rapporto recente trovato nelle ultime sei fasce orarie."}</p>}
+      :"Nessun rapporto recente trovato nelle ultime sei ore."}</p>}
     {report.state==="RADAR_LEADS_READ"&&(report.leads?.length
       ?<ul className="mt-2 space-y-1 text-sm">{report.leads.map(lead=><li key={lead.listing}>
           <strong>{lead.listing}</strong> · {lead.sourceCount} riferimenti da verificare · {italianTime.format(new Date(lead.observedAt))}

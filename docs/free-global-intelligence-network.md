@@ -27,7 +27,7 @@ Do not republish or copy publisher content. AI outputs are research hypotheses, 
 2. Run node --test scripts/test-free-intelligence-network.mjs scripts/test-free-intelligence-cycle.mjs; verify synthetic contracts and actual isolated end-to-end R2 readback.
 3. Independent review, latest-head CI and protected merge. No bypass.
 4. Production remains OFF until repository Actions variables FENICE_FREE_INTELLIGENCE_ENABLED=true and FENICE_FREE_INTELLIGENCE_RETENTION_CONFIRMED=true. The first is also an ongoing owner attestation that every provider remains on a free-only plan. Only main schedule or main manual dispatch can run the enabled production cycle.
-5. Check the first real main scheduled run and report counts, provider quotas and storage. Measure accuracy, freshness, false positives and forward outcomes before exposing verified candidates to the existing global radar. This PR does not yet add dashboard/committee consumption or a broker path.
+5. Check the first real main scheduled run and report counts, provider quotas and storage. Measure accuracy, freshness, false positives and forward outcomes before exposing verified candidates to the existing global radar. The private Radar watchlist below does not feed public rankings, the committee or the broker.
 6. Disable the first variable immediately if costs, source rights, or security conditions change.
 
 No changes to PAPER execution rules, historical evidence, broker connectivity or certification. Any research report is informational only.
@@ -45,10 +45,11 @@ source reference IDs in the same private R2 report; it does not persist titles,
 excerpts, model instructions or price evidence in the handoff. No additional
 search or inference calls. Old reports without this field are not backfilled.
 
-The owner-authenticated Radar panel reads six recent UTC report slots and exposes
+The owner-authenticated Radar panel reads the past six hours of UTC reports, including the boundary slot and exposes
 only listing identities, timestamps and reference counts. A successful empty
-handoff differs from a missing report or storage failure. The production Vercel project needs the four R2_RESEARCH_* values for that
-bucket, using a distinct object-read-only credential pair. Never copy the writer
+handoff differs from a missing report or storage failure. The production Vercel project needs the dedicated production-only R2_FREE_RADAR_ENDPOINT,
+R2_FREE_RADAR_BUCKET_NAME, R2_FREE_RADAR_ACCESS_KEY_ID and R2_FREE_RADAR_SECRET_ACCESS_KEY
+for that bucket. Create a separate object-read-only credential pair. Never copy the writer
 credential pair from GitHub or reuse any PAPER storage credentials. The Actions
 workflow independently rereads the archived handoff and logs its count only. This is a separate watchlist,
 not an input to ranking, the committee's BUY decisions, PAPER or any broker.
