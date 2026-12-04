@@ -13,11 +13,16 @@ on:
       - '.github/workflows/one-global-strategy-paper-cycle.yml'
       - 'app/api/paper/one-global-strategy-cycle/**'
       - 'lib/trading/one-global-strategy-cycle-http.mjs'
+      - 'lib/trading/one-global-strategy-eod-*.mjs'
+      - 'lib/trading/one-global-cloud-settlement.mjs'
+      - 'lib/trading/one-global-r2-prospective-paper-store.mjs'
+      - 'lib/trading/world-paper-v7.mjs'
       - 'lib/trading/one-global-cloud-workflow-auth.mjs'
       - 'scripts/invoke-one-global-strategy-cycle.mjs'
       - 'scripts/test-one-global-strategy-cycle-http.mjs'
       - 'scripts/test-one-global-strategy-cycle-invoker.mjs'
       - 'scripts/test-one-global-cloud-workflow-auth.mjs'
+      - 'scripts/test-one-global-eu-delayed-eod.mjs'
 permissions:
   contents: read
 jobs:
@@ -34,7 +39,9 @@ jobs:
           node-version: '22'
       - run: node scripts/test-one-global-cloud-workflow-auth.mjs
       - run: node scripts/test-one-global-strategy-cycle-invoker.mjs
+      - run: node scripts/test-one-global-strategy-cycle-http.mjs
       - run: node scripts/test-one-global-strategy-paper.mjs
+      - run: node scripts/test-one-global-eu-delayed-eod.mjs
   cycle:
     if: >-
       github.repository == 'romitoorazio/fenice-investment-system' &&
