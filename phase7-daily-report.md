@@ -1,16 +1,15 @@
 # FENICE ONE GLOBAL — Report operativo mondiale
 
-Aggiornato: 2026-12-03T09:03:23.612Z | Ordini Directa: **0** | PAPER certificato: **NO**
+Aggiornato: 2026-12-04T15:58:11.521Z | Ordini Directa: **0** | PAPER certificato: **NO**
 
 ## Copertura e opportunità (ricerca, non consigli di acquisto)
 Copertura: 8/8 strumenti, uno per borsa. **Questo campione non esamina tutte le azioni mondiali.**
 
 | Posizione | Borsa | Strumento | Punteggio | Stato |
 |---:|---|---|---:|---|
-| 1 | XLON | XLON:SHEL | 4.1255 | Da osservare |
-| 2 | XTKS | XTKS:7203 | 3.3757 | Virtuale aperta |
-| 3 | XMIL | XMIL:ENI | 2.8582 | Da osservare |
-| 4 | XNSE | XNSE:RELIANCE | 0.0948 | Virtuale aperta |
+| 1 | XTKS | XTKS:7203 | 5.4116 | Virtuale aperta |
+| 2 | XLON | XLON:SHEL | 1.7269 | Da osservare |
+| 3 | XMIL | XMIL:ENI | 1.0632 | Da osservare |
 
 ## Portafoglio forward (simulazione non certificata)
 - Posizioni aperte: **3**; chiuse: **11**
@@ -20,7 +19,7 @@ Copertura: 8/8 strumenti, uno per borsa. **Questo campione non esamina tutte le 
 - Rischio: **ACTIVE**; nuove posizioni virtuali: sottoposte ai limiti
 
 ## Backtest distinto dal forward
-- Risultato storico: **+€2,11** (non va sommato al forward)
+- Risultato storico: **+€2,62** (non va sommato al forward)
 
 ## Trasparenza
 - Fonte: Yahoo Finance pubblico non attestato; cambi BCE indicativi
@@ -29,9 +28,6 @@ Copertura: 8/8 strumenti, uno per borsa. **Questo campione non esamina tutte le 
 
 ## Avvisi
 - WAITING_FOR_FIVE_LATER_SETTLED_SESSIONS
-- WAIT_NEXT_POST_SIGNAL_SETTLED_BAR
-- UNSETTLED_DAILY_SIGNAL_AT_CAPTURE_EXCLUDED
-- STALE_ENTRY_BAR
 
 ## Registri originali
 - [Registro forward](phase5-forward-ledger.json)

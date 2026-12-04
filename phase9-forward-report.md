@@ -1,6 +1,6 @@
 # FENICE ONE GLOBAL — Fase 9: controllo operativo forward
 
-**Aggiornato:** 2026-12-03T09:03:23.612Z · **PAPER certificato: NO** · **Ordini Directa: 0**
+**Aggiornato:** 2026-12-04T15:58:11.521Z · **PAPER certificato: NO** · **Ordini Directa: 0**
 
 ## Risultati forward (non storici)
 - Operazioni virtuali chiuse: 11, positive: 4, negative: 7, pari: 0
@@ -10,8 +10,8 @@
 ## Posizioni virtuali aperte
 - Aperte: 3; valorizzate su prezzi giornalieri conclusi: 3; non valorizzabili: 0
 - Liquidità virtuale: €681,50
-- Equity virtuale indicativa (commissione ipotetica di chiusura compresa): €972,41
-- Risultato virtuale totale indicativo: −€27,59
+- Equity virtuale indicativa (commissione ipotetica di chiusura compresa): €970,43
+- Risultato virtuale totale indicativo: −€29,57
 
 ## Progressi verso la certificazione
 - Chiusure forward: 11/10
