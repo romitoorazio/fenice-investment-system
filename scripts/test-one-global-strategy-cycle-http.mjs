@@ -36,8 +36,18 @@ const invalidReport=await handlePrivateStrategyCycle(req(),{...args,runCycle:asy
   ...flags,state:'NO_NEW_VIRTUAL_FILLS',newFills:0,certificationCredit:1})});
 assert.equal(invalidReport.status,409);
 assert.equal((await invalidReport.json()).newFills,null);
-const missing=await handlePrivateStrategyCycle(req(),{...args,registryReader:()=>({read:async()=>{throw Error('R2_PROSPECTIVE_STRATEGY_REGISTRY_MISSING');}})});
-assert.equal(missing.status,409);assert.equal((await missing.json()).state,'PRIVATE_REGISTRY_MISSING');
+let delayedCycles=0;
+const runEodCycle=async input=>{
+  delayedCycles++;assert.equal(input.reviewedCommit,release);
+  return {state:'NO_NEW_VIRTUAL_FILLS',newFills:0,eodState:'PLAN_RECORDED',...flags};
+};
+const missing=await handlePrivateStrategyCycle(req(),{...args,runEodCycle,
+  registryReader:()=>({read:async()=>{throw Error('R2_PROSPECTIVE_STRATEGY_REGISTRY_MISSING');}})});
+assert.equal(missing.status,200);assert.equal((await missing.json()).eodState,'PLAN_RECORDED');
+const invalid=await handlePrivateStrategyCycle(req(),{...args,runEodCycle,
+  registryReader:()=>({read:async()=>{throw Error('R2_PROSPECTIVE_STRATEGY_REGISTRY_INVALID');}})});
+assert.equal(invalid.status,409);assert.equal((await invalid.json()).state,'PRIVATE_REGISTRY_INVALID');
+assert.equal(delayedCycles,1);
 const unclear=await handlePrivateStrategyCycle(req(),{...args,runCycle:async()=>{throw Error('private upstream');}});
 assert.equal((await unclear.json()).newFills,null);
 const seen=[];

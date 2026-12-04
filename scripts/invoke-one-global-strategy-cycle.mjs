@@ -80,6 +80,8 @@ export async function invokeStrategyCycle({env=process.env,fetcher=fetch,log=con
       ||(report.state==='VIRTUAL_FILLS_COMMITTED_PRIVATE'&&!(Number.isSafeInteger(report.newFills)&&report.newFills>0)))
       throw Error('REPORT');
     const safe={state:report.state,newFills:report.newFills,
+      ...(['OUTSIDE_POST_CLOSE_WINDOW','NO_QUALIFIED_PLAN','CLOSE_EVIDENCE_UNAVAILABLE','PLAN_RECORDED','FILL_COMMITTED'].includes(report.eodState)
+        ?{eodState:report.eodState}:{}),
       ...(Number.isSafeInteger(report.buySignals)?{buySignals:report.buySignals}:{}),
       ...(Number.isSafeInteger(report.qualifiedMarketListings)?{qualifiedMarketListings:report.qualifiedMarketListings}:{}),
       certificationCredit:0,liveTradingAllowed:false};

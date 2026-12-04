@@ -20,7 +20,10 @@ import {
   parseOneGlobalEuronextMilan,
   scanOneGlobalEuDualVenueReports,
 } from '../lib/market/one-global-eu-delayed-eod.mjs';
-import {createProspectiveR2PaperStore} from '../lib/trading/one-global-r2-prospective-paper-store.mjs';
+import {createProspectiveR2PaperStore,createR2StrategyOperatingAuthorityStore,
+  createR2StrategyPaperStore} from '../lib/trading/one-global-r2-prospective-paper-store.mjs';
+import {runPrivateStrategyEodCycle} from '../lib/trading/one-global-strategy-eod-cycle.mjs';
+import {operatingAuthorityFromWitness} from '../lib/trading/one-global-strategy-operating-authority.mjs';
 import {newOneGlobalEodPaperLedger,recordOneGlobalEodSignal,replayOneGlobalEodPaperLedger,
   settleOneGlobalEodSignal} from '../lib/trading/one-global-eod-paper.mjs';
 import {inspectOneGlobalEuSourceAccess,runOneGlobalCloudEuProspectiveCycle,
@@ -28,7 +31,7 @@ import {inspectOneGlobalEuSourceAccess,runOneGlobalCloudEuProspectiveCycle,
 import {ensureOneGlobalEuEvidenceContext,refreshExistingEuRights} from '../lib/trading/one-global-eu-evidence-context.mjs';
 import {oneGlobalReviewSubjectSha256,validOneGlobalEvidenceReview} from '../lib/trading/one-global-technical-review.mjs';
 import {fetchOneGlobalSettlementSource} from '../lib/market/one-global-cloud-settlement-sources.mjs';
-import {runOneGlobalCloudSettlementCycle,validateOneGlobalSettlementContext} from '../lib/trading/one-global-cloud-settlement.mjs';
+import {runOneGlobalCloudSettlementCycle,validateOneGlobalMilanCloseContext,validateOneGlobalSettlementContext} from '../lib/trading/one-global-cloud-settlement.mjs';
 
 // Every value in this file is synthetic. The test validates the strict parser
 // and official-interface contract; it does not claim a real market observation.
@@ -1012,5 +1015,90 @@ const ownerRight={...fixtureRights[1],reviewedByOwner:true};delete ownerRight.te
 assert.throws(()=>refreshExistingEuRights({...reviewArgs,existing:{
   ...existingMarket,ownerReviewedRights:[fixtureRights[0],ownerRight]}}),
   /CURRENT_POLICY_REVIEW_REQUIRED/,'Do not replace a personally approved document with delegated review');
+
+// Exercise the separate EUR 5,000 route against the genuine persistence and
+// raw replay code. The provider responses, consent, and R2 are all fixtures.
+{
+  const records=new Map();
+  let version=0,nowIso=mondayClock;
+  const clock=()=>nowIso;
+  const transport=async ({method,key,condition,body})=>{
+    const stored=records.get(key);
+    if((condition['if-match']&&condition['if-match']!==stored?.etag)
+      ||(condition['if-none-match']==='*'&&stored))return {status:412};
+    if(method==='GET')return stored?{status:200,...stored}:{status:404};
+    records.set(key,{etag:'"'+(++version)+'"',body:Buffer.from(body)});
+    return {status:200};
+  };
+  const reviewedCommit='f'.repeat(40);
+  const env={VERCEL_ENV:'production',VERCEL_GIT_COMMIT_SHA:reviewedCommit};
+  const options={env,reviewedCommit,clock,transport};
+  const rightsContext=structuredClone(mondayOriginalContext);
+  rightsContext.documents.push(rightCurrentEuronext,rightNewCboe);
+  for(const [index,right] of rightsContext.markets[0].ownerReviewedRights.entries()){
+    right.evidenceSha256=[rightCurrentEuronext,rightNewCboe][index].sha256;
+    const source=rightsContext.markets[0].sources[index];
+    rightsContext.documents.find(doc=>doc.sha256===source.independenceEvidenceSha256).kind='OFFICIAL_PROVIDER_UPSTREAM_PROVENANCE_CAPTURE';
+  }
+  const evidenceStorage=createProspectiveR2PaperStore(options);
+  await evidenceStorage.initialize();
+  await evidenceStorage.writeSettlementContext({expectedEtag:null,body:JSON.stringify(rightsContext)});
+  const campaignBefore=(await evidenceStorage.read()).body;
+  const owner=operatingAuthorityFromWitness({reviewedCommit,issueCommentId:7,
+    approvedAt:'2026-11-16T08:00:00.000Z',nowIso});
+  const store=createR2StrategyPaperStore(options);
+  await store.initialize(owner);
+  const instrument={ticker:'ENEL',exchangeMic:'XMIL',assetClass:'equity',region:'Europe',
+    country:'IT',currency:'EUR',status:'active'};
+  const committee={generatedAt:'2026-11-16T17:00:00.000Z',sourceGate:'GREEN',dataQuality:99,
+    executionGate:'PRONTO_CON_CONFERMA',buyCandidateCount:1,
+    allDecisions:[{symbol:'ENEL',decision:'COMPRA',committeeScore:86,confidence:85,riskScore:40,
+      currency:'EUR',terminalDecision:'ACCUMULA',buyGapEvidence:{gaps:[]},
+      entryPlan:{orderMode:'LIMITE',maxEntryPrice:11,firstTranchePercent:5}}]};
+  let fetchCalls=0,providerUnavailable=false;
+  const cycle=()=>runPrivateStrategyEodCycle({...options,committee,instruments:[instrument],
+    fetcher:async url=>{
+      fetchCalls++;
+      if(providerUnavailable)throw Error('provider unavailable fixture');
+      return tuesdayFetcher(url);
+    }});
+  assert.equal((await cycle()).state,'OPERATING_AUTHORITY_MISSING');
+  await createR2StrategyOperatingAuthorityStore(options).create(owner);
+  const precommit=await cycle();
+  assert.equal(precommit.eodState,'PLAN_RECORDED');
+  assert.equal(precommit.newFills,0);
+  const planned=await store.read();
+  assert.equal(planned.record.ledger.cashEuro,5000);
+  assert.equal(planned.record.ledger.events.length,0);
+  assert.equal(planned.record.eodPlan.targetDate,tuesday);
+  assert.equal((await cycle()).newFills,0);
+  assert.equal(fetchCalls,0,'No next-session data is needed to persist the decision');
+  nowIso='2026-11-17T15:40:00.000Z';
+  assert.equal((await cycle()).eodState,'OUTSIDE_POST_CLOSE_WINDOW');
+  nowIso='2026-11-17T17:15:00.000Z';
+  providerUnavailable=true;
+  assert.equal((await cycle()).eodState,'CLOSE_EVIDENCE_UNAVAILABLE');
+  assert.equal((await store.read()).etag,planned.etag);
+  providerUnavailable=false;
+  assert.equal(validateOneGlobalMilanCloseContext({context:rightsContext,key:instrument.exchangeMic+':'+instrument.ticker,
+    sessionDate:tuesday,nowIso}).sources.length,2);
+  const fill=await cycle();
+  assert.equal(fill.state,'VIRTUAL_FILLS_COMMITTED_PRIVATE',JSON.stringify(fill));
+  assert.equal(fill.newFills,1);
+  assert.equal(fill.certificationCredit,0);
+  assert.equal(fill.liveTradingAllowed,false);
+  const result=await store.read();
+  const [event]=result.record.ledger.events;
+  assert.equal(event.unitPrice,10);
+  assert.equal(event.marketEvidenceMode,'DELAYED_EOD_NEXT_SESSION');
+  assert.equal(event.sessionDate,tuesday);
+  assert.equal(event.executedAt,nowIso);
+  assert.equal(event.intentId,planned.record.eodPlan.intents[0].id);
+  assert(event.notionalEuro<=250);
+  assert.equal(result.record.ledger.initialCapitalEuro,5000);
+  assert.equal(result.record.receiptDigests.length,1);
+  assert.equal((await cycle()).newFills,0,'A retry cannot append a duplicate fill');
+  assert.equal((await evidenceStorage.read()).body,campaignBefore,'The separate legacy EOD ledger is unchanged');
+}
 
 console.log('PASS EU delayed EOD: strict bounded ZIP/CSV, MTAA closing auction, independent CEUX pre-close trade, exact semantics, official API discovery, corruption/ambiguity/venue/condition rejection. SYNTHETIC fixtures only; no FILL claimed.');
