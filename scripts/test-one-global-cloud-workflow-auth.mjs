@@ -69,10 +69,13 @@ const cycleClaims={...claims,aud:STRATEGY_CYCLE_AUDIENCE,workflow_ref:claims.wor
   workflow_sha:claims.sha,runner_environment:'github-hosted',run_attempt:'1'};
 const cycleCheck=(c=cycleClaims,deploymentCommit='b'.repeat(40))=>cycleAuth({token:jwt(c),nowMs,fetcher,deploymentCommit});
 assert.deepEqual(await cycleCheck(),{authorized:true,deploymentCommitFromRuntime:'b'.repeat(40),sourceCommit:claims.sha});
+// The exact protected workflow gates the upstream identity and freshness.
+assert.deepEqual(await cycleCheck({...cycleClaims,event_name:'workflow_run'}),
+  {authorized:true,deploymentCommitFromRuntime:'b'.repeat(40),sourceCommit:claims.sha});
 assert.deepEqual(await cycleCheck({...cycleClaims,event_name:'workflow_dispatch',actor:'romitoorazio',actor_id:'255534957'}),
   {authorized:true,deploymentCommitFromRuntime:'b'.repeat(40),sourceCommit:claims.sha});
 for(const delta of [{run_attempt:'2'},{aud:SIGNAL_CYCLE_AUDIENCE},{workflow_ref:claims.workflow_ref},{runner_environment:'self-hosted'},
-  {workflow_sha:'b'.repeat(40)},{event_name:'workflow_run'},{event_name:'workflow_dispatch',actor:'other',actor_id:'1'}]){
+  {workflow_sha:'b'.repeat(40)},{event_name:'push'},{event_name:'workflow_dispatch',actor:'other',actor_id:'1'}]){
   const before=calls;await assert.rejects(cycleCheck({...cycleClaims,...delta}),/AUTH_DENIED/);assert.equal(calls,before);
 }
 await assert.rejects(cycleCheck(cycleClaims,'bad'),/AUTH_DENIED/);
