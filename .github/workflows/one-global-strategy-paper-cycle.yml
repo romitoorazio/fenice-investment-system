@@ -48,7 +48,7 @@ jobs:
         github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.head_branch == 'main' &&
         github.event.workflow_run.head_repository.full_name == github.repository &&
-        github.event.workflow_run.head_sha == github.sha &&
+        github.event.workflow_run.workflow_id == 406966348 &&
         github.event.workflow_run.run_attempt == 1))
     permissions:
       contents: read
@@ -60,6 +60,8 @@ jobs:
       group: one-global-strategy-paper-scheduled-cycle
       cancel-in-progress: false
     steps:
+      # Execute only the current protected workflow's own source SHA.
+      # An upstream run is a wake-up signal, never a source of code or data.
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.sha }}

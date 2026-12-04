@@ -33,25 +33,30 @@ console.log('PASS fixed scheduled invoker scope, allowlist, bounded report and e
 // Synthetic event fixtures only. No live dispatch or market evidence.
 const repo={id:1298430952,full_name:'romitoorazio/fenice-investment-system'};
 const sourceCommit='a'.repeat(40);
-const event={action:'completed',repository:repo,workflow_run:{
-  name:'Fenice World Market Collection',path:'.github/workflows/world-market-collection.yml',
+const event={action:'completed',repository:repo,
+  workflow:{id:406966348,path:'.github/workflows/world-market-collection.yml'},workflow_run:{
+  name:'Fenice World Market Collection',workflow_id:406966348,
   event:'schedule',status:'completed',conclusion:'success',head_branch:'main',
   head_repository:repo,head_sha:sourceCommit,run_attempt:1,created_at:'2026-12-04T17:23:00Z'}};
 const preflight={event,sourceCommit,runAttempt:'1',nowIso:'2026-12-04T17:30:00.000Z',directRuns:[]};
 assert.equal(assessStrategyScheduleRecovery(preflight).allowed,true);
 for(const delta of [{event:'push'},{event:'workflow_dispatch'},{event:'workflow_run'},{run_attempt:2},
-  {conclusion:'failure'},{head_branch:'feature'},{head_sha:'b'.repeat(40)},
-  {name:'other'},{path:'.github/workflows/ci.yml'},{head_repository:{...repo,id:1}},
+  {conclusion:'failure'},{head_branch:'feature'},{head_sha:'not-a-sha'},
+  {name:'other'},{workflow_id:1},{head_repository:{...repo,id:1}},
   {created_at:'2026-12-04T16:00:00Z'},{created_at:'2026-12-04T17:31:00Z'}]){
   assert.equal(assessStrategyScheduleRecovery({...preflight,event:{...event,workflow_run:{...event.workflow_run,...delta}}}).allowed,false);
 }
-for(const delta of [{runAttempt:'2'},{sourceCommit:'b'.repeat(40)},{nowIso:'invalid'},
-  {event:{...event,action:'requested'}},{event:{...event,repository:{...repo,id:2}}}]){
+for(const delta of [{runAttempt:'2'},{sourceCommit:'bad'},{nowIso:'invalid'},
+  {event:{...event,action:'requested'}},{event:{...event,repository:{...repo,id:2}}},
+  {event:{...event,workflow:undefined}},{event:{...event,workflow:{...event.workflow,id:1}}},
+  {event:{...event,workflow:{...event.workflow,path:'.github/workflows/ci.yml'}}}]){
   assert.equal(assessStrategyScheduleRecovery({...preflight,...delta}).allowed,false);
 }
 for(const nowIso of ['2026-12-05T17:30:00.000Z','2026-12-04T13:16:00.000Z','2026-12-04T21:48:00.000Z']){
   assert.equal(assessStrategyScheduleRecovery({...preflight,nowIso,event:{...event,workflow_run:{...event.workflow_run,created_at:nowIso}}}).allowed,false);
 }
+// Main can advance while collection runs: keep current checkout, not upstream code.
+assert.equal(assessStrategyScheduleRecovery({...preflight,sourceCommit:'b'.repeat(40)}).allowed,true);
 const recentDirect={event:'schedule',head_branch:'main',head_sha:sourceCommit,created_at:'2026-12-04T17:17:00Z',conclusion:'failure'};
 assert.equal(assessStrategyScheduleRecovery({...preflight,directRuns:[recentDirect]}).reason,
   'STRATEGY_RECOVERY_DIRECT_CRON_ALREADY_DELIVERED');

@@ -2,8 +2,10 @@
 import {STRATEGY_CYCLE_AUDIENCE} from '../lib/trading/one-global-cloud-workflow-auth.mjs';
 import {pathToFileURL} from 'node:url';
 /** Orchestration only: no market evidence, authority or execution decision.
- * The upstream is a fresh first-attempt scheduled run on the SAME protected
- * source commit. Never use artifacts or executable code from upstream.
+ * The upstream is a fresh first-attempt scheduled run from the exact trusted
+ * workflow. Its SHA can differ as main advances: it is only a wake-up signal.
+ * Never use artifacts or executable code from upstream; the current workflow
+ * checkout and OIDC source SHA remain independently bound.
  */
 export function assessStrategyScheduleRecovery({event,nowIso,sourceCommit,runAttempt,directRuns}={}){
   const reject=reason=>({allowed:false,reason});
@@ -12,10 +14,12 @@ export function assessStrategyScheduleRecovery({event,nowIso,sourceCommit,runAtt
   if(runAttempt!=='1'||!u||event.action!=='completed'||
     event.repository?.id!==id||event.repository?.full_name!==repo||
     u.head_repository?.id!==id||u.head_repository?.full_name!==repo||
-    u.name!=='Fenice World Market Collection'||u.path!=='.github/workflows/world-market-collection.yml'||
+    u.name!=='Fenice World Market Collection'||u.workflow_id!==406966348||
+    event.workflow?.id!==406966348||event.workflow?.path!=='.github/workflows/world-market-collection.yml'||
     u.event!=='schedule'||u.status!=='completed'||u.conclusion!=='success'||
     u.head_branch!=='main'||u.run_attempt!==1||
-    typeof sourceCommit!=='string'||!/^[a-f0-9]{40}$/.test(sourceCommit)||u.head_sha!==sourceCommit)
+    typeof sourceCommit!=='string'||!/^[a-f0-9]{40}$/.test(sourceCommit)||
+    typeof u.head_sha!=='string'||!/^[a-f0-9]{40}$/.test(u.head_sha))
     return reject('STRATEGY_RECOVERY_UNTRUSTED_ORIGIN');
   const now=Date.parse(nowIso),created=Date.parse(u.created_at);
   if(!Number.isFinite(now)||!Number.isFinite(created)||new Date(now).toISOString()!==nowIso||
