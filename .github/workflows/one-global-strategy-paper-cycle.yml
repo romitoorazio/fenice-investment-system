@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '17,47 13-21 * * 1-5'
   workflow_dispatch:
+  # Reuse an existing scheduled producer; never consume its artifacts.
+  workflow_run:
+    workflows: ['Fenice World Market Collection']
+    types: [completed]
+    branches: [main]
   pull_request:
     paths:
       - '.github/workflows/one-global-strategy-paper-cycle.yml'
@@ -34,16 +39,29 @@ jobs:
     if: >-
       github.repository == 'romitoorazio/fenice-investment-system' &&
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.actor == 'romitoorazio'))
+      github.run_attempt == '1' &&
+      (github.event_name == 'schedule' ||
+       (github.event_name == 'workflow_dispatch' && github.actor == 'romitoorazio') ||
+       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.name == 'Fenice World Market Collection' &&
+        github.event.workflow_run.event == 'schedule' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.workflow_id == 406966348 &&
+        github.event.workflow_run.run_attempt == 1))
     permissions:
       contents: read
       id-token: write
+      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency:
       group: one-global-strategy-paper-scheduled-cycle
       cancel-in-progress: false
     steps:
+      # Execute only the current protected workflow's own source SHA.
+      # An upstream run is a wake-up signal, never a source of code or data.
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.sha }}
@@ -51,4 +69,28 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
+      - name: Validate bounded scheduled recovery from exact trusted producer
+        id: recovery
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Only sanitized scheduling metadata from the fixed workflow API.
+          # Fail closed if delivery history is unavailable.
+          gh api '/repos/romitoorazio/fenice-investment-system/actions/workflows/one-global-strategy-paper-cycle.yml/runs?event=schedule&branch=main&per_page=20' > "$RUNNER_TEMP/strategy-schedule-history.json"
+          node --input-type=module <<'NODE'
+          import { readFileSync, appendFileSync } from 'node:fs';
+          import { assessStrategyScheduleRecovery } from './scripts/invoke-one-global-strategy-cycle.mjs';
+          const result = assessStrategyScheduleRecovery({
+            event: JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')),
+            nowIso: new Date().toISOString(),
+            sourceCommit: process.env.GITHUB_SHA,
+            runAttempt: process.env.GITHUB_RUN_ATTEMPT,
+            directRuns: JSON.parse(readFileSync(process.env.RUNNER_TEMP + '/strategy-schedule-history.json', 'utf8')).workflow_runs
+          });
+          appendFileSync(process.env.GITHUB_OUTPUT, 'allowed=' + result.allowed + '\n');
+          console.log(result.reason);
+          NODE
       - run: node scripts/invoke-one-global-strategy-cycle.mjs
+        if: github.event_name != 'workflow_run' || steps.recovery.outputs.allowed == 'true'
