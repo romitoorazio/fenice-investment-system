@@ -53,6 +53,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency:
@@ -69,7 +70,13 @@ jobs:
       - name: Validate bounded scheduled recovery from exact trusted producer
         id: recovery
         if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          # Only sanitized scheduling metadata from the fixed workflow API.
+          # Fail closed if delivery history is unavailable.
+          gh api '/repos/romitoorazio/fenice-investment-system/actions/workflows/one-global-strategy-paper-cycle.yml/runs?event=schedule&branch=main&per_page=20' > "$RUNNER_TEMP/strategy-schedule-history.json"
           node --input-type=module <<'NODE'
           import { readFileSync, appendFileSync } from 'node:fs';
           import { assessStrategyScheduleRecovery } from './scripts/invoke-one-global-strategy-cycle.mjs';
@@ -77,7 +84,8 @@ jobs:
             event: JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')),
             nowIso: new Date().toISOString(),
             sourceCommit: process.env.GITHUB_SHA,
-            runAttempt: process.env.GITHUB_RUN_ATTEMPT
+            runAttempt: process.env.GITHUB_RUN_ATTEMPT,
+            directRuns: JSON.parse(readFileSync(process.env.RUNNER_TEMP + '/strategy-schedule-history.json', 'utf8')).workflow_runs
           });
           appendFileSync(process.env.GITHUB_OUTPUT, 'allowed=' + result.allowed + '\n');
           console.log(result.reason);

@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
  * The upstream is a fresh first-attempt scheduled run on the SAME protected
  * source commit. Never use artifacts or executable code from upstream.
  */
-export function assessStrategyScheduleRecovery({event,nowIso,sourceCommit,runAttempt}={}){
+export function assessStrategyScheduleRecovery({event,nowIso,sourceCommit,runAttempt,directRuns}={}){
   const reject=reason=>({allowed:false,reason});
   const u=event?.workflow_run;
   const repo='romitoorazio/fenice-investment-system', id=1298430952;
@@ -24,6 +24,15 @@ export function assessStrategyScheduleRecovery({event,nowIso,sourceCommit,runAtt
   const d=new Date(now),minutes=d.getUTCHours()*60+d.getUTCMinutes();
   if(d.getUTCDay()<1||d.getUTCDay()>5||minutes<13*60+17||minutes>21*60+47)
     return reject('STRATEGY_RECOVERY_OUTSIDE_EXISTING_UTC_WINDOW');
+  if(!Array.isArray(directRuns)||directRuns.length>20||directRuns.some(run=>
+    !run||run.event!=='schedule'||run.head_branch!=='main'||
+    !Number.isFinite(Date.parse(run.created_at))))
+    return reject('STRATEGY_RECOVERY_DIRECT_HISTORY_UNAVAILABLE');
+  // A delivered cron is not a missing cron, even if its job fails a market or
+  // registry gate. Do not retry those failures through this delivery fallback.
+  if(directRuns.some(run=>run.head_sha===sourceCommit&&
+    Date.parse(run.created_at)<=now&&now-Date.parse(run.created_at)<=35*60*1000))
+    return reject('STRATEGY_RECOVERY_DIRECT_CRON_ALREADY_DELIVERED');
   return {allowed:true,reason:'STRATEGY_RECOVERY_TRUSTED_SCHEDULED_UPSTREAM'};
 }
 async function boundedJson(response,limit){

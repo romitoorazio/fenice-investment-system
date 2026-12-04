@@ -37,7 +37,7 @@ const event={action:'completed',repository:repo,workflow_run:{
   name:'Fenice World Market Collection',path:'.github/workflows/world-market-collection.yml',
   event:'schedule',status:'completed',conclusion:'success',head_branch:'main',
   head_repository:repo,head_sha:sourceCommit,run_attempt:1,created_at:'2026-12-04T17:23:00Z'}};
-const preflight={event,sourceCommit,runAttempt:'1',nowIso:'2026-12-04T17:30:00.000Z'};
+const preflight={event,sourceCommit,runAttempt:'1',nowIso:'2026-12-04T17:30:00.000Z',directRuns:[]};
 assert.equal(assessStrategyScheduleRecovery(preflight).allowed,true);
 for(const delta of [{event:'push'},{event:'workflow_dispatch'},{event:'workflow_run'},{run_attempt:2},
   {conclusion:'failure'},{head_branch:'feature'},{head_sha:'b'.repeat(40)},
@@ -52,4 +52,10 @@ for(const delta of [{runAttempt:'2'},{sourceCommit:'b'.repeat(40)},{nowIso:'inva
 for(const nowIso of ['2026-12-05T17:30:00.000Z','2026-12-04T13:16:00.000Z','2026-12-04T21:48:00.000Z']){
   assert.equal(assessStrategyScheduleRecovery({...preflight,nowIso,event:{...event,workflow_run:{...event.workflow_run,created_at:nowIso}}}).allowed,false);
 }
-console.log('PASS bounded scheduled recovery: exact repo, workflow, SHA, event, first attempt and UTC window.');
+const recentDirect={event:'schedule',head_branch:'main',head_sha:sourceCommit,created_at:'2026-12-04T17:17:00Z',conclusion:'failure'};
+assert.equal(assessStrategyScheduleRecovery({...preflight,directRuns:[recentDirect]}).reason,
+  'STRATEGY_RECOVERY_DIRECT_CRON_ALREADY_DELIVERED');
+assert.equal(assessStrategyScheduleRecovery({...preflight,directRuns:[{...recentDirect,created_at:'2026-12-04T16:47:00Z'}]}).allowed,true);
+assert.equal(assessStrategyScheduleRecovery({...preflight,directRuns:undefined}).allowed,false);
+assert.equal(assessStrategyScheduleRecovery({...preflight,directRuns:[{...recentDirect,event:'push'}]}).allowed,false);
+console.log('PASS bounded scheduled recovery: exact repo, workflow, SHA, event, first attempt, UTC window and direct delivery guard.');
