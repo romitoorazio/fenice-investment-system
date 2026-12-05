@@ -160,8 +160,8 @@ export default function MissionControl({ initialData,initialWorldEvidence }: {
   const execution = readiness?.executionReadiness;
 
   return (
-    <main className="fenice-command min-h-screen px-4 pb-36 pt-6 text-white sm:px-8">
-      <div className="mx-auto max-w-7xl space-y-6">
+    <main className="fenice-command min-h-screen px-3 pb-36 pt-4 text-white sm:px-6 lg:pb-10 lg:pt-6">
+      <div className="mx-auto max-w-[1600px] space-y-6">
         {error ? (
           <div className="rounded-xl border border-amber-300/20 bg-amber-300/10 px-4 py-3 text-xs text-amber-100">
             I dati visibili sono l’ultima versione disponibile. Aggiornamento in tempo reale temporaneamente non riuscito.
@@ -202,7 +202,7 @@ export default function MissionControl({ initialData,initialWorldEvidence }: {
           <p className="mt-4 text-xs text-slate-400">Snapshot missione: {new Date(data.generatedAt).toLocaleString("it-IT", {timeZone:"Europe/Rome"})} · ora italiana</p>
         </header>
 
-        <section aria-label="Accessi operativi" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <section aria-label="Accessi operativi" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[
             {href:"/recupero-paper",title:"PAPER privato",detail:"Registro R2 e contabilità economica"},
             {href:"/paper-mondo",title:"PAPER mondiale",detail:"Evidenze e sessioni per mercato"},
