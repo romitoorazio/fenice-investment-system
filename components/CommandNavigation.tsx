@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 const groups = [
@@ -10,6 +11,7 @@ const groups = [
     { href: "/opportunita-mondo", label: "Opportunità mondo", icon: "↗" },
     { href: "/recupero-paper", label: "PAPER privato", icon: "▤" },
     { href: "/paper-mondo", label: "PAPER mondo", icon: "◉" },
+    { href: "/analytics", label: "Analytics", icon: "▥" },
     { href: "/performance", label: "Risultati", icon: "▥" },
     { href: "/portfolio", label: "Portafoglio", icon: "▦" },
     { href: "/decisioni", label: "Compra / Vendi", icon: "⇄" },
@@ -34,15 +36,16 @@ const mobile = [
   { href: "/", label: "Home", icon: "⌂" },
   { href: "/radar", label: "Radar", icon: "◎" },
   { href: "/recupero-paper", label: "PAPER", icon: "▤" },
-  { href: "/performance", label: "Risultati", icon: "▥" },
+  { href: "/analytics", label: "Analytics", icon: "▥" },
 ];
 
 function MenuGroups({ close }: { close?: () => void }) {
+  const pathname = usePathname();
   return groups.map(group => (
     <section key={group.title} className="fenice-nav-group">
       <h2>{group.title}</h2>
       {group.links.map(item => (
-        <Link key={item.href} href={item.href} onClick={close} aria-current={item.href === "/" ? "page" : undefined} className="fenice-nav-item">
+        <Link key={item.href} href={item.href} onClick={close} aria-current={item.href === pathname ? "page" : undefined} className="fenice-nav-item">
           <span aria-hidden="true" className="fenice-nav-icon">{item.icon}</span>
           <span>{item.label}</span>
         </Link>
@@ -52,6 +55,7 @@ function MenuGroups({ close }: { close?: () => void }) {
 }
 
 export default function CommandNavigation() {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -90,7 +94,7 @@ export default function CommandNavigation() {
       </aside>
       <nav className="fenice-mobile-nav fenice-command-nav" aria-label="Navigazione principale mobile">
         {mobile.map(item => (
-          <Link key={item.href} href={item.href} aria-current={item.href === "/" ? "page" : undefined} className="fenice-mobile-item">
+          <Link key={item.href} href={item.href} aria-current={item.href === pathname ? "page" : undefined} className="fenice-mobile-item">
             <span aria-hidden="true">{item.icon}</span><span>{item.label}</span>
           </Link>
         ))}
