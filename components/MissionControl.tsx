@@ -175,6 +175,7 @@ export default function MissionControl({ initialData,initialWorldEvidence }: {
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-amber-200">One Global · Class 1</p>
                 <h1 className="fenice-wordmark mt-1 text-3xl font-black tracking-[0.12em] sm:text-5xl">FENICE</h1>
+                <p className="mt-1 text-xs font-medium tracking-wide text-amber-200/90">Ideato da Orazio Romito</p>
                 <p className="mt-1 text-sm text-slate-300">Centro operativo · Preparazione investimento</p>
               </div>
             </div>
