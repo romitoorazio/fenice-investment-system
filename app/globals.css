@@ -68,3 +68,52 @@ button {
 ::-webkit-scrollbar-thumb:hover {
   background: #475569;
 }
+
+/* Isolated command-center presentation. No runtime or trading overrides. */
+.fenice-command {
+  background: radial-gradient(ellipse at 50% 0%, #23221f 0%, transparent 42rem), #080d15;
+}
+.fenice-command-hero {
+  border: 1px solid #80673e;
+  background: linear-gradient(125deg,#181c25,#101722 65%,#211e18);
+  box-shadow: 0 20px 70px #0005;
+}
+.fenice-wordmark { color: #e7c68b; }
+.fenice-command-metric, .fenice-command-link {
+  min-width: 0;
+  border: 1px solid #37404d;
+  background: #101722;
+}
+.fenice-command-metric { border-radius: 1rem; padding: 1rem; }
+.fenice-command-link { transition: border-color .15s, background-color .15s; }
+.fenice-command-link:hover { border-color: #b79a65; background: #19212c; }
+.fenice-command-nav { border: 1px solid #6f5c3e; background: #101722f5; }
+.fenice-command a:focus-visible, .fenice-command-nav a:focus-visible { outline: 2px solid #e7c68b; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .fenice-command-link { transition: none; } }
+
+/* Homepage navigation: desktop workspace and touch-first mobile dock. */
+.fenice-command-shell { min-width: 0; background: #080d15; }
+.fenice-command-shell > main { min-width: 0; overflow-wrap: anywhere; }
+.fenice-desktop-sidebar { display: none; }
+.fenice-nav-group { padding: .65rem 0; }
+.fenice-nav-group h2 { margin: 0 .75rem .4rem; font-size: .68rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #a4afbf; }
+.fenice-nav-item { display: flex; align-items: center; gap: .65rem; min-height: 44px; padding: .45rem .7rem; border-radius: .65rem; font-size: .85rem; color: #d3dae5; text-decoration: none; }
+.fenice-nav-item:hover, .fenice-nav-item[aria-current="page"] { color: #f0d39d; background: #28251f; }
+.fenice-nav-icon { width: 1.15rem; flex-shrink: 0; text-align: center; color: #d8b576; font-size: 1.1rem; }
+.fenice-mobile-nav { position: fixed; bottom: max(.5rem, env(safe-area-inset-bottom)); left: .5rem; right: .5rem; z-index: 50; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); padding: .3rem; border-radius: 1rem; box-shadow: 0 8px 36px #000b; backdrop-filter: blur(12px); }
+.fenice-mobile-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; min-width: 0; min-height: 52px; border-radius: .65rem; font-size: clamp(.65rem,2.7vw,.8rem); font-weight: 700; color: #d6deea; background: transparent; text-decoration: none; }
+.fenice-mobile-item > span:first-child { font-size: 1.25rem; line-height: 1.2; color: #e7c68b; }
+.fenice-mobile-item[aria-current="page"], .fenice-mobile-item[aria-expanded="true"] { background: #30291e; color: #ffe0a6; }
+.fenice-mobile-menu { position: absolute; bottom: calc(100% + .5rem); left: 0; right: 0; max-height: 65vh; max-height: 65dvh; overflow-y: auto; overscroll-behavior: contain; border-radius: 1rem; border: 1px solid #80673e; background: #101722; padding: .6rem; box-shadow: 0 12px 40px #0009; }
+.fenice-mobile-menu[hidden] { display: none; }
+.fenice-menu-heading { position: sticky; top: -.6rem; display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .65rem; color: #f0d39d; background: #101722; z-index: 1; }
+.fenice-menu-heading button { min-height: 44px; padding: .4rem .65rem; color: #d3dae5; }
+.fenice-command-shell :is(a,button):focus-visible { outline: 2px solid #e7c68b; outline-offset: 2px; }
+@media (min-width: 1024px) {
+  .fenice-command-shell { display: grid; grid-template-columns: 220px minmax(0,1fr); align-items: start; }
+  .fenice-mobile-nav { display: none; }
+  .fenice-desktop-sidebar { display: block; position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; padding: .9rem; background: #101722; border-right: 1px solid #51462f; }
+  .fenice-sidebar-brand { display: flex; flex-direction: column; gap: .2rem; padding: .85rem .65rem 1rem; border-bottom: 1px solid #51462f; text-decoration: none; }
+  .fenice-sidebar-brand span { font-size: 1.35rem; letter-spacing: .18em; font-weight: 800; color: #e7c68b; }
+  .fenice-sidebar-brand small { font-size: .65rem; letter-spacing: .08em; color: #c6cbd3; }
+}
