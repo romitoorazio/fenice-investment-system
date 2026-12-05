@@ -30,11 +30,13 @@ export default async function Home() {
     <>
       <MissionControl initialData={mission} initialWorldEvidence={worldEvidence} />
       <nav
-        className="fixed inset-x-3 z-50 mx-auto flex max-w-5xl items-center gap-1 overflow-x-auto rounded-2xl border border-white/10 bg-slate-900/95 p-2 shadow-2xl backdrop-blur sm:justify-around"
+        className="fenice-command-nav fixed inset-x-3 z-50 mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto rounded-2xl p-2 shadow-2xl backdrop-blur"
         style={{ bottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
         aria-label="Navigazione principale Fenice"
       >
-        <Link href="/" className="shrink-0 rounded-xl bg-amber-300 px-4 py-3 text-xs font-black text-slate-950">Oggi</Link>
+        <Link href="/" aria-current="page" className="shrink-0 rounded-xl bg-amber-300 px-4 py-3 text-xs font-black text-slate-950">Oggi</Link>
+        <Link href="/recupero-paper" className="shrink-0 rounded-xl px-3 py-3 text-xs font-black text-amber-200 transition hover:bg-white/5">PAPER privato</Link>
+        <Link href="/paper-mondo" className="shrink-0 rounded-xl px-3 py-3 text-xs font-bold text-slate-300 transition hover:bg-white/5">PAPER mondo</Link>
         <Link href="/decisioni" className="shrink-0 rounded-xl px-3 py-3 text-xs font-black text-lime-300 transition hover:bg-white/5">Compra / Vendi</Link>
         <Link href="/analista" className="shrink-0 rounded-xl px-3 py-3 text-xs font-black text-violet-200 transition hover:bg-white/5">IA Fenice</Link>
         <Link href="/proposte" className="shrink-0 rounded-xl px-3 py-3 text-xs font-black text-emerald-300 transition hover:bg-white/5">Sì / No</Link>

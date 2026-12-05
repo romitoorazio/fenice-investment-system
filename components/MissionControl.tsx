@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import type { MissionControl as MissionControlData, RankedAsset } from "@/lib/mission";
 import { executionReadinessCopy } from "@/lib/ui/execution-readiness-copy";
@@ -159,23 +160,61 @@ export default function MissionControl({ initialData,initialWorldEvidence }: {
   const execution = readiness?.executionReadiness;
 
   return (
-    <main className="min-h-screen bg-slate-950 px-4 pb-36 pt-6 text-white sm:px-8">
-      <div className="mx-auto max-w-5xl space-y-6">
+    <main className="fenice-command min-h-screen px-4 pb-36 pt-6 text-white sm:px-8">
+      <div className="mx-auto max-w-7xl space-y-6">
         {error ? (
           <div className="rounded-xl border border-amber-300/20 bg-amber-300/10 px-4 py-3 text-xs text-amber-100">
             I dati visibili sono l’ultima versione disponibile. Aggiornamento in tempo reale temporaneamente non riuscito.
           </div>
         ) : null}
 
-        <header className="flex items-center justify-between">
-          <div>
-            <p className="text-xs font-black uppercase tracking-[0.28em] text-amber-300">Fenice AI</p>
-            <h1 className="mt-1 text-2xl font-black">Preparazione investimento</h1>
+        <header className="fenice-command-hero rounded-3xl p-5 sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-5">
+            <div className="flex min-w-0 items-center gap-4">
+              <Image src="/icon.svg" width={64} height={64} alt="" className="shrink-0" />
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-amber-200">One Global · Class 1</p>
+                <h1 className="fenice-wordmark mt-1 text-3xl font-black tracking-[0.12em] sm:text-5xl">FENICE</h1>
+                <p className="mt-1 text-sm text-slate-300">Centro operativo · Preparazione investimento</p>
+              </div>
+            </div>
+            <Link href="/readiness" className="rounded-xl border border-white/15 bg-black/20 px-4 py-3 text-xs font-bold text-slate-200">
+              {readiness ? (liveLocked ? "Live bloccato" : "Live non verificato") : "Live non verificato"} · Controlli →
+            </Link>
           </div>
-          <Link href="/readiness" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-300">
-            Readiness
-          </Link>
+          <div className="mt-6 grid gap-3 sm:grid-cols-3">
+            <div className="fenice-command-metric">
+              <p className="text-xs text-slate-400">Qualità dati missione</p>
+              <p className="mt-2 text-2xl font-bold tabular-nums">{data.dataQuality}/100</p>
+              <p className="mt-1 text-xs text-slate-300">{freshnessLabel(data.freshnessStatus)}</p>
+            </div>
+            <div className="fenice-command-metric">
+              <p className="text-xs text-slate-400">Controlli critici PASS</p>
+              <p className="mt-2 text-2xl font-bold tabular-nums">{criticalSummary}</p>
+              <p className="mt-1 text-xs text-slate-300">{report ? "Da API readiness" : "Evidenza non disponibile"}</p>
+            </div>
+            <div className="fenice-command-metric">
+              <p className="text-xs text-slate-400">Quorum PAPER</p>
+              <p className="mt-2 text-sm font-bold">{execution ? executionLabel(execution.state) : "NON VERIFICATO"}</p>
+              <p className="mt-1 text-xs text-slate-300">{execution ? execution.state === "PASS" ? "Stato PASS del quorum, non autorizzazione live" : "Consulta i controlli" : "In attesa di evidenza"}</p>
+            </div>
+          </div>
+          <p className="mt-4 text-xs text-slate-400">Snapshot missione: {new Date(data.generatedAt).toLocaleString("it-IT", {timeZone:"Europe/Rome"})} · ora italiana</p>
         </header>
+
+        <section aria-label="Accessi operativi" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            {href:"/recupero-paper",title:"PAPER privato",detail:"Registro R2 e contabilità economica"},
+            {href:"/paper-mondo",title:"PAPER mondiale",detail:"Evidenze e sessioni per mercato"},
+            {href:"/performance",title:"Risultati",detail:"Performance e verifiche del capitale"},
+            {href:"/radar",title:"Radar globale",detail:"Candidati e ricerca di mercato"},
+          ].map(item=>(
+            <Link key={item.href} href={item.href} className="fenice-command-link group rounded-2xl p-5">
+              <span className="flex items-center justify-between gap-2 text-base font-bold text-amber-100">{item.title}<span aria-hidden="true" className="text-amber-300">↗</span></span>
+              <span className="mt-2 block text-sm leading-5 text-slate-400">{item.detail}</span>
+            </Link>
+          ))}
+        </section>
 
         {worldEvidence?<WorldEquityRadar evidence={worldEvidence}/>:null}
 
