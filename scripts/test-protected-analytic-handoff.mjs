@@ -15,8 +15,22 @@ test('analytic writers stage and retain research-only handoff before protected p
     const headers=[...s.matchAll(/^  [a-zA-Z][\w-]*:\s*$/gm)].map(m=>m.index).filter(i=>i>jobsStart);
     const start=headers.filter(i=>i<stage).at(-1);
     const end=headers.find(i=>i>stage)??s.length;
-    assert.ok(start!==undefined&&publish<end);
+    assert.ok(start!==undefined&&retain<end);
     const writer=s.slice(start,end);
+    if(kind==='europe-universe'){
+      assert.ok(publish>=end);
+      assert.match(writer,/permissions:\s*\n\s+contents: read/);
+      assert.doesNotMatch(writer,/contents: write|pull-requests: write/);
+      assert.match(writer,/persist-credentials: false/);
+      const publisher=s.slice(end);
+      assert.match(publisher,/needs: refresh/);
+      assert.ok(publisher.includes("github.ref == 'refs/heads/main'"));
+      assert.ok(publisher.includes("ref: ${{ github.sha }}"));
+      assert.match(publisher,/actions\/download-artifact@v4/);
+      assert.match(publisher,/git apply --cached/);
+      assert.match(publisher,/git diff --cached --no-renames --name-only/);
+      assert.doesNotMatch(publisher,/TWELVE_DATA_API_KEY/);
+    }else assert.ok(publish<end);
     assert.ok(writer.includes("ref: ${{ github.sha }}"));
     assert.ok(writer.includes("github.ref == 'refs/heads/main'"));
   }
@@ -31,7 +45,8 @@ test('analytic writers stage and retain research-only handoff before protected p
   assert.match(s,/ANALYTIC_HANDOFF_STALE_BASE/);
   const pending=s.indexOf("FINANCIAL_HANDOFF_EXISTING_REVIEW_PENDING");
   assert.ok(pending>0&&pending<s.indexOf('git push origin "HEAD:refs/heads/$branch"'));
-  assert.ok(s.includes("gh api --paginate"));
-  assert.ok(s.includes("FINANCIAL_HANDOFF_PENDING_LOOKUP_FAILED"));
+  const lookup=s.match(/if ! pending_refs=\$\(gh api --paginate[^\n]*\); then\n\s*echo "::error::FINANCIAL_HANDOFF_PENDING_LOOKUP_FAILED"\n\s*exit 1\n\s*fi/);
+  assert.ok(lookup&&lookup.index<pending);
+  assert.match(s,/if grep -Eq[^\n]+<<< "\$pending_refs"; then\n\s*echo "::error::FINANCIAL_HANDOFF_EXISTING_REVIEW_PENDING:[^"\n]+"\n\s*exit 1\n\s*fi/);
   assert.match(read('.github/workflows/intelligence-quality.yml'),/protected-analytic-handoff.sh open quality/);
 });
