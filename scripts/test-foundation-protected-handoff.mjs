@@ -19,6 +19,9 @@ try{
   write(file,{...snap,value:2});write('data/paper-state.json',{protected:false});
   write('data/history/2026-12-03.json',snap);
   write('data/raw/2026-12-03/world-bank/FP.CPI.TOTL.ZG-'+'a'.repeat(64)+'.json',{raw:true});
+  const trending='data/raw/2026-12-03/coingecko-trending.json';
+  write(trending,{retainedForResearch:true});
+  assert.equal(allowedFoundationPath(trending),false);
   for(const p of ['data/paper-state.json','data/execution-market-prices.json','data/../secret.json','data/raw/2026-12-03/token.json','data/terminal-intelligence.json','data/history/../../secret.json'])assert.equal(allowedFoundationPath(p),false);
   write('data/unexpected.json',{bad:true});assert.throws(()=>stageFoundationHandoff(args),/PATH_SCOPE_INVALID/);fs.unlinkSync(path.join(root,'data/unexpected.json'));
   assert.throws(()=>stageFoundationHandoff({...args,env:{...env,GITHUB_SHA:'a'.repeat(40)}}),/CONTEXT_INVALID/);
@@ -27,6 +30,7 @@ try{
   assert.equal(m.files.find(x=>x.path===file).baseSha256,committedHash);
   assert.notEqual(m.files.find(x=>x.path===file).sha256,committedHash);
   assert.equal(m.files.find(x=>x.path.startsWith('data/history/')).baseSha256,null);
+  assert.ok(!m.files.some(x=>x.path===trending));
   assert.deepEqual(verifyFoundationHandoff(args),m.files.map(x=>x.path));
   write(file,{...snap,value:3});assert.throws(()=>verifyFoundationHandoff(args),/INTEGRITY_MISMATCH/);write(file,{...snap,value:2});
   // A safe extra archive snapshot cannot satisfy the gate if it is absent from the changed set.

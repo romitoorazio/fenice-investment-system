@@ -7,7 +7,7 @@
 type Status = "healthy" | "degraded" | "failed" | "unconfigured" | "unknown";
 type Source = {
   id?: unknown; name?: unknown; status?: unknown; checkedAt?: unknown;
-  detail?: unknown; latencyMs?: unknown; lastSuccessfulAt?: unknown;
+  detail?: unknown; error?: unknown; latencyMs?: unknown; lastSuccessfulAt?: unknown;
 };
 type Report = { generatedAt?: unknown; sources?: Source[] };
 type Candidate = {
@@ -50,13 +50,15 @@ export function reconcileSourceStatus(
         && checkedMs <= reportMs + CLOCK_TOLERANCE_MS;
       const fresh = validObservation && now - checkedMs! <= maxAgeMs
         && checkedMs! <= now;
+      const httpError = typeof raw?.error === "string" && /^HTTP [45]\d{2}$/.test(raw.error)
+        ? raw.error : null;
       const candidate: Candidate = {
         id,
         name: typeof raw?.name === "string" ? raw.name : id,
         status: fresh ? lastKnownStatus : "unknown",
         lastKnownStatus,
         checkedAt: validObservation ? new Date(checkedMs!).toISOString() : null,
-        detail: typeof raw?.detail === "string" ? raw.detail : null,
+        detail: typeof raw?.detail === "string" ? raw.detail : httpError,
         latencyMs: typeof raw?.latencyMs === "number" && Number.isFinite(raw.latencyMs)
           ? raw.latencyMs : null,
         lastSuccessfulAt: typeof raw?.lastSuccessfulAt === "string" ? raw.lastSuccessfulAt : null,

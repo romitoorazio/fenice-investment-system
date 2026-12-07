@@ -28,6 +28,10 @@ export type ResearchFinancials = {
   debtToEquity?: number;
   dilutedEps?: number;
   price?: number;
+  priceCurrency?: string;
+  priceSource?: string;
+  priceObservedAt?: string;
+  fiscalPeriodEnd?: string;
   priceToEarnings?: number;
   cashRunwayYears?: number;
 };

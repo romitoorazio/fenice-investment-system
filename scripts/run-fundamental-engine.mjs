@@ -8,6 +8,7 @@ const reportPath = path.join(root, 'data', 'fundamental-research.json');
 const snapshotPath = path.join(root, 'data', 'latest-snapshot.json');
 const historyDir = path.join(root, 'data', 'history');
 const now = new Date();
+const MARKET_SNAPSHOT_FRESHNESS_MS = 36 * 60 * 60 * 1000;
 const secUserAgent = process.env.SEC_USER_AGENT || 'FeniceInvestmentSystem/3.2 romitoorazio@gmail.com';
 const annualForms = new Set(['10-K', '10-K/A', '20-F', '20-F/A', '40-F', '40-F/A']);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -122,9 +123,7 @@ function bestFact(facts, names) {
 }
 
 function metricForPeriod(fact, targetEnd) {
-  const series = annualSeries(fact);
-  if (!targetEnd) return series[0];
-  return series.find((item) => item.end === targetEnd) || series.find((item) => String(item.end) < String(targetEnd));
+  return targetEnd ? annualSeries(fact).find((item) => item.end === targetEnd) : undefined;
 }
 
 const numericValue = (metric) => Number.isFinite(Number(metric?.val)) ? Number(metric.val) : undefined;
@@ -150,7 +149,7 @@ function debtValue(facts, targetEnd) {
   return Number.isFinite(total) ? total : Number.isFinite(noncurrent) ? noncurrent : current;
 }
 
-function financialsFrom(companyFacts, market, target, filing) {
+export function financialsFrom(companyFacts, market, target, filing) {
   const facts = companyFacts?.facts || {};
   const revenueFact = bestFact(facts, candidates.revenue);
   const revenueSeries = annualSeries(revenueFact);
@@ -187,11 +186,16 @@ function financialsFrom(companyFacts, market, target, filing) {
   const epsCurrency = epsMetric?.unit?.split('/')[0];
   const price = Number(market?.price);
   const priceCurrency = market?.currency;
-  const comparablePrice = Number.isFinite(price) && epsCurrency && priceCurrency === epsCurrency;
+  const quoteAge = typeof market?.observedAt === 'string' ? now.getTime() - Date.parse(market.observedAt) : NaN;
+  const quote = Number.isFinite(price) && price > 0 && /^[A-Z]{3}$/.test(priceCurrency ?? '')
+    && typeof market?.source === 'string' && market.source.trim()
+    && quoteAge >= 0 && quoteAge <= MARKET_SNAPSHOT_FRESHNESS_MS;
+  const comparablePrice = quote && epsCurrency && priceCurrency === epsCurrency;
 
   return {
     currency: reportingCurrency,
     fiscalYear: targetEnd ? new Date(targetEnd).getUTCFullYear() : undefined,
+    fiscalPeriodEnd: targetEnd,
     revenue,
     revenueGrowth3YPercent: cagr(revenueSeries),
     netIncome,
@@ -208,7 +212,7 @@ function financialsFrom(companyFacts, market, target, filing) {
     equity,
     debtToEquity: Number.isFinite(debt) && Number.isFinite(equity) && equity !== 0 ? round(debt / equity, 2) : undefined,
     dilutedEps,
-    price: Number.isFinite(price) ? price : undefined,
+    ...(quote ? { price, priceCurrency, priceSource: market.source, priceObservedAt: market.observedAt } : {}),
     priceToEarnings: comparablePrice && dilutedEps > 0 ? round(price / dilutedEps, 1) : undefined,
   };
 }
@@ -307,7 +311,7 @@ async function main() {
   const previous = await readJson(reportPath, { companies: [], version: 0 });
   const snapshot = await readJson(snapshotPath, { markets: [], providers: [], warnings: [] });
   const previousMap = new Map((previous.companies || []).map((company) => [company.ticker, company]));
-  const marketMap = new Map((snapshot.markets || []).map((market) => [String(market.symbol || '').toUpperCase(), { price: Number(market.price), currency: market.currency }]));
+  const marketMap = new Map((snapshot.markets || []).map((market) => [String(market.symbol || '').toUpperCase(), market]));
   const companies = [];
   const warnings = [];
   let liveSuccesses = 0;
@@ -327,6 +331,8 @@ async function main() {
         text.risks.push('La riconciliazione storica non sostituisce la verifica dei futuri filing o dei dati trimestrali.');
       }
       const absurdMargin = Math.abs(Number(financials.operatingMarginPercent)) > 150 || Math.abs(Number(financials.netMarginPercent)) > 150;
+      const separateFilingPeriod = financials.fiscalPeriodEnd && filing?.periodEnd
+        && financials.fiscalPeriodEnd !== filing.periodEnd;
       if (absurdMargin) {
         scores.overall = Math.min(scores.overall, 35);
         scores.quality = Math.min(scores.quality, 35);
@@ -345,7 +351,11 @@ async function main() {
         decision: absurdMargin ? 'DATI INSUFFICIENTI' : decision(scores),
         thesis: text.thesis,
         risks: text.risks,
-        warnings: [...(scores.dataCompleteness < 70 ? ['Punteggio ridotto per dati fondamentali incompleti.'] : []), ...(absurdMargin ? ['Controllo qualità fallito: margini non plausibili, punteggio bloccato.'] : [])],
+        warnings: [
+          ...(scores.dataCompleteness < 70 ? ['Punteggio ridotto per dati fondamentali incompleti.'] : []),
+          ...(absurdMargin ? ['Controllo qualità fallito: margini non plausibili, punteggio bloccato.'] : []),
+          ...(separateFilingPeriod ? [`Dati fondamentali riferiti al ${financials.fiscalPeriodEnd}. Il documento più recente riguarda il ${filing.periodEnd}.`] : []),
+        ],
       });
       liveSuccesses += 1;
     } catch (error) {
@@ -417,7 +427,9 @@ async function main() {
   console.log(`Fenice Fundamental Research: ${liveSuccesses}/${universe.length} live, validated ${covered}/${universe.length}, average ${averageScore}.`);
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}
