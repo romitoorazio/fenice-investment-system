@@ -9,7 +9,8 @@ const foreignMetrics = {facts:{ifrs:{
   Revenue:{units:{TWD:[{form:"20-F",start:"2024-01-01",end:"2024-12-31",val:100}]}},
   DilutedEarningsLossPerShare:{units:{"TWD/shares":[{form:"20-F",start:"2024-01-01",end:"2024-12-31",val:2}]}},
 }}};
-const listingQuote = {price:"340",currency:"USD",source:"Fixture chart",observedAt:"2026-10-14T20:00:00.000Z"};
+const listingQuote = {price:"340",currency:"USD",source:"Fixture chart",
+  observedAt:new Date(Date.now() - 60_000).toISOString()};
 const target = {ticker:"TSM",cik:1046179};
 const filing = {form:"20-F",periodEnd:"2025-12-31"};
 const foreign = financialsFrom(foreignMetrics, listingQuote, target, filing);
@@ -20,9 +21,16 @@ assert.equal(foreign.priceCurrency,"USD");
 assert.equal(foreign.priceSource,listingQuote.source);
 assert.equal(foreign.priceObservedAt,listingQuote.observedAt);
 assert.equal(foreign.priceToEarnings,undefined);
-for (const missing of [{source:undefined},{observedAt:undefined},{observedAt:"2099-12-01T00:00:00Z"}]) {
+for (const missing of [{source:undefined},{observedAt:undefined},{observedAt:"2099-12-01T00:00:00Z"},
+  {observedAt:new Date(Date.now() - 37 * 3600000).toISOString()}]) {
   assert.equal(financialsFrom(foreignMetrics,{...listingQuote,...missing},target,filing).price,undefined);
 }
+const mixedPeriods = structuredClone(foreignMetrics);
+mixedPeriods.facts.ifrs.Revenue.units.TWD.push({form:"20-F",start:"2025-01-01",end:"2025-12-31",val:120});
+const aligned = financialsFrom(mixedPeriods,{...listingQuote,currency:"TWD"},target,filing);
+assert.equal(aligned.fiscalPeriodEnd,"2025-12-31");
+assert.equal(aligned.dilutedEps,undefined);
+assert.equal(aligned.priceToEarnings,undefined);
 
 const asOf = new Date("2026-10-14T20:00:00.000Z");
 assert.equal(HISTORICAL_AUDITED_CASH_INVESTMENTS.length, 2);

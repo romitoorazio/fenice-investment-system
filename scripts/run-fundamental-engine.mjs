@@ -8,6 +8,7 @@ const reportPath = path.join(root, 'data', 'fundamental-research.json');
 const snapshotPath = path.join(root, 'data', 'latest-snapshot.json');
 const historyDir = path.join(root, 'data', 'history');
 const now = new Date();
+const MARKET_SNAPSHOT_FRESHNESS_MS = 36 * 60 * 60 * 1000;
 const secUserAgent = process.env.SEC_USER_AGENT || 'FeniceInvestmentSystem/3.2 romitoorazio@gmail.com';
 const annualForms = new Set(['10-K', '10-K/A', '20-F', '20-F/A', '40-F', '40-F/A']);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -122,9 +123,7 @@ function bestFact(facts, names) {
 }
 
 function metricForPeriod(fact, targetEnd) {
-  const series = annualSeries(fact);
-  if (!targetEnd) return series[0];
-  return series.find((item) => item.end === targetEnd) || series.find((item) => String(item.end) < String(targetEnd));
+  return targetEnd ? annualSeries(fact).find((item) => item.end === targetEnd) : undefined;
 }
 
 const numericValue = (metric) => Number.isFinite(Number(metric?.val)) ? Number(metric.val) : undefined;
@@ -187,9 +186,10 @@ export function financialsFrom(companyFacts, market, target, filing) {
   const epsCurrency = epsMetric?.unit?.split('/')[0];
   const price = Number(market?.price);
   const priceCurrency = market?.currency;
+  const quoteAge = typeof market?.observedAt === 'string' ? now.getTime() - Date.parse(market.observedAt) : NaN;
   const quote = Number.isFinite(price) && price > 0 && /^[A-Z]{3}$/.test(priceCurrency ?? '')
     && typeof market?.source === 'string' && market.source.trim()
-    && typeof market.observedAt === 'string' && Date.parse(market.observedAt) <= now.getTime();
+    && quoteAge >= 0 && quoteAge <= MARKET_SNAPSHOT_FRESHNESS_MS;
   const comparablePrice = quote && epsCurrency && priceCurrency === epsCurrency;
 
   return {
