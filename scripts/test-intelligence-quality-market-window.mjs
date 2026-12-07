@@ -88,7 +88,11 @@ assert.match(stageBlock,/baseSha256:hash\(prior\)/);
 assert.match(publishBlock,/hash\(prior\)!==x\.baseSha256/);
 assert.match(publishBlock,/publicationPaths\.includes\(x\.path\)\?!b\.equals\(indexed\):!prior\.equals\(indexed\)/);
 assert.match(publishBlock,/git push origin "HEAD:refs\/heads\/\$branch"/);
-assert.match(publishBlock,/QUALITY_HANDOFF_STALE_AFTER_PUSH[\s\S]*exit 1[\s\S]*QUALITY_HANDOFF_BRANCH[\s\S]*QUALITY_PROTECTED_PUBLICATION_PENDING/);
+assert.match(publishBlock,/QUALITY_HANDOFF_STALE_AFTER_PUSH[\s\S]*exit 1[\s\S]*QUALITY_HANDOFF_BRANCH[\s\S]*bash scripts\/protected-analytic-handoff\.sh open quality/);
+assert.doesNotMatch(publishBlock,/protected-analytic-handoff\.sh open quality\s*\|\|\s*true/);
+const helper=await readFile(path.join(root,'scripts/protected-analytic-handoff.sh'),'utf8');
+assert.match(helper,/ANALYTIC_HANDOFF_PR_NOT_CREATED[\s\S]*exit 1/);
+assert.match(helper,/ANALYTIC_PROTECTED_PUBLICATION_PENDING[^\n]*\nexit 1/);
 assert.ok(workflow.indexOf("Retain verified quality handoff before publication")<workflow.indexOf('git push origin "HEAD:refs/heads/$branch"'));
 console.log("PASS protected Quality diagnostic handoff; no direct main write or certification credit");
 
