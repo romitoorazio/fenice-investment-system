@@ -18,11 +18,13 @@ test('analytic writers stage and retain research-only handoff before protected p
     assert.ok(start!==undefined&&retain<end);
     const writer=s.slice(start,end);
     if(kind==='europe-universe'){
-      assert.ok(publish>=end);
+      const publisherEnd=headers.find(i=>i>end)??s.length;
+      assert.ok(publish>=end&&publish<publisherEnd);
       assert.match(writer,/permissions:\s*\n\s+contents: read/);
       assert.doesNotMatch(writer,/contents: write|pull-requests: write/);
       assert.match(writer,/persist-credentials: false/);
-      const publisher=s.slice(end);
+      const publisher=s.slice(end,publisherEnd);
+      assert.match(publisher,/^  publish:\s*$/m);
       assert.match(publisher,/needs: refresh/);
       assert.ok(publisher.includes("github.ref == 'refs/heads/main'"));
       assert.ok(publisher.includes("ref: ${{ github.sha }}"));
