@@ -86,7 +86,9 @@ assert(workflow.includes('- cron: "15 16 * * 1-5"'), "must retain a DST-independ
 assert.match(workflow, /id: schedule_guard[\s\S]*?continue-on-error: true[\s\S]*?run: node scripts\/verify-market-open-schedule\.mjs/, "workflow must audit schedule timeliness without skipping evidence upload");
 assert.match(workflow, /data\/paper-open-schedule-audit\.json/, "readiness artifact must retain scheduler audit evidence");
 assert.match(workflow, /workflow_run:\n\s+workflows: \["Fenice Foundation", "Fenice World Market Collection"\]/,
-  "workflow must be independently recoverable after Foundation completion");
+  "workflow must be independently recoverable after Foundation or World Market completion");
+assert.match(workflow, /workflow_run\.name == 'Fenice Foundation'[\s\S]*workflow_run\.workflow_id == 312466084[\s\S]*workflow\.id == 312466084[\s\S]*workflow\.path == '\.github\/workflows\/autonomy\.yml'/);
+assert.match(workflow, /workflow_run\.name == 'Fenice World Market Collection'[\s\S]*workflow_run\.event == 'schedule'[\s\S]*workflow_run\.workflow_id == 406966348[\s\S]*workflow\.id == 406966348[\s\S]*workflow\.path == '\.github\/workflows\/world-market-collection\.yml'[\s\S]*workflow_run\.run_attempt == 1/);
 assert.match(workflow, /github\.event\.workflow_run\.conclusion == 'success'[\s\S]*head_branch == 'main'[\s\S]*head_repository\.full_name == github\.repository/,
   "only a successful main-branch same-repository Foundation event may trigger a runner");
 assert.match(workflow, /UPSTREAM_NAME:.*workflow_run\.name[\s\S]*UPSTREAM_EVENT:.*workflow_run\.event[\s\S]*UPSTREAM_HEAD_REPOSITORY:/,

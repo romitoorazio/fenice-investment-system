@@ -61,7 +61,11 @@ test('world equity publishes only the aggregate through a separate scoped job',(
   assert.doesNotMatch(collect,/contents: write|pull-requests: write/);
   assert.match(collect,/stage world-equity[\s\S]*upload-artifact@v4/);
   assert.match(publish,/needs: collect[\s\S]*download-artifact@v4[\s\S]*restore world-equity[\s\S]*publish world-equity/);
-  assert.doesNotMatch(publish,/TWELVE_DATA_API_KEY|world-equity-research-references|push[^\n]*HEAD:main/);
+  assert.match(publish,/permissions:\s*\n\s+contents: write\s*\n\s+pull-requests: write/);
+  for (const phase of [collect,publish])
+    assert.ok(phase.includes('name: world-equity-handoff-${{ github.run_id }}-${{ github.run_attempt }}'));
+  assert.doesNotMatch(workflow,/git push[^\n]*HEAD:(?:refs\/heads\/)?main/);
+  assert.doesNotMatch(publish,/TWELVE_DATA_API_KEY|world-equity-research-references/);
   const shell=read('scripts/protected-analytic-handoff.sh');
   const restore=shell.slice(shell.indexOf('if [[ "$mode" == restore ]]'),shell.indexOf('if [[ "$mode" == publish ]]'));
   assert.match(restore,/sha256sum changes\.patch provenance[\s\S]*cmp "\$archive\/provenance"/);
@@ -69,13 +73,14 @@ test('world equity publishes only the aggregate through a separate scoped job',(
 });
 
 test('Foundation, Terminal and DCF request independent review after protected readback',()=>{
-  for (const [workflowName,kind] of [['autonomy','foundation'],['terminal','terminal'],['valuation','dcf']]) {
+  for (const [workflowName,kind,job] of [['autonomy','foundation','collect'],['terminal','terminal','terminal'],['valuation','dcf','valuation']]) {
     const workflow=read('.github/workflows/'+workflowName+'.yml');
     const retain=workflow.indexOf('upload-artifact@v4');
     const readback=workflow.lastIndexOf('test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)"');
     const request=workflow.indexOf('protected-analytic-handoff.sh request '+kind);
     const pending=workflow.indexOf(kind.toUpperCase()+'_PROTECTED_PUBLICATION_PENDING');
     assert.ok(retain>=0 && readback>retain && request>readback && pending>request);
-    assert.match(workflow,/pull-requests: write/);
+    const writer=workflow.slice(workflow.indexOf('\n  '+job+':\n'),pending);
+    assert.match(writer,/^    permissions:\n(?:^      [^\n]+\n)*?^      pull-requests: write$/m);
   }
 });

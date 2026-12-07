@@ -66,10 +66,15 @@ jobs:
        github.event.workflow_run.head_branch == 'main' &&
        github.event.workflow_run.head_repository.full_name == github.repository &&
        ((github.event.workflow_run.name == 'Fenice Foundation' &&
+         github.event.workflow_run.workflow_id == 312466084 &&
+         github.event.workflow.id == 312466084 &&
+         github.event.workflow.path == '.github/workflows/autonomy.yml' &&
          (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'push')) ||
         (github.event.workflow_run.name == 'Fenice World Market Collection' &&
          github.event.workflow_run.event == 'schedule' &&
          github.event.workflow_run.workflow_id == 406966348 &&
+         github.event.workflow.id == 406966348 &&
+         github.event.workflow.path == '.github/workflows/world-market-collection.yml' &&
          github.event.workflow_run.run_attempt == 1)))
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -116,6 +121,8 @@ jobs:
           UPSTREAM_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           UPSTREAM_HEAD_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
           UPSTREAM_WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          UPSTREAM_DESCRIPTOR_ID: ${{ github.event.workflow.id }}
+          UPSTREAM_WORKFLOW_PATH: ${{ github.event.workflow.path }}
           UPSTREAM_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           UPSTREAM_CREATED_AT: ${{ github.event.workflow_run.created_at }}
         run: node scripts/verify-market-open-schedule.mjs

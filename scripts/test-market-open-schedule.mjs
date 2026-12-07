@@ -38,6 +38,7 @@ const repo = "romitoorazio/fenice-investment-system";
 const upstream = {
   name: "Fenice Foundation", event: "schedule", conclusion: "success",
   headBranch: "main", headRepository: repo,
+  workflowId: "312466084", descriptorId: "312466084", path: ".github/workflows/autonomy.yml",
 };
 function recover(now, overrides = {}, event = "workflow_run") {
   return assessOpenReadinessSchedule({
@@ -64,23 +65,30 @@ assert.equal(recover("2026-10-19T14:00:00.000Z",{headBranch:"feature/testing"}).
 assert.equal(recover("2026-10-19T14:00:00.000Z",{headRepository:"other/repo"}).ok,false);
 assert.equal(recover("2026-10-19T14:00:00.000Z",{event:"push"}).ok,true,"trusted Foundation push may recover");
 assert.equal(recover("2026-10-19T14:00:00.000Z",{event:"pull_request"}).ok,false);
-const worldWake = { name: "Fenice World Market Collection", workflowId: "406966348",
-  runAttempt: "1", createdAt: "2026-12-07T15:51:14Z" };
-assert.equal(recover("2026-12-07T15:55:00.000Z", worldWake).samplingKind, "EARLY_SESSION_RECOVERY_ONLY");
-for (const invalid of [{ workflowId: "1" }, { runAttempt: "2" }, { event: "push" },
-  { createdAt: "2026-12-07T14:55:00Z" }, { createdAt: "2026-12-07T16:00:00Z" }]) {
-  assert.equal(recover("2026-12-07T15:55:00.000Z", { ...worldWake, ...invalid }).ok, false);
+for (const invalid of [{ workflowId: "1" }, { descriptorId: undefined }, { path: "other.yml" }]) {
+  assert.equal(recover("2026-10-19T14:00:00.000Z", invalid).ok, false);
 }
-assert.equal(recover("2026-12-07T13:55:00.000Z", { ...worldWake, createdAt: "2026-12-07T13:50:00Z" }).ok, false);
+const worldWake = { name: "Fenice World Market Collection", event: "schedule", conclusion: "success",
+  headBranch: "main", headRepository: repo, workflowId: "406966348", descriptorId: "406966348",
+  path: ".github/workflows/world-market-collection.yml", runAttempt: "1", createdAt: "2026-12-07T15:51:14Z" };
+const world = (now, changes = {}) => assessOpenReadinessSchedule({
+  eventName:"workflow_run", now, repository:repo, upstream:{...worldWake,...changes},
+});
+assert.equal(world("2026-12-07T15:55:00.000Z").samplingKind, "EARLY_SESSION_RECOVERY_ONLY");
+for (const invalid of [{ workflowId: "1" }, { descriptorId: undefined }, { path: "other.yml" },
+  { headRepository: "other/repo" }, { headBranch: "other" }, { conclusion: "skipped" },
+  { runAttempt: "2" }, { event: "push" }, { createdAt: "2026-12-07T14:55:00Z" },
+  { createdAt: "2026-12-07T16:00:00Z" }]) {
+  assert.equal(world("2026-12-07T15:55:00.000Z", invalid).ok, false);
+}
+assert.equal(world("2026-12-07T13:55:00.000Z", { createdAt: "2026-12-07T13:50:00Z" }).ok, false);
 
 console.log("Fenice US PAPER scheduled readiness delay regression: PASS.");
 
 
 // A real Foundation recovery on 19 November reached the gate at 09:44:10 ET.
 // The assessment stays refused until the runner actually observes 09:45.
-const input = { eventName: "workflow_run", repository: "o/r", upstream: {
-  name: "Fenice Foundation", event: "schedule", conclusion: "success", headBranch: "main", headRepository: "o/r",
-} };
+const input = { eventName: "workflow_run", repository: repo, upstream };
 const early = "2026-11-19T14:44:10.620Z";
 async function runRecovery(first, second, args = input) {
   const times = [new Date(first), new Date(second)];
