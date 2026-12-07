@@ -1,4 +1,5 @@
 import { parseAlphaVantageIpoCalendar } from "./alpha-vantage-ipo-calendar.mjs";
+import {admissibleQuote} from "./foundation-source-admission.mjs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -148,7 +149,10 @@ async function collectAlphaVantage() {
       const quote = data?.["Global Quote"];
       const price = number(quote?.["05. price"]);
       const changePercent = number(quote?.["10. change percent"]);
-      if (price === undefined) continue;
+      if (!admissibleQuote(price,changePercent,quote?.["07. latest trading day"])) {
+        warnings.push(`Quotazione ${symbol} esclusa: prezzo, variazione o data di osservazione non validi/freschi.`);
+        continue;
+      }
       markets.push({
         symbol,
         name,
@@ -157,8 +161,8 @@ async function collectAlphaVantage() {
         price,
         currency: "USD",
         changePercent,
-        score: clamp(55 + (changePercent ?? 0) * 4),
-        risk: clamp(50 + Math.abs(changePercent ?? 0) * 3),
+        score: clamp(55 + changePercent * 4),
+        risk: clamp(50 + Math.abs(changePercent) * 3),
         source: "Alpha Vantage",
         observedAt: quote?.["07. latest trading day"],
       });
@@ -196,23 +200,27 @@ async function collectCoinGecko() {
 
   try {
     const coins = await request("https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=30&page=1&sparkline=false&price_change_percentage=24h,7d", { headers });
+    let acceptedMarkets=0;
     for (const coin of Array.isArray(coins) ? coins : []) {
       const change = number(coin.price_change_percentage_24h);
+      const price = number(coin.current_price);
+      if(!admissibleQuote(price,change,coin.last_updated))continue;
+      acceptedMarkets++;
       markets.push({
         symbol: String(coin.symbol || "").toUpperCase(),
         name: coin.name,
         assetClass: "Criptovaluta",
         market: "Crypto globale",
-        price: number(coin.current_price),
+        price,
         currency: "USD",
         changePercent: change,
-        score: clamp(52 + (change ?? 0) * 2),
-        risk: clamp(68 + Math.abs(change ?? 0) * 1.5),
+        score: clamp(52 + change * 2),
+        risk: clamp(68 + Math.abs(change) * 1.5),
         source: "CoinGecko",
         observedAt: coin.last_updated,
       });
-    }
-    successes += 1;
+    if(acceptedMarkets)successes += 1;
+    else warnings.push("CoinGecko: nessuna quotazione con prezzo, variazione e osservazione ammissibili.");
   } catch (error) {
     warnings.push(`Mercato crypto non acquisito: ${error instanceof Error ? error.message : String(error)}`);
   }

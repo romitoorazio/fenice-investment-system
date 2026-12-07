@@ -1,0 +1,25 @@
+import assert from "node:assert/strict";
+import {currentQuote,admissibleQuote,templateTitle,recentNvdUrl,recentNvdRecords,safeStatus} from "./foundation-source-admission.mjs";
+function verify(){
+ const now=Date.parse("2026-12-07T18:35:00Z");
+ const cv=(id,published,vulnStatus="Analyzed")=>({cve:{id,published,vulnStatus}});
+ const url=recentNvdUrl("https://services.nvd.nist.gov/rest/json/cves/2.0?resultsPerPage=40",now);
+ return [
+   admissibleQuote(100,0,"2026-12-07",now),
+   !admissibleQuote(100,undefined,"2026-12-07",now),
+   !admissibleQuote(100,1,"2026-12-04",now),
+   !admissibleQuote(100,1,"2026-12-08",now),
+   !admissibleQuote(0,1,"2026-12-07",now),
+   currentQuote(new Date(now-36*3600000).toISOString(),now),
+   !currentQuote(new Date(now-36*3600000-1).toISOString(),now),
+   !currentQuote(undefined,now),
+   templateTitle("Formatting Instructions For Workshop on Neural Network Artifacts as a New Data Modality"),
+   !templateTitle("Neural network artifacts as a new data modality"),
+   url.includes(encodeURIComponent("2026-11-30T18:35:00.000Z")),
+   url.includes(encodeURIComponent("2026-12-07T18:35:00.000Z")),
+   JSON.stringify(recentNvdRecords([cv("CVE-1999-0001","1992-01-01T00:00:00"),cv("CVE-2026-1111","2026-12-01T00:00:00"),cv("CVE-2026-2222","2026-12-07T00:00:00"),cv("CVE-2026-3333","2026-12-08T00:00:00"),cv("CVE-2026-4444","2026-12-07T00:00:00","Rejected")],now).map(x=>x.cve.id))===JSON.stringify(["CVE-2026-2222","CVE-2026-1111"]),
+   !("text" in safeStatus({ok:true,status:200,text:"raw restricted response"}))
+ ];
+}
+verify().forEach((value,i)=>assert.equal(value,true,"Foundation source-admission case "+(i+1)));
+console.log("Foundation source admission regressions passed");

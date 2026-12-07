@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import {templateTitle} from "./foundation-source-admission.mjs";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -110,7 +111,7 @@ async function collectArxiv(snapshot, health) {
       const title = clean(entry.match(/<title>([\s\S]*?)<\/title>/)?.[1]);
       const published = clean(entry.match(/<published>(.*?)<\/published>/)?.[1]);
       const id = clean(entry.match(/<id>(.*?)<\/id>/)?.[1]);
-      if (!title) continue;
+      if (!title || templateTitle(title)) continue;
       addDiscovery(snapshot, { id: `arxiv-${index}-${published}`, name: title, category: "RESEARCH", signal: "Nuova ricerca scientifica o tecnologica; non costituisce validazione commerciale.", score: 58, risk: 70, date: published, source: "arXiv", url: id });
     }
     addProvider(snapshot, { id: "arxiv", name: "arXiv", state: entries.length ? "operativo" : "parziale", coverage: ["AI", "quantum", "robotica", "energia", "biotech"], detail: `${entries.length} pubblicazioni recenti lette.`, lastSuccessAt: new Date().toISOString() });

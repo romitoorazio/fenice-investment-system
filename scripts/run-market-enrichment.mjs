@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {currentQuote} from './foundation-source-admission.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const snapshotPath = path.join(root, 'data', 'latest-snapshot.json');
@@ -109,7 +110,8 @@ async function fetchYahooReading(instrument) {
     ? new Date(Number(meta.regularMarketTime) * 1000).toISOString()
     : result.timestamp?.length
       ? new Date(Number(result.timestamp.at(-1)) * 1000).toISOString()
-      : now.toISOString();
+      : undefined;
+  if(!currentQuote(observedAt))throw new Error("Osservazione di mercato assente, futura o non fresca");
   return {
     symbol,
     name,
@@ -155,7 +157,8 @@ function normalizeMarkets(markets) {
   const bySymbol = new Map();
   for (const raw of markets) {
     const symbol = String(raw.symbol || '').toUpperCase();
-    if (!symbol) continue;
+    if (!symbol || !currentQuote(raw.observedAt)) continue;
+    if(raw.assetClass === 'Criptovaluta' && !Number.isFinite(raw.changePercent))continue;
     let item = { ...raw, symbol };
     if (item.assetClass === 'Criptovaluta') item = scoreCrypto(item);
     else {
@@ -202,8 +205,7 @@ function recalculateQuality(snapshot) {
   const nonStableCrypto = snapshot.markets.filter(item => item.assetClass === 'Criptovaluta' && item.classification !== 'stablecoin').length;
   const macro = (snapshot.macro || []).length;
   const fresh = snapshot.markets.filter(item => {
-    const date = new Date(item.observedAt || 0).getTime();
-    return Number.isFinite(date) && Date.now() - date <= 36 * 60 * 60 * 1000;
+    return currentQuote(item.observedAt);
   }).length;
   const targetTraditional = Math.max(20, universe.length);
   const marketCoverage = clamp((traditional / targetTraditional) * 85 + (Math.min(nonStableCrypto, 12) / 12) * 15, 0, 100) / 100;

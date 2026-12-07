@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { selectRecentClinicalResearch } from "./clinical-research-discovery.mjs";
+import {templateTitle,recentNvdUrl,recentNvdRecords,safeStatus} from "./foundation-source-admission.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const catalogPath = path.join(root, "data", "internet-source-catalog.json");
@@ -78,7 +79,7 @@ function parseAtomEntries(xml) {
     const link = block.match(/<link[^>]+href="([^"]+)"/i)?.[1];
     entries.push({ title: read("title"), summary: read("summary"), published: read("published"), updated: read("updated"), url: link });
   }
-  return entries.filter((item) => item.title);
+  return entries.filter((item) => item.title && !templateTitle(item.title));
 }
 
 function normalizeJson(source, data) {
@@ -95,7 +96,7 @@ function normalizeJson(source, data) {
     }));
   }
   if (source.id === "nvd-cve") {
-    return (data.vulnerabilities || []).slice(0, 60).map(({ cve }) => ({
+    return recentNvdRecords(data.vulnerabilities).map(({ cve }) => ({
       id: `${source.id}-${cve?.id}`,
       title: cve?.id || "CVE",
       summary: cve?.descriptions?.find((item) => item.lang === "en")?.value,
@@ -173,14 +174,16 @@ async function enrichHackerNews(ids) {
 }
 
 async function collectSource(source) {
-  const fetched = await fetchWithRetry(source);
+  const endpoint=source.id==="nvd-cve"?recentNvdUrl(source.url):source.url;
+  const fetched = await fetchWithRetry({...source,url:endpoint});
   const base = {
     id: source.id,
     name: source.name,
     tier: source.tier,
     category: source.category,
     checkedAt: new Date().toISOString(),
-    ...fetched,
+    ...(source.id==="nvd-cve"||source.id==="coingecko-trending"?{endpoint}:{}),
+    ...safeStatus(fetched),
   };
   if (!fetched.ok) return { status: base, records: [] };
 
@@ -260,7 +263,7 @@ async function main() {
     provenance: {
       collectedAt: new Date().toISOString(),
       legalPublicSource: true,
-      rawArchive: true,
+      rawArchive: !item.id?.startsWith("coingecko-trending-"),
       requiresHumanVerification: true,
     },
   }));
