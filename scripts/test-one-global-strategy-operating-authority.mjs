@@ -25,6 +25,15 @@ for(const invalid of [{...args,checkedOutSha:'b'.repeat(40)},
  {...args,env:{...env,GITHUB_RUN_ATTEMPT:'2'}},{...args,env:{...env,GITHUB_ACTOR:'other'}},
  {...args,event:{...event,issue:{number:585,pull_request:{}}}},
  {...args,nowIso:'2026-12-05T00:00:00.000Z'}])assert.throws(()=>operatingAuthorityFromOwnerEvent(invalid));
+// Reconfirming a later deployment cannot extend the original campaign.
+const laterApproved='2026-12-07T17:14:00.000Z',laterNow='2026-12-07T17:15:00.000Z';
+const capped=operatingAuthorityFromWitness({reviewedCommit:sha,issueCommentId:125,approvedAt:laterApproved,nowIso:laterNow});
+assert.equal(capped.expiresAt,'2027-01-03T21:22:50.000Z');
+const cappedRecord=buildOperatingAuthorityRecord({authority:capped,reviewedCommit:sha,recordedAt:laterNow});
+assert.equal(validOperatingAuthorityRecord(cappedRecord,{reviewedCommit:sha,nowIso:'2027-01-03T21:22:49.999Z'}),true);
+assert.equal(validOperatingAuthorityRecord(cappedRecord,{reviewedCommit:sha,nowIso:capped.expiresAt}),false);
+assert.equal(validOperatingAuthorityRecord({...cappedRecord,authority:{...capped,expiresAt:'2027-01-06T17:14:00.000Z'}},{reviewedCommit:sha,nowIso:laterNow}),false);
+assert.throws(()=>operatingAuthorityFromWitness({reviewedCommit:sha,issueCommentId:126,approvedAt:'2027-01-03T21:22:50.000Z',nowIso:'2027-01-03T21:22:51.000Z'}));
 const record=buildOperatingAuthorityRecord({authority,reviewedCommit:sha,recordedAt:nowIso});
 assert.equal(validOperatingAuthorityRecord(record,{reviewedCommit:sha,nowIso}),true);
 assert.equal(validOperatingAuthorityRecord(record,{reviewedCommit:'b'.repeat(40),nowIso}),false);
