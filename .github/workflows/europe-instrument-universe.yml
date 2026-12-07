@@ -19,8 +19,7 @@ on:
       - "data/europe-market-registry.json"
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: fenice-europe-instrument-universe
@@ -44,6 +43,9 @@ jobs:
         run: node scripts/collect-europe-instrument-universe.mjs --validate-only
 
   refresh:
+    permissions:
+      contents: write
+      pull-requests: write
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 12

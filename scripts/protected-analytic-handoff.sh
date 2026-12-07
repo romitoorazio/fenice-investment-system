@@ -57,6 +57,19 @@ if [[ "$mode" == publish ]]; then
   cmp "$archive/changes.patch" <(git diff --cached --binary --no-renames)
   if git diff --cached --quiet; then echo ANALYTIC_HANDOFF_NO_CHANGES; exit 0; fi
   require_current
+  # The legacy financial writer is serialized. Retain the fresh artifact, but
+  # do not accumulate another review request while one is already open.
+  # Never discard the timestamp or overwrite a branch under review.
+  if [[ "$kind" == financial-snapshot ]]; then
+    if ! pending_refs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" --jq '.[] | select(.head.repo.full_name == "romitoorazio/fenice-investment-system") | .head.ref'); then
+      echo "::error::FINANCIAL_HANDOFF_PENDING_LOOKUP_FAILED"
+      exit 1
+    fi
+    if grep -Eq '^data/financial-snapshot-handoff-[1-9][0-9]*-[1-9][0-9]*$' <<< "$pending_refs"; then
+      echo "::error::FINANCIAL_HANDOFF_EXISTING_REVIEW_PENDING: new artifact retained; no additional draft or publication"
+      exit 1
+    fi
+  fi
   test -z "$(git ls-remote origin "refs/heads/$branch")"
   git config user.name "fenice-data-bot"
   git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
