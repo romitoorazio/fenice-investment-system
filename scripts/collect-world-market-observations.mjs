@@ -21,6 +21,23 @@ const knownQuoteStatuses = new Set([
   "INVALID_REQUEST_CLOCK",
 ]);
 
+export function verifyWorldFunnelCollection(event, result) {
+  const run = event?.workflow_run;
+  const repo = "romitoorazio/fenice-investment-system";
+  if (event?.action !== "completed" || event.repository?.full_name !== repo
+      || event.workflow?.id !== 389096392 || event.workflow.path !== ".github/workflows/world-equity-funnel.yml"
+      || run?.workflow_id !== 389096392 || run.path !== ".github/workflows/world-equity-funnel.yml"
+      || run.head_repository?.full_name !== repo || run.head_branch !== "main"
+      || run.status !== "completed" || !["failure", "success"].includes(run.conclusion)
+      || !["schedule", "push", "workflow_dispatch"].includes(run.event) || run.run_attempt !== 1
+      || !Number.isSafeInteger(run.id) || !Array.isArray(result?.jobs)) return false;
+  const collectors = result.jobs.filter(job => job.name === "collect" && job.run_id === run.id);
+  if (collectors.length !== 1 || collectors[0].conclusion !== "success") return false;
+  const uploads = (collectors[0].steps ?? []).filter(step =>
+    step.name === "Keep individual selected references only as expiring workflow artifact");
+  return uploads.length === 1 && uploads[0].conclusion === "success";
+}
+
 export async function collectWorldMarketObservations({ catalogue, previous, request, now, delay = quoteDelay }) {
   const started = now();
   const catalogueAge = started - Date.parse(catalogue?.generatedAt);

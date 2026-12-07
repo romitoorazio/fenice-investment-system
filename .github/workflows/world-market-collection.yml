@@ -42,8 +42,12 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
       (github.event_name != 'workflow_run' ||
-       (github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event != 'pull_request' &&
+       ((github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure') &&
+        github.event.workflow_run.workflow_id == 389096392 &&
+        github.event.workflow.id == 389096392 &&
+        github.event.workflow.path == '.github/workflows/world-equity-funnel.yml' &&
+        github.event.workflow_run.run_attempt == 1 &&
+        github.event.workflow_run.head_branch == 'main' &&
         github.event.workflow_run.head_repository.full_name == github.repository))
     needs: contract
     runs-on: ubuntu-latest
@@ -64,9 +68,26 @@ jobs:
       - name: Load latest main-branch catalogue and diagnostic history
         env:
           GH_TOKEN: ${{ github.token }}
+          FUNNEL_RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            [[ "$FUNNEL_RUN_ID" =~ ^[1-9][0-9]*$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$FUNNEL_RUN_ID/attempts/1/jobs?per_page=100" > "$RUNNER_TEMP/funnel-jobs.json"
+            node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          import { verifyWorldFunnelCollection } from './scripts/collect-world-market-observations.mjs';
+          const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+          const result = JSON.parse(readFileSync(process.env.RUNNER_TEMP + '/funnel-jobs.json', 'utf8'));
+          if (String(event.workflow_run?.id) !== process.env.FUNNEL_RUN_ID || !verifyWorldFunnelCollection(event, result))
+            throw Error('WORLD_FUNNEL_COLLECTION_NOT_VERIFIED');
+          NODE
+          fi
           for artifact in world-equity-research-references world-market-observation; do
+            if [[ "$GITHUB_EVENT_NAME" == workflow_run && "$artifact" == world-equity-research-references ]]; then
+              gh run download "$FUNNEL_RUN_ID" --name "$artifact" --dir "$RUNNER_TEMP/$artifact"
+              continue
+            fi
             run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact&per_page=30" \
               --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main")] | max_by(.created_at).workflow_run.id // empty')
             if [[ "$run_id" =~ ^[0-9]+$ ]]; then

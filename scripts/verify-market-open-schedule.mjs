@@ -3,11 +3,11 @@ import { writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
-// A successful scheduled/merge Foundation run may recover a skipped GitHub
-// opening cron, but only as *early-session* evidence, never as proof that an
-// opening-window scheduled check arrived on time.
+// Trusted producer runs may wake the early-session audit. The audit still
+// obtains an authoritative market clock and fresh quotes independently.
 export const RECOVERY_EARLIEST_ET_MINUTE = 9 * 60 + 45;
 const MAX_EARLY_RECOVERY_WAIT_MS = 120_000;
+const MAX_WORLD_WAKE_AGE_MS = 45 * 60_000;
 export const RECOVERY_LATEST_ET_MINUTE = 11 * 60 + 30;
 const NEW_YORK = "America/New_York";
 const SCHEDULES = new Map([
@@ -45,12 +45,17 @@ export function assessOpenReadinessSchedule({
   if (eventName === "workflow_run") {
     // GitHub's workflow_run fires even if the upstream was not scheduled.
     // Never trust a different repository/branch/producer or an unfinished job.
-    const provenance = upstream.name === "Fenice Foundation"
-      && upstream.conclusion === "success"
+    const identity = (id, path) => upstream.workflowId === id && upstream.descriptorId === id && upstream.path === path;
+    const foundation = upstream.name === "Fenice Foundation" && ["schedule", "push"].includes(upstream.event)
+      && identity("312466084", ".github/workflows/autonomy.yml");
+    const worldAge = checkedAt.getTime() - Date.parse(upstream.createdAt);
+    const world = upstream.name === "Fenice World Market Collection" && upstream.event === "schedule"
+      && identity("406966348", ".github/workflows/world-market-collection.yml") && upstream.runAttempt === "1"
+      && worldAge >= 0 && worldAge <= MAX_WORLD_WAKE_AGE_MS;
+    const provenance = (foundation || world) && upstream.conclusion === "success"
       && upstream.headBranch === "main"
-      && typeof repository === "string" && repository.length > 0
-      && upstream.headRepository === repository
-      && ["schedule", "push"].includes(upstream.event);
+      && repository === "romitoorazio/fenice-investment-system"
+      && upstream.headRepository === repository;
     if (!provenance) {
       return { ...base, ok: false, status: "UNTRUSTED_RECOVERY_PROVENANCE",
         samplingKind: "NO_MARKET_OPEN_EVIDENCE" };
@@ -131,6 +136,11 @@ async function main() {
       conclusion: process.env.UPSTREAM_CONCLUSION,
       headBranch: process.env.UPSTREAM_HEAD_BRANCH,
       headRepository: process.env.UPSTREAM_HEAD_REPOSITORY,
+      workflowId: process.env.UPSTREAM_WORKFLOW_ID,
+      descriptorId: process.env.UPSTREAM_DESCRIPTOR_ID,
+      path: process.env.UPSTREAM_WORKFLOW_PATH,
+      runAttempt: process.env.UPSTREAM_RUN_ATTEMPT,
+      createdAt: process.env.UPSTREAM_CREATED_AT,
     },
   });
   const report = {

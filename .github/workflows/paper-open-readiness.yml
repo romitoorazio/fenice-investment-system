@@ -2,10 +2,9 @@ name: Fenice PAPER Market-Open Readiness
 
 on:
   workflow_dispatch:
-  # Independent from GitHub cron delivery: Foundation already produces
-  # validated research. Recovery is strictly diagnostic and time-limited.
+  # Wake-up only. The readiness job collects its own current market evidence.
   workflow_run:
-    workflows: ["Fenice Foundation"]
+    workflows: ["Fenice Foundation", "Fenice World Market Collection"]
     types: [completed]
     branches: [main]
   schedule:
@@ -66,9 +65,17 @@ jobs:
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_branch == 'main' &&
        github.event.workflow_run.head_repository.full_name == github.repository &&
-       (github.event.workflow_run.event == 'schedule' ||
-        (github.event.workflow_run.event == 'push' &&
-         github.event.workflow_run.name == 'Fenice Foundation')))
+       ((github.event.workflow_run.name == 'Fenice Foundation' &&
+         github.event.workflow_run.workflow_id == 312466084 &&
+         github.event.workflow.id == 312466084 &&
+         github.event.workflow.path == '.github/workflows/autonomy.yml' &&
+         (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'push')) ||
+        (github.event.workflow_run.name == 'Fenice World Market Collection' &&
+         github.event.workflow_run.event == 'schedule' &&
+         github.event.workflow_run.workflow_id == 406966348 &&
+         github.event.workflow.id == 406966348 &&
+         github.event.workflow.path == '.github/workflows/world-market-collection.yml' &&
+         github.event.workflow_run.run_attempt == 1)))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -113,6 +120,11 @@ jobs:
           UPSTREAM_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           UPSTREAM_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           UPSTREAM_HEAD_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
+          UPSTREAM_WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          UPSTREAM_DESCRIPTOR_ID: ${{ github.event.workflow.id }}
+          UPSTREAM_WORKFLOW_PATH: ${{ github.event.workflow.path }}
+          UPSTREAM_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          UPSTREAM_CREATED_AT: ${{ github.event.workflow_run.created_at }}
         run: node scripts/verify-market-open-schedule.mjs
 
       - name: Regression-test scheduler delay detection
@@ -201,15 +213,15 @@ jobs:
             data/execution-market-evidence.json
             data/execution-market-coverage.json
 
-      # A refused Foundation recovery used to finish green after uploading a
+      # A refused recovery used to finish green after uploading a
       # report. That green conclusion triggered the independent V8 PAPER lab
       # even though no admissible exchange-opening observation existed.
       # Keep artifact upload above; then fail this workflow to propagate the
       # accurate no-proof outcome to downstream workflow_run consumers.
-      - name: Reject refused Foundation recovery without PAPER opening proof
+      - name: Reject refused upstream recovery without PAPER opening proof
         if: always() && github.event_name == 'workflow_run' && steps.schedule_guard.outcome == 'failure'
         run: |
-          echo "::error::Foundation recovery was outside the approved early US session or had untrusted provenance. No PAPER opening proof or usable quotes were collected."
+          echo "::error::Upstream recovery was outside the approved early US session or had untrusted provenance. No PAPER opening proof or usable quotes were collected."
           exit 1
 
       - name: Reject missed scheduled market-open window

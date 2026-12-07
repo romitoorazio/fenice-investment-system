@@ -22,6 +22,10 @@ assert.equal(await invokeStrategyCycle({...args,env:{},fetcher:fetchFor({})}),1)
 assert.equal(calls,0);
 assert.equal(await invokeStrategyCycle({...args,fetcher:fetchFor({state:'NO_NEW_VIRTUAL_FILLS',newFills:0,...flags})}),0);
 assert.equal(calls,2);
+assert.equal(await invokeStrategyCycle({...args,fetcher:fetchFor({state:'NO_NEW_VIRTUAL_FILLS',newFills:0,
+  marketRegistryState:'MISSING',committeeFresh:false,committeeReady:'private detail',...flags})}),0);
+assert.deepEqual(JSON.parse(logs.at(-1)),{state:'NO_NEW_VIRTUAL_FILLS',newFills:0,
+  marketRegistryState:'MISSING',committeeFresh:false,certificationCredit:0,liveTradingAllowed:false});
 assert.equal(await invokeStrategyCycle({...args,fetcher:fetchFor({state:'PRIVATE_REGISTRY_MISSING',newFills:0,...flags},409)}),1);
 assert.equal(await invokeStrategyCycle({...args,fetcher:fetchFor({state:'FORGED',newFills:0,...flags})}),1);
 assert.equal(await invokeStrategyCycle({...args,fetcher:fetchFor({state:'NO_NEW_VIRTUAL_FILLS',newFills:1,...flags})}),1);

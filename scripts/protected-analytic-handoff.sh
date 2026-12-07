@@ -3,8 +3,8 @@
 set -euo pipefail
 mode="$1"
 kind="$2"
-case "$kind" in
-  autonomous|global-sources|quality|financial-snapshot|europe-universe) ;;
+case "$kind:$mode" in
+  autonomous:stage|autonomous:publish|global-sources:stage|global-sources:publish|quality:open|financial-snapshot:stage|financial-snapshot:publish|europe-universe:stage|europe-universe:publish|world-equity:stage|world-equity:publish|world-equity:restore|foundation:request|terminal:request|dcf:request) ;;
   *) exit 1 ;;
 esac
 test "$GITHUB_REPOSITORY" = "romitoorazio/fenice-investment-system"
@@ -28,6 +28,7 @@ if [[ "$mode" == stage ]]; then
     global-sources) git add -A -- data/global-source-health.json data/source-history ;;
     financial-snapshot) git add -- data/latest-snapshot.json ;;
     europe-universe) git add -- data/europe-instrument-universe.json ;;
+    world-equity) git add -- data/world-equity-funnel-status.json ;;
     *) exit 1 ;;
   esac
   # The existing source-history retention policy remains unchanged.
@@ -35,6 +36,7 @@ if [[ "$mode" == stage ]]; then
     case "$kind:$p" in
       autonomous:data/latest-snapshot.json|autonomous:data/global-source-health.json|global-sources:data/global-source-health.json) ;;
       financial-snapshot:data/latest-snapshot.json|europe-universe:data/europe-instrument-universe.json) ;;
+      world-equity:data/world-equity-funnel-status.json) ;;
       global-sources:data/source-history/*)
         [[ "$p" =~ ^data/source-history/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{3}Z\.json$ ]] || exit 1 ;;
       *) echo "::error::ANALYTIC_HANDOFF_SCOPE"; exit 1 ;;
@@ -47,6 +49,24 @@ if [[ "$mode" == stage ]]; then
   test "$(wc -c < "$archive/changes.patch")" -le 26214400
   printf '%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$kind" > "$archive/provenance"
   (cd "$archive"; sha256sum changes.patch provenance > SHA256SUMS)
+  exit 0
+fi
+if [[ "$mode" == restore ]]; then
+  test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+  test -z "$(git status --porcelain)"
+  for file in changes.patch provenance SHA256SUMS; do
+    test -f "$archive/$file" && test ! -L "$archive/$file" || exit 1
+  done
+  test "$(wc -c < "$archive/changes.patch")" -le 26214400
+  (cd "$archive"; cmp SHA256SUMS <(sha256sum changes.patch provenance))
+  cmp "$archive/provenance" <(printf '%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$kind")
+  if [[ -s "$archive/changes.patch" ]]; then
+    git apply --index -- "$archive/changes.patch"
+    test "$(git diff --cached --no-renames --name-only)" = data/world-equity-funnel-status.json
+    test "$(git ls-files -s -- data/world-equity-funnel-status.json | cut -d' ' -f1)" = 100644
+    git diff --cached --check
+  fi
+  node scripts/check-world-equity-funnel-status.mjs
   exit 0
 fi
 if [[ "$mode" == publish ]]; then
@@ -77,11 +97,9 @@ if [[ "$mode" == publish ]]; then
   test "$(git rev-parse HEAD^)" = "$GITHUB_SHA"
   require_current
   git push origin "HEAD:refs/heads/$branch"
-elif [[ "$mode" != open || "$kind" != quality ]]; then
-  exit 1
 fi
-# For Quality the existing manifest, index verification and branch creation
-# have already succeeded; the same readback and PR rules now apply.
+# For open and request, the workflow has already verified the bounded
+# manifest and staged index and pushed its dedicated branch.
 test "$(git rev-parse HEAD^)" = "$GITHUB_SHA"
 head="$(git rev-parse HEAD)"
 test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$head"
@@ -98,5 +116,6 @@ if ! gh pr view "$branch" --json url,state,isDraft,baseRefName --jq 'select(.sta
   fi
 fi
 require_current
+if [[ "$mode" == request ]]; then exit 0; fi
 echo "::error::ANALYTIC_PROTECTED_PUBLICATION_PENDING: draft PR requires independent review; no production publication"
 exit 1

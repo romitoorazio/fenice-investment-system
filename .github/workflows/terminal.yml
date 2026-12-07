@@ -53,8 +53,7 @@ on:
       - ".github/workflows/terminal.yml"
 
 permissions:
-  contents: write
-  actions: read
+  contents: read
 
 # The shared fenice-data-writer group can silently replace a pending
 # Terminal refresh when unrelated data bots run in quick succession, even
@@ -66,6 +65,10 @@ concurrency:
 
 jobs:
   terminal:
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: write
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -186,6 +189,8 @@ jobs:
       # Never delete an unmerged recovery branch or any protected ref.
       - name: Commit terminal intelligence without touching PAPER state
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ && "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
@@ -208,6 +213,9 @@ jobs:
           if [[ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]]; then
             echo "::error::TERMINAL_HANDOFF_STALE_AFTER_PUSH: quarantine branch; do not merge; regenerate against current main"
             exit 1
+          fi
+          if ! bash scripts/protected-analytic-handoff.sh request terminal; then
+            echo "::warning::TERMINAL_DRAFT_UNAVAILABLE: use the verified branch and retained artifact for independent review"
           fi
           echo "TERMINAL_HANDOFF_BRANCH=$branch"
           echo "::error::TERMINAL_PROTECTED_PUBLICATION_PENDING: authorized reviewed data-only PR required; no PAPER credit"

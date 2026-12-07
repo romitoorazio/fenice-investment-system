@@ -19,15 +19,15 @@ on:
       - "package.json"
       - ".github/workflows/valuation.yml"
 
-permissions:
-  contents: write
-
 concurrency:
   group: fenice-data-writer
   cancel-in-progress: false
 
 jobs:
   valuation:
+    permissions:
+      contents: write
+      pull-requests: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -104,6 +104,8 @@ jobs:
 
       - name: Commit DCF analysis
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ && "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
@@ -125,6 +127,9 @@ jobs:
           if [[ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]]; then
             echo "::error::DCF_HANDOFF_STALE_AFTER_PUSH: quarantine branch; regenerate against current main"
             exit 1
+          fi
+          if ! bash scripts/protected-analytic-handoff.sh request dcf; then
+            echo "::warning::DCF_DRAFT_UNAVAILABLE: use the verified branch and retained artifact for independent review"
           fi
           echo "DCF_HANDOFF_BRANCH=$branch"
           echo "::error::DCF_PROTECTED_PUBLICATION_PENDING: authorized reviewed data-only PR required; no PAPER credit"
