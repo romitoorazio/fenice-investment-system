@@ -19,7 +19,7 @@ on:
       - "data/europe-market-registry.json"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: fenice-europe-instrument-universe
@@ -28,6 +28,8 @@ concurrency:
 jobs:
   validate:
     if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -41,16 +43,17 @@ jobs:
         run: node scripts/collect-europe-instrument-universe.mjs --validate-only
 
   refresh:
-    if: github.event_name != 'pull_request'
+    permissions:
+      contents: read
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 12
-    env:
-      TWELVE_DATA_API_KEY: ${{ secrets.TWELVE_DATA_API_KEY }}
     steps:
       - name: Checkout main
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Setup Node.js
@@ -59,6 +62,8 @@ jobs:
           node-version: 24
 
       - name: Build European provider reference universe
+        env:
+          TWELVE_DATA_API_KEY: ${{ secrets.TWELVE_DATA_API_KEY }}
         run: node scripts/collect-europe-instrument-universe.mjs
 
       - name: Assert research-only safety and useful coverage
@@ -73,33 +78,58 @@ jobs:
           console.log(`Europe provider universe: ${d.coverage.instrumentCount} instruments; ${d.coverage.providerMatchedMarkets}/${d.coverage.activeMarkets} markets; PAPER/LIVE=false.`);
           NODE
 
-      - name: Publish isolated European reference universe
+      - name: Stage bounded protected research data handoff
+        working-directory: .
+        run: bash scripts/protected-analytic-handoff.sh stage europe-universe
+
+      - name: Retain verified research handoff
+        uses: actions/upload-artifact@v4
+        with:
+          name: europe-universe-handoff-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/europe-universe-handoff/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: refresh
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      contents: write
+      pull-requests: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact reviewed base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Download same-run handoff
+        uses: actions/download-artifact@v4
+        with:
+          name: europe-universe-handoff-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/europe-universe-handoff/
+      - name: Verify and restore bounded staged handoff
         shell: bash
         run: |
           set -euo pipefail
-          if git diff --quiet -- data/europe-instrument-universe.json; then
-            echo "No Europe instrument universe changes"
-            exit 0
-          fi
-          git config user.name "fenice-europe-universe-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          tmp="$(mktemp)"
-          cp data/europe-instrument-universe.json "$tmp"
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git reset --hard origin/main
-            cp "$tmp" data/europe-instrument-universe.json
-            git add data/europe-instrument-universe.json
-            if git diff --cached --quiet; then
-              echo "Europe instrument universe already current"
-              exit 0
-            fi
-            git commit -m "data: refresh European instrument universe"
-            if git push origin HEAD:main; then
-              echo "European instrument universe published"
-              exit 0
-            fi
-            sleep $((attempt * 2))
+          archive="$RUNNER_TEMP/europe-universe-handoff"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+          for p in changes.patch provenance SHA256SUMS; do
+            test -f "$archive/$p" && test ! -L "$archive/$p" || exit 1
           done
-          echo "Unable to publish European instrument universe after 3 attempts"
-          exit 1
+          test "$(wc -c < "$archive/changes.patch")" -le 26214400
+          (cd "$archive"; cmp SHA256SUMS <(sha256sum changes.patch provenance))
+          cmp "$archive/provenance" <(printf '%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" europe-universe)
+          if [[ -s "$archive/changes.patch" ]]; then
+            git apply --cached -- "$archive/changes.patch"
+            test "$(git diff --cached --no-renames --name-only)" = data/europe-instrument-universe.json
+            git diff --cached --check
+            cmp "$archive/changes.patch" <(git diff --cached --binary --no-renames)
+          fi
+      - name: Publish protected research handoff
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/protected-analytic-handoff.sh publish europe-universe

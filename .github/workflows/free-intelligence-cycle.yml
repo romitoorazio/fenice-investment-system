@@ -7,6 +7,13 @@ on:
       - .github/workflows/free-intelligence-cycle.yml
       - lib/ai/fenice-free-intelligence-*.mjs
       - scripts/test-free-intelligence-*.mjs
+      - scripts/protected-analytic-handoff.sh
+      - scripts/test-protected-analytic-handoff.mjs
+      - .github/workflows/fenice-autonomous-analysis.yml
+      - .github/workflows/global-sources.yml
+      - .github/workflows/intelligence-quality.yml
+      - .github/workflows/financial-data-snapshot.yml
+      - .github/workflows/europe-instrument-universe.yml
       - data/instrument-master.json
       - data/world-paper-v7-research-seeds.json
   pull_request:
@@ -15,6 +22,13 @@ on:
       - lib/ai/fenice-free-intelligence-*.mjs
       - lib/intelligence/research-snapshot-r2-shadow.mjs
       - scripts/test-free-intelligence-*.mjs
+      - scripts/protected-analytic-handoff.sh
+      - scripts/test-protected-analytic-handoff.mjs
+      - .github/workflows/fenice-autonomous-analysis.yml
+      - .github/workflows/global-sources.yml
+      - .github/workflows/intelligence-quality.yml
+      - .github/workflows/financial-data-snapshot.yml
+      - .github/workflows/europe-instrument-universe.yml
       - data/instrument-master.json
       - data/world-paper-v7-research-seeds.json
   schedule:
@@ -32,6 +46,8 @@ jobs:
         with:
           persist-credentials: false
       - run: node --test scripts/test-free-intelligence-network.mjs scripts/test-free-intelligence-cycle.mjs scripts/test-free-intelligence-radar.mjs
+      - run: bash -n scripts/protected-analytic-handoff.sh
+      - run: node --test scripts/test-protected-analytic-handoff.mjs
   research-cycle:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.FENICE_FREE_INTELLIGENCE_ENABLED == 'true' && vars.FENICE_FREE_INTELLIGENCE_RETENTION_CONFIRMED == 'true'
     runs-on: ubuntu-latest
@@ -82,6 +98,12 @@ jobs:
             const now=Date.now();
             const result=await runFreeIntelligenceCycle({env:process.env,archive:createFreeIntelligenceR2Archive(),radarCatalog,now});
             console.log('FREE_INTELLIGENCE_CYCLE: '+result.state);
+            if(result.provider)console.log('ANALYSIS_PROVIDER: '+result.provider);
+            if(result.searchProvider)console.log('SEARCH_PROVIDER: '+result.searchProvider);
+            if(result.primaryProvider)console.log('PRIMARY_PROVIDER: '+result.primaryProvider);
+            if(result.providerIssue)console.log('PROVIDER_ISSUE: '+result.providerIssue);
+            if(result.primaryProviderIssue)console.log('PRIMARY_PROVIDER_ISSUE: '+result.primaryProviderIssue);
+            if(result.finalProviderIssue)console.log('FINAL_PROVIDER_ISSUE: '+result.finalProviderIssue);
             if(result.state==='RESEARCH_REPORT_ARCHIVED'){
               console.log('ANALYSIS_STATE: '+result.analysisState);
               console.log('SOURCE_COUNT: '+result.sourceCount);

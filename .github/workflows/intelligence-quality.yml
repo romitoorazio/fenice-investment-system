@@ -26,6 +26,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: fenice-data-writer
@@ -289,6 +290,7 @@ jobs:
 
       - name: Publish refreshed quality evidence
         env:
+          GH_TOKEN: ${{ github.token }}
           EXECUTION_SESSION_OPEN: ${{ steps.execution_session.outputs.allowed }}
         shell: bash
         run: |
@@ -359,5 +361,5 @@ jobs:
             exit 1
           fi
           echo "QUALITY_HANDOFF_BRANCH=$branch"
-          echo "::error::QUALITY_PROTECTED_PUBLICATION_PENDING: independent reviewed data-only PR required; no certification credit"
-          exit 1
+          # Keep the existing fail-closed pending result after a draft PR handoff.
+          bash scripts/protected-analytic-handoff.sh open quality
