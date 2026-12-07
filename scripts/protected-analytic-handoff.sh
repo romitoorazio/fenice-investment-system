@@ -33,7 +33,7 @@ if [[ "$mode" == stage ]]; then
     case "$kind:$p" in
       autonomous:data/latest-snapshot.json|autonomous:data/global-source-health.json|global-sources:data/global-source-health.json) ;;
       global-sources:data/source-history/*)
-        [[ "$p" =~ ^data/source-history/[0-9T-Z-]+\.json$ ]] || exit 1 ;;
+        [[ "$p" =~ ^data/source-history/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{3}Z\.json$ ]] || exit 1 ;;
       *) echo "::error::ANALYTIC_HANDOFF_SCOPE"; exit 1 ;;
     esac
   done < <(git diff --cached --no-renames --name-only -z)
@@ -75,7 +75,7 @@ require_current
 echo "ANALYTIC_HANDOFF_BRANCH=$branch"
 # Draft only: a separate reviewer must validate freshness, evidence and
 # commit-bound PAPER authority; do not merge or mark the workflow published.
-if ! gh pr view "$branch" --json url,state --jq 'select(.state=="OPEN") | .url' | grep -q '^https://github.com/'; then
+if ! gh pr view "$branch" --json url,state,isDraft,baseRefName --jq 'select(.state=="OPEN" and .isDraft==true and .baseRefName=="main") | .url' | grep -q '^https://github.com/'; then
   if ! gh pr create --draft --base main --head "$branch" --title "data: $kind handoff $GITHUB_RUN_ID" --body "Research handoff. Base $GITHUB_SHA; run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT; commit $head. Independent review, current freshness and PAPER authority check required before merge. No certification credit or production publication."; then
     echo "::error::ANALYTIC_HANDOFF_PR_NOT_CREATED: retained branch requires independent PR"
     exit 1

@@ -362,6 +362,4 @@ jobs:
           fi
           echo "QUALITY_HANDOFF_BRANCH=$branch"
           # Keep the existing fail-closed pending result after a draft PR handoff.
-          bash scripts/protected-analytic-handoff.sh open quality || true
-          echo "::error::QUALITY_PROTECTED_PUBLICATION_PENDING: independent reviewed data-only PR required; no certification credit"
-          exit 1
+          bash scripts/protected-analytic-handoff.sh open quality

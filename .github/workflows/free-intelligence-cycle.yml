@@ -7,6 +7,11 @@ on:
       - .github/workflows/free-intelligence-cycle.yml
       - lib/ai/fenice-free-intelligence-*.mjs
       - scripts/test-free-intelligence-*.mjs
+      - scripts/protected-analytic-handoff.sh
+      - scripts/test-protected-analytic-handoff.mjs
+      - .github/workflows/fenice-autonomous-analysis.yml
+      - .github/workflows/global-sources.yml
+      - .github/workflows/intelligence-quality.yml
       - data/instrument-master.json
       - data/world-paper-v7-research-seeds.json
   pull_request:
@@ -15,6 +20,11 @@ on:
       - lib/ai/fenice-free-intelligence-*.mjs
       - lib/intelligence/research-snapshot-r2-shadow.mjs
       - scripts/test-free-intelligence-*.mjs
+      - scripts/protected-analytic-handoff.sh
+      - scripts/test-protected-analytic-handoff.mjs
+      - .github/workflows/fenice-autonomous-analysis.yml
+      - .github/workflows/global-sources.yml
+      - .github/workflows/intelligence-quality.yml
       - data/instrument-master.json
       - data/world-paper-v7-research-seeds.json
   schedule:
@@ -85,6 +95,7 @@ jobs:
             const result=await runFreeIntelligenceCycle({env:process.env,archive:createFreeIntelligenceR2Archive(),radarCatalog,now});
             console.log('FREE_INTELLIGENCE_CYCLE: '+result.state);
             if(result.provider)console.log('ANALYSIS_PROVIDER: '+result.provider);
+            if(result.searchProvider)console.log('SEARCH_PROVIDER: '+result.searchProvider);
             if(result.primaryProvider)console.log('PRIMARY_PROVIDER: '+result.primaryProvider);
             if(result.providerIssue)console.log('PROVIDER_ISSUE: '+result.providerIssue);
             if(result.primaryProviderIssue)console.log('PRIMARY_PROVIDER_ISSUE: '+result.primaryProviderIssue);
