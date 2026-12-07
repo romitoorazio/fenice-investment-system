@@ -52,3 +52,30 @@ test('analytic writers stage and retain research-only handoff before protected p
   assert.match(s,/if grep -Eq[^\n]+<<< "\$pending_refs"; then\n\s*echo "::error::FINANCIAL_HANDOFF_EXISTING_REVIEW_PENDING:[^"\n]+"\n\s*exit 1\n\s*fi/);
   assert.match(read('.github/workflows/intelligence-quality.yml'),/protected-analytic-handoff.sh open quality/);
 });
+
+test('world equity publishes only the aggregate through a separate scoped job',()=>{
+  const workflow=read('.github/workflows/world-equity-funnel.yml');
+  const [collect,publish]=workflow.split('\n  publish:\n');
+  assert.match(collect,/permissions:\n  contents: read/);
+  assert.match(collect,/persist-credentials: false/);
+  assert.doesNotMatch(collect,/contents: write|pull-requests: write/);
+  assert.match(collect,/stage world-equity[\s\S]*upload-artifact@v4/);
+  assert.match(publish,/needs: collect[\s\S]*download-artifact@v4[\s\S]*restore world-equity[\s\S]*publish world-equity/);
+  assert.doesNotMatch(publish,/TWELVE_DATA_API_KEY|world-equity-research-references|push[^\n]*HEAD:main/);
+  const shell=read('scripts/protected-analytic-handoff.sh');
+  const restore=shell.slice(shell.indexOf('if [[ "$mode" == restore ]]'),shell.indexOf('if [[ "$mode" == publish ]]'));
+  assert.match(restore,/sha256sum changes\.patch provenance[\s\S]*cmp "\$archive\/provenance"/);
+  assert.match(restore,/git apply --index[\s\S]*--name-only\)" = data\/world-equity-funnel-status\.json[\s\S]*check-world-equity-funnel-status/);
+});
+
+test('Foundation, Terminal and DCF request independent review after protected readback',()=>{
+  for (const [workflowName,kind] of [['autonomy','foundation'],['terminal','terminal'],['valuation','dcf']]) {
+    const workflow=read('.github/workflows/'+workflowName+'.yml');
+    const retain=workflow.indexOf('upload-artifact@v4');
+    const readback=workflow.lastIndexOf('test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)"');
+    const request=workflow.indexOf('protected-analytic-handoff.sh request '+kind);
+    const pending=workflow.indexOf(kind.toUpperCase()+'_PROTECTED_PUBLICATION_PENDING');
+    assert.ok(retain>=0 && readback>retain && request>readback && pending>request);
+    assert.match(workflow,/pull-requests: write/);
+  }
+});

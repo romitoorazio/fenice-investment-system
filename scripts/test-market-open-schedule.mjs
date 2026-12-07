@@ -64,6 +64,14 @@ assert.equal(recover("2026-10-19T14:00:00.000Z",{headBranch:"feature/testing"}).
 assert.equal(recover("2026-10-19T14:00:00.000Z",{headRepository:"other/repo"}).ok,false);
 assert.equal(recover("2026-10-19T14:00:00.000Z",{event:"push"}).ok,true,"trusted Foundation push may recover");
 assert.equal(recover("2026-10-19T14:00:00.000Z",{event:"pull_request"}).ok,false);
+const worldWake = { name: "Fenice World Market Collection", workflowId: "406966348",
+  runAttempt: "1", createdAt: "2026-12-07T15:51:14Z" };
+assert.equal(recover("2026-12-07T15:55:00.000Z", worldWake).samplingKind, "EARLY_SESSION_RECOVERY_ONLY");
+for (const invalid of [{ workflowId: "1" }, { runAttempt: "2" }, { event: "push" },
+  { createdAt: "2026-12-07T14:55:00Z" }, { createdAt: "2026-12-07T16:00:00Z" }]) {
+  assert.equal(recover("2026-12-07T15:55:00.000Z", { ...worldWake, ...invalid }).ok, false);
+}
+assert.equal(recover("2026-12-07T13:55:00.000Z", { ...worldWake, createdAt: "2026-12-07T13:50:00Z" }).ok, false);
 
 console.log("Fenice US PAPER scheduled readiness delay regression: PASS.");
 

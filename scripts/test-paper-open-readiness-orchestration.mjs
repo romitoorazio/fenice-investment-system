@@ -85,7 +85,7 @@ assert(!workflow.includes('- cron: "5 15 * * 1-5"'), "must not delay the sole ma
 assert(workflow.includes('- cron: "15 16 * * 1-5"'), "must retain a DST-independent intraday recovery sampling window");
 assert.match(workflow, /id: schedule_guard[\s\S]*?continue-on-error: true[\s\S]*?run: node scripts\/verify-market-open-schedule\.mjs/, "workflow must audit schedule timeliness without skipping evidence upload");
 assert.match(workflow, /data\/paper-open-schedule-audit\.json/, "readiness artifact must retain scheduler audit evidence");
-assert.match(workflow, /workflow_run:\n\s+workflows: \["Fenice Foundation"\]/,
+assert.match(workflow, /workflow_run:\n\s+workflows: \["Fenice Foundation", "Fenice World Market Collection"\]/,
   "workflow must be independently recoverable after Foundation completion");
 assert.match(workflow, /github\.event\.workflow_run\.conclusion == 'success'[\s\S]*head_branch == 'main'[\s\S]*head_repository\.full_name == github\.repository/,
   "only a successful main-branch same-repository Foundation event may trigger a runner");
@@ -99,7 +99,7 @@ assert.match(workflow, /ref:.*github\.event_name == 'workflow_run' && 'main' \|\
 // but failed Foundation recovery must finish RED. Otherwise a no-proof
 // readiness run cascades as "success" into the frozen V8 execution lab.
 const recoveryFinal = workflow.slice(
-  workflow.indexOf("- name: Reject refused Foundation recovery without PAPER opening proof"),
+  workflow.indexOf("- name: Reject refused upstream recovery without PAPER opening proof"),
   workflow.indexOf("- name: Reject missed scheduled market-open window"),
 );
 assert.match(recoveryFinal,
@@ -108,7 +108,7 @@ assert.match(recoveryFinal,
 assert.match(recoveryFinal, /exit 1/,
   "Invalid recovery must terminate red, not green with skipped quote requests");
 assert(workflow.indexOf("- name: Upload readiness evidence")
-  < workflow.indexOf("- name: Reject refused Foundation recovery"),
+  < workflow.indexOf("- name: Reject refused upstream recovery"),
   "Keep scheduler/no-quote artifacts before explicit refusal");
 const labWorkflow=await readFile(path.join(root,".github/workflows/paper-execution-lab.yml"),"utf8");
 assert.match(labWorkflow,

@@ -35,9 +35,10 @@ on:
 permissions:
   contents: write
   actions: read
+  pull-requests: write
 
 concurrency:
-  group: fenice-data-writer
+  group: fenice-foundation-research-writer
   cancel-in-progress: false
 
 jobs:
@@ -152,6 +153,8 @@ jobs:
       # Never delete an unmerged recovery branch or any protected ref.
       - name: Commit data history without touching PAPER state
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ && "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
@@ -170,6 +173,9 @@ jobs:
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
           git push origin "HEAD:refs/heads/$branch"
           test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$(git rev-parse HEAD)"
+          if ! bash scripts/protected-analytic-handoff.sh request foundation; then
+            echo "::warning::FOUNDATION_DRAFT_UNAVAILABLE: use the verified branch and retained artifact for independent review"
+          fi
           echo "FOUNDATION_HANDOFF_BRANCH=$branch"
           echo "::error::FOUNDATION_PROTECTED_PUBLICATION_PENDING: authorized reviewed data-only PR required; no PAPER credit"
           exit 1

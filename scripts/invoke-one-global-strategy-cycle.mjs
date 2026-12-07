@@ -82,6 +82,9 @@ export async function invokeStrategyCycle({env=process.env,fetcher=fetch,log=con
     const safe={state:report.state,newFills:report.newFills,
       ...(['OUTSIDE_POST_CLOSE_WINDOW','NO_QUALIFIED_PLAN','CLOSE_EVIDENCE_UNAVAILABLE','PLAN_RECORDED','FILL_COMMITTED'].includes(report.eodState)
         ?{eodState:report.eodState}:{}),
+      ...(['VERIFIED','MISSING'].includes(report.marketRegistryState)?{marketRegistryState:report.marketRegistryState}:{}),
+      ...(typeof report.committeeFresh==='boolean'?{committeeFresh:report.committeeFresh}:{}),
+      ...(typeof report.committeeReady==='boolean'?{committeeReady:report.committeeReady}:{}),
       ...(Number.isSafeInteger(report.buySignals)?{buySignals:report.buySignals}:{}),
       ...(Number.isSafeInteger(report.qualifiedMarketListings)?{qualifiedMarketListings:report.qualifiedMarketListings}:{}),
       certificationCredit:0,liveTradingAllowed:false};
