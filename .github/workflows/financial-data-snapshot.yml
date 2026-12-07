@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: fenice-data-writer
@@ -14,6 +15,7 @@ concurrency:
 
 jobs:
   build-snapshot:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -25,8 +27,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -47,42 +54,22 @@ jobs:
       - name: Validate generated JSON
         run: python -m json.tool ../data/latest-snapshot.json > /dev/null
 
-      - name: Publish updated snapshot
+      # Legacy Python snapshot may not replace Foundation's canonical radar without
+      # independent schema, coverage and source-rights review of the proposed PR.
+      - name: Stage bounded protected research data handoff
         working-directory: .
-        run: |
-          git config user.name "fenice-data-bot"
-          git config user.email "actions@users.noreply.github.com"
+        run: bash scripts/protected-analytic-handoff.sh stage financial-snapshot
 
-          generated_file="$(mktemp)"
-          cp data/latest-snapshot.json "$generated_file"
-
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git reset --hard origin/main
-            cp "$generated_file" data/latest-snapshot.json
-            git add data/latest-snapshot.json
-
-            if git diff --cached --quiet; then
-              echo "Nessuna variazione da pubblicare."
-              exit 0
-            fi
-
-            git commit -m "data: refresh global financial snapshot"
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-
-            echo "Push race detected, retrying ($attempt/3)"
-            sleep $((attempt * 2))
-          done
-
-          echo "Unable to publish financial snapshot after 3 attempts"
-          exit 1
-
-      - name: Upload audit artifact
+      - name: Retain verified research handoff
         uses: actions/upload-artifact@v4
         with:
-          name: fenice-financial-snapshot
-          path: data/latest-snapshot.json
+          name: financial-snapshot-handoff-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/financial-snapshot-handoff/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 7
+
+      - name: Publish protected research handoff
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/protected-analytic-handoff.sh publish financial-snapshot

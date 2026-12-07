@@ -20,6 +20,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: fenice-europe-instrument-universe
@@ -28,6 +29,8 @@ concurrency:
 jobs:
   validate:
     if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -41,7 +44,7 @@ jobs:
         run: node scripts/collect-europe-instrument-universe.mjs --validate-only
 
   refresh:
-    if: github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
@@ -50,7 +53,7 @@ jobs:
       - name: Checkout main
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Setup Node.js
@@ -73,33 +76,20 @@ jobs:
           console.log(`Europe provider universe: ${d.coverage.instrumentCount} instruments; ${d.coverage.providerMatchedMarkets}/${d.coverage.activeMarkets} markets; PAPER/LIVE=false.`);
           NODE
 
-      - name: Publish isolated European reference universe
-        shell: bash
-        run: |
-          set -euo pipefail
-          if git diff --quiet -- data/europe-instrument-universe.json; then
-            echo "No Europe instrument universe changes"
-            exit 0
-          fi
-          git config user.name "fenice-europe-universe-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          tmp="$(mktemp)"
-          cp data/europe-instrument-universe.json "$tmp"
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git reset --hard origin/main
-            cp "$tmp" data/europe-instrument-universe.json
-            git add data/europe-instrument-universe.json
-            if git diff --cached --quiet; then
-              echo "Europe instrument universe already current"
-              exit 0
-            fi
-            git commit -m "data: refresh European instrument universe"
-            if git push origin HEAD:main; then
-              echo "European instrument universe published"
-              exit 0
-            fi
-            sleep $((attempt * 2))
-          done
-          echo "Unable to publish European instrument universe after 3 attempts"
-          exit 1
+      - name: Stage bounded protected research data handoff
+        working-directory: .
+        run: bash scripts/protected-analytic-handoff.sh stage europe-universe
+
+      - name: Retain verified research handoff
+        uses: actions/upload-artifact@v4
+        with:
+          name: europe-universe-handoff-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/europe-universe-handoff/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publish protected research handoff
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/protected-analytic-handoff.sh publish europe-universe

@@ -4,7 +4,7 @@ set -euo pipefail
 mode="$1"
 kind="$2"
 case "$kind" in
-  autonomous|global-sources|quality) ;;
+  autonomous|global-sources|quality|financial-snapshot|europe-universe) ;;
   *) exit 1 ;;
 esac
 test "$GITHUB_REPOSITORY" = "romitoorazio/fenice-investment-system"
@@ -23,15 +23,18 @@ if [[ "$mode" == stage ]]; then
   test "$kind" != quality
   test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
   test -z "$(git diff --cached --name-only)"
-  if [[ "$kind" == autonomous ]]; then
-    git add -- data/latest-snapshot.json data/global-source-health.json
-  else
-    git add -A -- data/global-source-health.json data/source-history
-  fi
+  case "$kind" in
+    autonomous) git add -- data/latest-snapshot.json data/global-source-health.json ;;
+    global-sources) git add -A -- data/global-source-health.json data/source-history ;;
+    financial-snapshot) git add -- data/latest-snapshot.json ;;
+    europe-universe) git add -- data/europe-instrument-universe.json ;;
+    *) exit 1 ;;
+  esac
   # The existing source-history retention policy remains unchanged.
   while IFS= read -r -d '' p; do
     case "$kind:$p" in
       autonomous:data/latest-snapshot.json|autonomous:data/global-source-health.json|global-sources:data/global-source-health.json) ;;
+      financial-snapshot:data/latest-snapshot.json|europe-universe:data/europe-instrument-universe.json) ;;
       global-sources:data/source-history/*)
         [[ "$p" =~ ^data/source-history/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{3}Z\.json$ ]] || exit 1 ;;
       *) echo "::error::ANALYTIC_HANDOFF_SCOPE"; exit 1 ;;
@@ -76,7 +79,7 @@ echo "ANALYTIC_HANDOFF_BRANCH=$branch"
 # Draft only: a separate reviewer must validate freshness, evidence and
 # commit-bound PAPER authority; do not merge or mark the workflow published.
 if ! gh pr view "$branch" --json url,state,isDraft,baseRefName --jq 'select(.state=="OPEN" and .isDraft==true and .baseRefName=="main") | .url' | grep -q '^https://github.com/'; then
-  if ! gh pr create --draft --base main --head "$branch" --title "data: $kind handoff $GITHUB_RUN_ID" --body "Research handoff. Base $GITHUB_SHA; run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT; commit $head. Independent review, current freshness and PAPER authority check required before merge. No certification credit or production publication."; then
+  if ! gh pr create --draft --base main --head "$branch" --title "data: $kind handoff $GITHUB_RUN_ID" --body "Research handoff. Base $GITHUB_SHA; run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT; commit $head. Independent review of schema, coverage, source rights, current freshness and PAPER authority required before merge. Never replace the canonical radar with incomplete legacy data. No certification credit or production publication."; then
     echo "::error::ANALYTIC_HANDOFF_PR_NOT_CREATED: retained branch requires independent PR"
     exit 1
   fi
