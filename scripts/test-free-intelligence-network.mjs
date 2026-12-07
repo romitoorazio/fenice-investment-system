@@ -127,3 +127,18 @@ test('OpenRouter token-limit and overlong final text remain rejected even with f
   assert.equal(result.state,'INVALID_MODEL_OUTPUT');assert.equal(result.outputIssue,issue);assert.equal(result.analysis,undefined);
  }
 });
+
+test('provider failures carry bounded codes without retry or private vendor text',async()=>{
+  for(const [failure,expected] of [
+    [async()=>({ok:false,status:503}),'HTTP_503'],
+    [async()=>{throw Object.assign(new Error('private vendor text'),{name:'TimeoutError'});},'TIMEOUT_OR_ABORT'],
+    [async()=>({ok:true,status:200,async json(){throw Error('private response');}}),'INVALID_JSON'],
+  ]){
+    let calls=0;
+    const out=await analyzeFreeMarketNews({env,provider:'openrouter',evidence,slot:0,archive:archive(),fetchImpl:async url=>{
+      calls++;return url.endsWith('/key')?reply({data:{is_free_tier:true}}):failure();
+    }});
+    assert.equal(out.state,'PROVIDER_UNAVAILABLE');assert.equal(out.providerIssue,expected);
+    assert.equal(calls,2);assert.doesNotMatch(JSON.stringify(out),/private vendor text|private response/);
+  }
+});

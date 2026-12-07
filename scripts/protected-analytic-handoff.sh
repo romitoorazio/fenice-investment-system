@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Research-data handoff only. Never merge, deploy, invoke PAPER, or write main.
+set -euo pipefail
+mode="$1"
+kind="$2"
+case "$kind" in
+  autonomous|global-sources|quality) ;;
+  *) exit 1 ;;
+esac
+test "$GITHUB_REPOSITORY" = "romitoorazio/fenice-investment-system"
+test "$GITHUB_REF" = refs/heads/main
+[[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ && "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ && "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+current_main() { git ls-remote origin refs/heads/main | cut -f1; }
+require_current() {
+  if [[ "$(current_main)" != "$GITHUB_SHA" ]]; then
+    echo "::error::ANALYTIC_HANDOFF_STALE_BASE"
+    exit 1
+  fi
+}
+branch="data/$kind-handoff-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+archive="$RUNNER_TEMP/$kind-handoff"
+if [[ "$mode" == stage ]]; then
+  test "$kind" != quality
+  test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+  test -z "$(git diff --cached --name-only)"
+  if [[ "$kind" == autonomous ]]; then
+    git add -- data/latest-snapshot.json data/global-source-health.json
+  else
+    git add -A -- data/global-source-health.json data/source-history
+  fi
+  # The existing source-history retention policy remains unchanged.
+  while IFS= read -r -d '' p; do
+    case "$kind:$p" in
+      autonomous:data/latest-snapshot.json|autonomous:data/global-source-health.json|global-sources:data/global-source-health.json) ;;
+      global-sources:data/source-history/*)
+        [[ "$p" =~ ^data/source-history/[0-9T-Z-]+\.json$ ]] || exit 1 ;;
+      *) echo "::error::ANALYTIC_HANDOFF_SCOPE"; exit 1 ;;
+    esac
+  done < <(git diff --cached --no-renames --name-only -z)
+  git diff --cached --check
+  node scripts/scan-repository-secrets.mjs
+  mkdir "$archive"
+  git diff --cached --binary --no-renames > "$archive/changes.patch"
+  test "$(wc -c < "$archive/changes.patch")" -le 26214400
+  printf '%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$kind" > "$archive/provenance"
+  (cd "$archive"; sha256sum changes.patch provenance > SHA256SUMS)
+  exit 0
+fi
+if [[ "$mode" == publish ]]; then
+  test "$kind" != quality
+  test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+  (cd "$archive"; sha256sum -c SHA256SUMS)
+  cmp "$archive/provenance" <(printf '%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$kind")
+  cmp "$archive/changes.patch" <(git diff --cached --binary --no-renames)
+  if git diff --cached --quiet; then echo ANALYTIC_HANDOFF_NO_CHANGES; exit 0; fi
+  require_current
+  test -z "$(git ls-remote origin "refs/heads/$branch")"
+  git config user.name "fenice-data-bot"
+  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+  git commit -m "data: $kind diagnostic handoff $GITHUB_RUN_ID"
+  test "$(git rev-parse HEAD^)" = "$GITHUB_SHA"
+  require_current
+  git push origin "HEAD:refs/heads/$branch"
+elif [[ "$mode" != open || "$kind" != quality ]]; then
+  exit 1
+fi
+# For Quality the existing manifest, index verification and branch creation
+# have already succeeded; the same readback and PR rules now apply.
+test "$(git rev-parse HEAD^)" = "$GITHUB_SHA"
+head="$(git rev-parse HEAD)"
+test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$head"
+git fetch --no-tags origin "refs/heads/$branch"
+test "$(git rev-parse FETCH_HEAD)" = "$head"
+require_current
+echo "ANALYTIC_HANDOFF_BRANCH=$branch"
+# Draft only: a separate reviewer must validate freshness, evidence and
+# commit-bound PAPER authority; do not merge or mark the workflow published.
+if ! gh pr view "$branch" --json url,state --jq 'select(.state=="OPEN") | .url' | grep -q '^https://github.com/'; then
+  if ! gh pr create --draft --base main --head "$branch" --title "data: $kind handoff $GITHUB_RUN_ID" --body "Research handoff. Base $GITHUB_SHA; run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT; commit $head. Independent review, current freshness and PAPER authority check required before merge. No certification credit or production publication."; then
+    echo "::error::ANALYTIC_HANDOFF_PR_NOT_CREATED: retained branch requires independent PR"
+    exit 1
+  fi
+fi
+require_current
+echo "::error::ANALYTIC_PROTECTED_PUBLICATION_PENDING: draft PR requires independent review; no production publication"
+exit 1

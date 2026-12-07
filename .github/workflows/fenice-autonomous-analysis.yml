@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: fenice-data-writer
@@ -28,6 +29,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Setup Node
@@ -68,35 +70,18 @@ jobs:
           console.log(`Snapshot valido: ${snapshot.markets.length} mercati, ${snapshot.discoveries.length} eventi, ${snapshot.providers.length} provider; source gate ${health.gate}.`);
           NODE
 
-      - name: Commit refreshed intelligence and source health
-        run: |
-          git config user.name "Fenice Automation"
-          git config user.email "actions@users.noreply.github.com"
+      - name: Stage bounded protected research data handoff
+        run: bash scripts/protected-analytic-handoff.sh stage autonomous
 
-          generated_dir="$(mktemp -d)"
-          cp data/latest-snapshot.json "$generated_dir/latest-snapshot.json"
-          cp data/global-source-health.json "$generated_dir/global-source-health.json"
+      - name: Retain verified research handoff
+        uses: actions/upload-artifact@v4
+        with:
+          name: autonomous-handoff-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/autonomous-handoff/
+          if-no-files-found: error
+          retention-days: 7
 
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git reset --hard origin/main
-            cp "$generated_dir/latest-snapshot.json" data/latest-snapshot.json
-            cp "$generated_dir/global-source-health.json" data/global-source-health.json
-            git add data/latest-snapshot.json data/global-source-health.json
-
-            if git diff --cached --quiet; then
-              echo "Nessun cambiamento nei dati Fenice."
-              exit 0
-            fi
-
-            git commit -m "data: refresh Fenice intelligence and source health"
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-
-            echo "Push race detected, retrying ($attempt/3)"
-            sleep $((attempt * 2))
-          done
-
-          echo "Unable to publish synchronized Fenice status after 3 attempts"
-          exit 1
+      - name: Publish protected research handoff
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/protected-analytic-handoff.sh publish autonomous

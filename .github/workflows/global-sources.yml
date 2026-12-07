@@ -23,6 +23,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   # Shared by Fenice data writers: serialize commits to main and avoid overwriting generated datasets.
@@ -51,14 +52,14 @@ jobs:
         run: node scripts/scan-repository-secrets.mjs
 
   check-sources:
-    if: github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Setup Node.js
@@ -166,38 +167,18 @@ jobs:
           console.log(`Secret persistence guard passed for ${files.length} source-health file(s)`);
           NODE
 
-      - name: Commit source health data
-        run: |
-          git config user.name "fenice-source-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Stage bounded protected research data handoff
+        run: bash scripts/protected-analytic-handoff.sh stage global-sources
 
-          generated_dir="$(mktemp -d)"
-          cp data/global-source-health.json "$generated_dir/global-source-health.json"
-          mkdir -p "$generated_dir/source-history"
-          cp -a data/source-history/. "$generated_dir/source-history/" 2>/dev/null || true
+      - name: Retain verified research handoff
+        uses: actions/upload-artifact@v4
+        with:
+          name: global-sources-handoff-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/global-sources-handoff/
+          if-no-files-found: error
+          retention-days: 7
 
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git reset --hard origin/main
-            cp "$generated_dir/global-source-health.json" data/global-source-health.json
-            rm -rf data/source-history
-            mkdir -p data/source-history
-            cp -a "$generated_dir/source-history/." data/source-history/ 2>/dev/null || true
-            git add -A -- data/global-source-health.json data/source-history
-
-            if git diff --cached --quiet; then
-              echo "No source health changes"
-              exit 0
-            fi
-
-            git commit -m "Update global source health"
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-
-            echo "Push race detected, retrying ($attempt/3)"
-            sleep $((attempt * 2))
-          done
-
-          echo "Unable to publish source health after 3 attempts"
-          exit 1
+      - name: Publish protected research handoff
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/protected-analytic-handoff.sh publish global-sources
