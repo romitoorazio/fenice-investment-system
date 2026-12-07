@@ -88,6 +88,7 @@ export function diagnoseV8ProofRun({ run, jobs, days, samples, status, integrity
   const collection=stepResult(observe,"Collect genuine, independent quote and FX evidence");
   const proof=stepResult(observe,"Record V8 verified day or precise fail-closed diagnostic");
   const persist=stepResult(observe,"Persist independent V8 and lab evidence even when V8 reports BLOCKED");
+  const handoff=stepResult(observe,"Retain the exact append-only observation for independent review");
   const failed=failingStep(observe);
   if (failed === "Check authoritative US session before market-data requests")
     return result("SESSION_CLOCK_REQUEST_FAILED","ALPACA_AUTHORITATIVE_CLOCK",
@@ -104,6 +105,9 @@ export function diagnoseV8ProofRun({ run, jobs, days, samples, status, integrity
   if (persist === "failure")
     return result("PROOF_PERSISTENCE_FAILED","GIT_LEDGER_PUSH",
       "Technical evidence could not be committed; never credit a transient snapshot");
+  if (handoff === "success")
+    return result("PROTECTED_PUBLICATION_PENDING","INDEPENDENT_REVIEW",
+      "A candidate proof was archived. Only the reviewed main ledger may count the day.");
   if (run.conclusion !== "success")
     return result("UPSTREAM_WORKFLOW_FAILED",failed||"WORKFLOW",
       "Independent PAPER lab did not complete successfully");

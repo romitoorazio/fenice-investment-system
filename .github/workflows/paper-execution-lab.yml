@@ -14,6 +14,8 @@ on:
       - "scripts/run-v8-technical-evidence.mjs"
       - "scripts/run-v8-technical-samples.mjs"
       - "scripts/test-v8-technical-evidence.mjs"
+      - "scripts/check-v8-observation-handoff.mjs"
+      - "scripts/test-v8-observation-handoff.mjs"
       - "data/paper-v8-technical-samples.json"
       - "data/paper-v8-technical-approval.json"
       - "data/paper-v8-technical-days.json"
@@ -49,6 +51,8 @@ jobs:
         run: node scripts/test-paper-execution-lab.mjs
       - name: Verify independent prospective V8 methodology and no historical credit
         run: node scripts/test-v8-technical-evidence.mjs
+      - name: Verify append-only V8 observation handoff
+        run: node scripts/test-v8-observation-handoff.mjs
       - name: Scan repository for accidentally committed secrets
         run: node scripts/scan-repository-secrets.mjs
 
@@ -68,6 +72,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: write
+      pull-requests: write
     env:
       FENICE_JOB: intraday
       FENICE_TWELVE_DATA_EXECUTION_PROBES: "-1"
@@ -157,27 +162,31 @@ jobs:
         if: steps.today.outputs.allowed == 'true' && steps.session.outputs.allowed == 'true'
         run: node scripts/run-v8-technical-samples.mjs
       - name: Record V8 verified day or precise fail-closed diagnostic
-        if: always() && steps.today.outputs.allowed == 'true' && steps.session.outputs.allowed == 'true'
+        id: v8
+        if: steps.today.outputs.allowed == 'true' && steps.session.outputs.allowed == 'true'
         run: node scripts/run-v8-technical-evidence.mjs
-      - name: Persist independent V8 and lab evidence even when V8 reports BLOCKED
-        if: always() && steps.today.outputs.allowed == 'true' && steps.session.outputs.allowed == 'true'
+      - name: Stage a new independently verified V8 day for protected publication
+        id: observation
+        if: steps.v8.outcome == 'success'
         run: |
           set -euo pipefail
-          git config user.name "fenice-paper-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/paper-execution-lab-ledger.json data/paper-execution-lab-report.json data/paper-v8-technical-samples.json data/paper-v8-technical-days.json data/paper-v8-technical-status.json
-          if git diff --cached --quiet; then
-            echo "No new independent engineering observation"
+          if git diff --quiet -- data/paper-v8-technical-days.json; then
+            echo "No newly observed technical day"
             exit 0
           fi
-          git commit -m "data(lab): prospective technical simulation observation"
-          # Vendor snapshots are ephemeral and never pushed by this workflow.
-          git reset --hard HEAD
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git rebase origin/main
-            if git push origin HEAD:main; then exit 0; fi
-            echo "Engineering evidence commit race: retry $attempt/3"
-          done
-          echo "Engineering evidence persistence failed closed"
-          exit 1
+          node scripts/check-v8-observation-handoff.mjs
+          bash scripts/protected-analytic-handoff.sh stage v8-observation
+          echo 'ready=true' >> "$GITHUB_OUTPUT"
+      - name: Retain the exact append-only observation for independent review
+        if: steps.observation.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v8-observation-handoff-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/v8-observation-handoff/
+          if-no-files-found: error
+          retention-days: 35
+      - name: Request protected publication of the observed technical day
+        if: steps.observation.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/protected-analytic-handoff.sh publish v8-observation

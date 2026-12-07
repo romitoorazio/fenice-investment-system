@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Research-data handoff only. Never merge, deploy, invoke PAPER, or write main.
+# Bounded evidence handoff. Never merge, deploy, invoke PAPER, or write main.
 set -euo pipefail
 mode="$1"
 kind="$2"
 case "$kind:$mode" in
-  autonomous:stage|autonomous:publish|global-sources:stage|global-sources:publish|quality:open|financial-snapshot:stage|financial-snapshot:publish|europe-universe:stage|europe-universe:publish|world-equity:stage|world-equity:publish|world-equity:restore|foundation:request|terminal:request|dcf:request) ;;
+  autonomous:stage|autonomous:publish|global-sources:stage|global-sources:publish|quality:open|financial-snapshot:stage|financial-snapshot:publish|europe-universe:stage|europe-universe:publish|world-equity:stage|world-equity:publish|world-equity:restore|foundation:request|terminal:request|dcf:request|v8-observation:stage|v8-observation:publish) ;;
   *) exit 1 ;;
 esac
 test "$GITHUB_REPOSITORY" = "romitoorazio/fenice-investment-system"
@@ -29,6 +29,9 @@ if [[ "$mode" == stage ]]; then
     financial-snapshot) git add -- data/latest-snapshot.json ;;
     europe-universe) git add -- data/europe-instrument-universe.json ;;
     world-equity) git add -- data/world-equity-funnel-status.json ;;
+    v8-observation)
+      git add -- data/paper-execution-lab-ledger.json data/paper-execution-lab-report.json \
+        data/paper-v8-technical-samples.json data/paper-v8-technical-days.json data/paper-v8-technical-status.json ;;
     *) exit 1 ;;
   esac
   # The existing source-history retention policy remains unchanged.
@@ -37,6 +40,8 @@ if [[ "$mode" == stage ]]; then
       autonomous:data/latest-snapshot.json|autonomous:data/global-source-health.json|global-sources:data/global-source-health.json) ;;
       financial-snapshot:data/latest-snapshot.json|europe-universe:data/europe-instrument-universe.json) ;;
       world-equity:data/world-equity-funnel-status.json) ;;
+      v8-observation:data/paper-execution-lab-ledger.json|v8-observation:data/paper-execution-lab-report.json) ;;
+      v8-observation:data/paper-v8-technical-samples.json|v8-observation:data/paper-v8-technical-days.json|v8-observation:data/paper-v8-technical-status.json) ;;
       global-sources:data/source-history/*)
         [[ "$p" =~ ^data/source-history/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{3}Z\.json$ ]] || exit 1 ;;
       *) echo "::error::ANALYTIC_HANDOFF_SCOPE"; exit 1 ;;
@@ -110,7 +115,11 @@ echo "ANALYTIC_HANDOFF_BRANCH=$branch"
 # Draft only: a separate reviewer must validate freshness, evidence and
 # commit-bound PAPER authority; do not merge or mark the workflow published.
 if ! gh pr view "$branch" --json url,state,isDraft,baseRefName --jq 'select(.state=="OPEN" and .isDraft==true and .baseRefName=="main") | .url' | grep -q '^https://github.com/'; then
-  if ! gh pr create --draft --base main --head "$branch" --title "data: $kind handoff $GITHUB_RUN_ID" --body "Research handoff. Base $GITHUB_SHA; run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT; commit $head. Independent review of schema, coverage, source rights, current freshness and PAPER authority required before merge. Never replace the canonical radar with incomplete legacy data. No certification credit or production publication."; then
+  review="Independent review of schema, coverage, source rights, current freshness and PAPER authority required. No certification credit or production publication."
+  if [[ "$kind" == v8-observation ]]; then
+    review="Independently verify the same-session evidence, prior ledger prefix and exact approved V8 core before merging. V8 technical scope only. No credit until protected publication. No economic credit or LIVE authority."
+  fi
+  if ! gh pr create --draft --base main --head "$branch" --title "data: $kind handoff $GITHUB_RUN_ID" --body "Base $GITHUB_SHA; run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT; commit $head. $review"; then
     echo "::error::ANALYTIC_HANDOFF_PR_NOT_CREATED: retained branch requires independent PR"
     exit 1
   fi

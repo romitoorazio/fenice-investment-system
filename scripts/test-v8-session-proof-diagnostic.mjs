@@ -29,6 +29,12 @@ assert.equal(classify({jobs:[{name:"observe",conclusion:"success",steps:steps("s
   .status,"V8_PROOF_VALIDATION_FAILED");
 assert.equal(classify({jobs:[{name:"observe",conclusion:"failure",steps:steps("success","success","success","failure")}]})
   .status,"PROOF_PERSISTENCE_FAILED");
+const protectedHandoff=classify({run:{...run,conclusion:"failure"},jobs:[{name:"observe",
+  conclusion:"failure",steps:[...steps("success","success","success").slice(0,4),
+    {name:"Retain the exact append-only observation for independent review",conclusion:"success"},
+    {name:"Request protected publication of the observed technical day",conclusion:"failure"}]}]});
+assert.equal(protectedHandoff.status,"PROTECTED_PUBLICATION_PENDING");
+assert.equal(protectedHandoff.newAdmissibleTechnicalDay,false);
 assert.equal(classify({status:{generatedAt:"2026-11-11T13:09:35.000Z",
   reason:"FRESH_DUAL_PROVIDER_OPEN_PROOF_MISSING"},
   jobs:[{name:"observe",conclusion:"success",steps:steps("success","success","success","success")}]})
