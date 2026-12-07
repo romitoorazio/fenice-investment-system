@@ -25,6 +25,7 @@ export function verifyWorldFunnelCollection(event, result) {
   const run = event?.workflow_run;
   const repo = "romitoorazio/fenice-investment-system";
   if (event?.action !== "completed" || event.repository?.full_name !== repo
+      || event.workflow?.id !== 389096392 || event.workflow.path !== ".github/workflows/world-equity-funnel.yml"
       || run?.workflow_id !== 389096392 || run.path !== ".github/workflows/world-equity-funnel.yml"
       || run.head_repository?.full_name !== repo || run.head_branch !== "main"
       || run.status !== "completed" || !["failure", "success"].includes(run.conclusion)

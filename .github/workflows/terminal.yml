@@ -53,9 +53,7 @@ on:
       - ".github/workflows/terminal.yml"
 
 permissions:
-  contents: write
-  actions: read
-  pull-requests: write
+  contents: read
 
 # The shared fenice-data-writer group can silently replace a pending
 # Terminal refresh when unrelated data bots run in quick succession, even
@@ -67,6 +65,10 @@ concurrency:
 
 jobs:
   terminal:
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: write
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25

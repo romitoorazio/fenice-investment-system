@@ -5,11 +5,12 @@ import { collectWorldMarketObservations, verifyWorldFunnelCollection } from "./c
 const repo = {full_name:"romitoorazio/fenice-investment-system"};
 const funnelRun = {id: 47898816719, workflow_id:389096392, path:".github/workflows/world-equity-funnel.yml",
   head_repository:repo, head_branch:"main", status:"completed", conclusion:"failure", event:"schedule", run_attempt:1};
-const funnelEvent = {action:"completed", repository:repo, workflow_run:funnelRun};
+const funnelEvent = {action:"completed", repository:repo, workflow:{id:389096392,path:funnelRun.path}, workflow_run:funnelRun};
 const successfulCollector = {name:"collect", conclusion:"success", run_id:funnelRun.id, steps:[{
   name:"Keep individual selected references only as expiring workflow artifact", conclusion:"success",
 }]};
 assert.equal(verifyWorldFunnelCollection(funnelEvent, {jobs:[successfulCollector, {name:"publish", conclusion:"failure"}]}), true);
+assert.equal(verifyWorldFunnelCollection({...funnelEvent,workflow:{id:389096392,path:"wrong.yml"}}, {jobs:[successfulCollector]}), false);
 for (const delta of [{workflow_id:1}, {head_branch:"topic"}, {run_attempt:2},
   {event:"pull_request"}, {head_repository:{full_name:"fork/fenice"}}, {status:"in_progress"}]) {
   assert.equal(verifyWorldFunnelCollection({...funnelEvent, workflow_run:{...funnelRun,...delta}}, {jobs:[successfulCollector]}), false);

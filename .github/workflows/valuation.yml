@@ -19,16 +19,15 @@ on:
       - "package.json"
       - ".github/workflows/valuation.yml"
 
-permissions:
-  contents: write
-  pull-requests: write
-
 concurrency:
   group: fenice-data-writer
   cancel-in-progress: false
 
 jobs:
   valuation:
+    permissions:
+      contents: write
+      pull-requests: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
 

@@ -45,15 +45,16 @@ export function assessOpenReadinessSchedule({
   if (eventName === "workflow_run") {
     // GitHub's workflow_run fires even if the upstream was not scheduled.
     // Never trust a different repository/branch/producer or an unfinished job.
-    const foundation = upstream.name === "Fenice Foundation" && ["schedule", "push"].includes(upstream.event);
+    const identity = (id, path) => upstream.workflowId === id && upstream.descriptorId === id && upstream.path === path;
+    const foundation = upstream.name === "Fenice Foundation" && ["schedule", "push"].includes(upstream.event)
+      && identity("312466084", ".github/workflows/autonomy.yml");
     const worldAge = checkedAt.getTime() - Date.parse(upstream.createdAt);
-    const world = repository === "romitoorazio/fenice-investment-system"
-      && upstream.name === "Fenice World Market Collection" && upstream.event === "schedule"
-      && upstream.workflowId === "406966348" && upstream.runAttempt === "1"
+    const world = upstream.name === "Fenice World Market Collection" && upstream.event === "schedule"
+      && identity("406966348", ".github/workflows/world-market-collection.yml") && upstream.runAttempt === "1"
       && worldAge >= 0 && worldAge <= MAX_WORLD_WAKE_AGE_MS;
     const provenance = (foundation || world) && upstream.conclusion === "success"
       && upstream.headBranch === "main"
-      && typeof repository === "string" && repository.length > 0
+      && repository === "romitoorazio/fenice-investment-system"
       && upstream.headRepository === repository;
     if (!provenance) {
       return { ...base, ok: false, status: "UNTRUSTED_RECOVERY_PROVENANCE",
@@ -136,6 +137,8 @@ async function main() {
       headBranch: process.env.UPSTREAM_HEAD_BRANCH,
       headRepository: process.env.UPSTREAM_HEAD_REPOSITORY,
       workflowId: process.env.UPSTREAM_WORKFLOW_ID,
+      descriptorId: process.env.UPSTREAM_DESCRIPTOR_ID,
+      path: process.env.UPSTREAM_WORKFLOW_PATH,
       runAttempt: process.env.UPSTREAM_RUN_ATTEMPT,
       createdAt: process.env.UPSTREAM_CREATED_AT,
     },
