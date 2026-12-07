@@ -5,13 +5,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 const TOP=new Set(['decision-governance','fundamental-research','intelligence-quality','internet-ingestion-report','knowledge-graph','latest-snapshot','osint-intelligence','source-health'].map(x=>'data/'+x+'.json'));
-const RAW=/^data\/raw\/\d{4}-\d{2}-\d{2}\/(?:cisa-kev\.json|nvd-cve\.json|hacker-news\.json|arxiv-ai\.xml|clinical-trials\.json|coingecko-trending\.json|world-bank\.json|world-bank\/(?:FP\.CPI\.TOTL\.ZG|NY\.GDP\.MKTP\.KD\.ZG)-[a-f0-9]{64}\.json)$/;
+const RAW=/^data\/raw\/\d{4}-\d{2}-\d{2}\/(?:cisa-kev\.json|nvd-cve\.json|hacker-news\.json|arxiv-ai\.xml|clinical-trials\.json|world-bank\.json|world-bank\/(?:FP\.CPI\.TOTL\.ZG|NY\.GDP\.MKTP\.KD\.ZG)-[a-f0-9]{64}\.json)$/;
+// Keep the full trending response out of public handoffs pending redistribution evidence.
+const PRIVATE_TRENDING=/^data\/raw\/\d{4}-\d{2}-\d{2}\/coingecko-trending\.json$/;
 const HISTORY=/^data\/history\/\d{4}-\d{2}-\d{2}(?:T\d{2}-\d{2}-\d{2}\.\d{3}Z)?\.json$/;
 const MAX=25*1024*1024,TOTAL=128*1024*1024;
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const die=code=>{throw Error('FOUNDATION_HANDOFF_'+code);};
 export const allowedFoundationPath=p=>typeof p==='string'&&(TOP.has(p)||RAW.test(p)||HISTORY.test(p));
-const protectedPath=p=>/^data\/(?:paper-|execution-market-)/.test(p);
+const protectedPath=p=>/^data\/(?:paper-|execution-market-)/.test(p)||PRIVATE_TRENDING.test(p);
 const git=(root,args)=>execFileSync('git',args,{cwd:root,maxBuffer:32*1024*1024});
 const list=b=>b.toString('utf8').split('\0').filter(Boolean);
 const readSafe=(root,p)=>{

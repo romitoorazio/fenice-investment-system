@@ -3,6 +3,26 @@ import { readFile } from "node:fs/promises";
 import {
   HISTORICAL_AUDITED_CASH_INVESTMENTS, reconcileFiledCashInvestment,
 } from "../lib/research/sec-filed-cash-investment.mjs";
+import { financialsFrom } from "./run-fundamental-engine.mjs";
+
+const foreignMetrics = {facts:{ifrs:{
+  Revenue:{units:{TWD:[{form:"20-F",start:"2024-01-01",end:"2024-12-31",val:100}]}},
+  DilutedEarningsLossPerShare:{units:{"TWD/shares":[{form:"20-F",start:"2024-01-01",end:"2024-12-31",val:2}]}},
+}}};
+const listingQuote = {price:"340",currency:"USD",source:"Fixture chart",observedAt:"2026-10-14T20:00:00.000Z"};
+const target = {ticker:"TSM",cik:1046179};
+const filing = {form:"20-F",periodEnd:"2025-12-31"};
+const foreign = financialsFrom(foreignMetrics, listingQuote, target, filing);
+assert.equal(foreign.fiscalPeriodEnd,"2024-12-31");
+assert.equal(foreign.currency,"TWD");
+assert.equal(foreign.price,340);
+assert.equal(foreign.priceCurrency,"USD");
+assert.equal(foreign.priceSource,listingQuote.source);
+assert.equal(foreign.priceObservedAt,listingQuote.observedAt);
+assert.equal(foreign.priceToEarnings,undefined);
+for (const missing of [{source:undefined},{observedAt:undefined},{observedAt:"2099-12-01T00:00:00Z"}]) {
+  assert.equal(financialsFrom(foreignMetrics,{...listingQuote,...missing},target,filing).price,undefined);
+}
 
 const asOf = new Date("2026-10-14T20:00:00.000Z");
 assert.equal(HISTORICAL_AUDITED_CASH_INVESTMENTS.length, 2);

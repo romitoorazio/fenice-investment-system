@@ -44,5 +44,11 @@ const badTimestamp = reconcileSourceStatus(
 );
 assert.equal(badTimestamp.sources[0].status, "unknown");
 assert.equal(badTimestamp.sources[0].checkedAt, null);
+const failures = reconcileSourceStatus({generatedAt:"2026-10-16T17:41:00Z",sources:[
+  {id:"ecb",status:"failed",checkedAt:"2026-10-16T17:41:00Z",error:"HTTP 503"},
+  {id:"other",status:"failed",checkedAt:"2026-10-16T17:41:00Z",error:"HTTP 503 URL with credentials"},
+]},null,now);
+assert.equal(failures.sources.find(row=>row.id==="ecb").detail,"HTTP 503");
+assert.equal(failures.sources.find(row=>row.id==="other").detail,null);
 assert.throws(() => reconcileSourceStatus(legacy, global, NaN), /INVALID_SOURCE_STATUS_CLOCK/);
 console.log("Fenice per-provider source status reconciliation: PASS");
