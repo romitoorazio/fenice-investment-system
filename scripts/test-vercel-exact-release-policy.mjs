@@ -59,10 +59,20 @@ for (const path of [
   ".github/workflows/one-global-eod-private-paper.yml",
 ]) {
   const source = await readFile(new URL("../" + path, import.meta.url), "utf8");
+  const prPaths = source.split("  pull_request:")[1]?.split("\n  push:")[0];
+  assert.ok(prPaths?.includes('".ops/vercel-deploy-request.json"'),
+    path + " must validate the guarded release request before merge");
   const pushPaths = source.split("  push:")[1]?.split("\n  workflow_dispatch:")[0];
   assert.ok(pushPaths?.includes('".ops/vercel-deploy-request.json"'),
     path + " must produce same-SHA required check on requested main release");
   assert.ok(pushPaths?.includes('".github/workflows/vercel-deploy.yml"'),
     path + " must produce same-SHA required check when the release guard changes");
 }
+// Check-runs are keyed by job name: a research publication failure must
+// not masquerade as the required Production CI quality job.
+const productionCI = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+const researchQuality = await readFile(new URL("../.github/workflows/intelligence-quality.yml", import.meta.url), "utf8");
+assert.match(productionCI, /^  quality:$/m);
+assert.doesNotMatch(researchQuality, /^  quality:$/m);
+assert.match(researchQuality, /^  intelligence-quality-refresh:$/m);
 console.log("Fenice exact-SHA daily production deployment contract: PASS");
