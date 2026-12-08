@@ -73,6 +73,10 @@ jobs:
         run: |
           node -e "const fs=require('fs');const u=JSON.parse(fs.readFileSync('data/global-universe.json'));if(!Array.isArray(u.instruments)||u.instruments.length<40)process.exit(1);const s=new Set(u.instruments.map(x=>x.symbol));if(s.size!==u.instruments.length)process.exit(1);console.log('Global universe:',u.instruments.length,'instruments')"
 
+      # The shared npm foundation pipeline refreshes institutional source health
+      # exactly once before collection, including when invoked by Fenice X.
+      # The upstream collection defers independent validation. Final governance
+      # validates the fully enriched snapshot without repeating collection.
       - name: Collect and validate sources
         env:
           FENICE_JOB: ${{ inputs.job || (github.event.schedule == '37 5 * * *' && 'daily') || 'intraday' }}
@@ -88,6 +92,7 @@ jobs:
 
       - name: Validate generated files
         run: |
+          node --input-type=module -e "import fs from 'node:fs'; import {validateFoundationBundle} from './scripts/foundation-protected-handoff.mjs'; validateFoundationBundle(...['latest-snapshot','intelligence-quality','global-source-health'].map(name=>JSON.parse(fs.readFileSync('data/'+name+'.json'))));"
           node -e "const fs=require('fs');const s=JSON.parse(fs.readFileSync('data/latest-snapshot.json'));if(!s.generatedAt||!Array.isArray(s.providers)||!s.foundation||!s.reliability||!s.reliability.marketEnrichmentAt||!s.research)process.exit(1);if(!Number.isFinite(s.dataQuality))process.exit(1);console.log(s.headline,'quality',s.dataQuality,'freshness',s.freshness?.status,'research',s.research.companyCount)"
           node -e "const fs=require('fs');const h=JSON.parse(fs.readFileSync('data/source-health.json'));if(!Array.isArray(h.sources))process.exit(1);console.log('Sources checked:',h.sources.length)"
           node -e "const fs=require('fs');const r=JSON.parse(fs.readFileSync('data/fundamental-research.json'));if(!Array.isArray(r.companies)||!Number.isFinite(r.coveragePercent)||!r.source)process.exit(1);console.log('Fundamental companies:',r.companyCount,'coverage',r.coveragePercent,'average',r.averageScore)"

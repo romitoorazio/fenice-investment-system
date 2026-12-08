@@ -7,12 +7,34 @@ import {
   filterFreshValidationEvidence,
   parseStooqTimestamp,
   settleWithConcurrency,
+  finalFoundationEvidence,
+  boundedFoundationTargets,
 } from "../lib/intelligence/quality-engine.mjs";
 import {
   recoverFinra,
   recoverOptionalIntelligenceSources,
 } from "../lib/intelligence/optional-source-recovery.mjs";
 
+const finalMarketFixture=[
+  {symbol:"AAPL",assetClass:"Azioni",currency:"USD",source:"Yahoo Finance chart fallback",price:100,observedAt:"2026-12-03T10:00:00Z"},
+  {symbol:"ENI.MI",assetClass:"Azioni",currency:"EUR",source:"Yahoo Finance chart fallback",price:14,observedAt:"2026-12-03T10:00:00Z"},
+];
+const finalEvidence=finalFoundationEvidence(finalMarketFixture,[
+  {...finalMarketFixture[0],source:"Yahoo Finance independent validation",observedAt:"2026-12-03T10:00:01Z"},
+  {...finalMarketFixture[0],source:"Stooq",price:99},
+  {...finalMarketFixture[0],source:"Stooq public fallback",price:99},
+  {...finalMarketFixture[0],symbol:"SPY",source:"Stooq"},
+  {...finalMarketFixture[1],currency:"USD",source:"Stooq"},
+]);
+assert.equal(finalEvidence.length,3);
+assert.equal(finalEvidence.filter(x=>x.symbol==="AAPL").length,2);
+assert.equal(finalEvidence.filter(x=>x.symbol==="AAPL"&&x.source==="Yahoo Finance").length,1);
+assert.deepEqual(boundedFoundationTargets(finalMarketFixture,finalEvidence,32,Date.parse("2026-12-03T11:00:00Z")),[]);
+assert.equal(boundedFoundationTargets(finalMarketFixture,finalEvidence,32,Date.parse("2026-12-08T11:00:00Z")).length,2);
+assert.equal(boundedFoundationTargets([finalMarketFixture[0],{...finalMarketFixture[0],currency:"EUR"}],[],32).length,2);
+const largeFinal=Array.from({length:100},(_,i)=>({symbol:"A"+i,assetClass:"Azioni",currency:"USD",source:"Alpha Vantage",price:10}));
+assert.equal(boundedFoundationTargets(largeFinal,largeFinal).length,32);
+assert.equal(boundedFoundationTargets(largeFinal,largeFinal)[0].symbol,"A0");
 const observations = [
   { symbol: "BTC", name: "Bitcoin", assetClass: "Criptovaluta", currency: "USD", source: "CoinGecko" },
   { symbol: "ETH", name: "Ethereum", assetClass: "Criptovaluta", currency: "USD", source: "CoinGecko" },

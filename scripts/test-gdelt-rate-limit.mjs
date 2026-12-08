@@ -3,13 +3,13 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const code = readFileSync(new URL("./check-global-sources.mjs", import.meta.url), "utf8");
-const start = code.indexOf("async function probe(source)");
+const start = code.indexOf("async function probe(source, snapshotOnly = false)");
 const end = code.indexOf("async function probeSources", start);
 assert.ok(start >= 0 && end > start);
 const source = { id: "gdelt", critical: false, regions: ["global"] };
 const now = new Date("2026-11-24T12:00:00Z");
 const lastSuccessfulAt = "2026-11-24T11:00:00Z";
-async function run(responses, previous, id = "gdelt") {
+async function run(responses, previous, id = "gdelt", snapshotOnly = false, critical = false) {
   const calls = [];
   const sleeps = [];
   const context = {
@@ -24,7 +24,7 @@ async function run(responses, previous, id = "gdelt") {
     sleep: async ms => { sleeps.push(ms); },
   };
   const probe = vm.runInNewContext(code.slice(start,end) + "\nprobe", context);
-  const result = await probe({...source,id});
+  const result = await probe({...source,id,critical},snapshotOnly);
   return {result,calls,sleeps};
 }
 const limited = {ok:false,httpStatus:429,bytes:100,detail:"HTTP 429",retryAfterMs:30000};
@@ -66,4 +66,24 @@ assert.equal(refused.result.status,"failed");
 assert.equal(refused.result.httpStatus,403);
 const otherTransport = await run([{ok:false,httpStatus:null,bytes:0,detail:"fetch failed"},success],prior,"other");
 assert.equal(otherTransport.calls.length,2);
+const optional = await run([limited,success],prior,"other",true);
+assert.equal(optional.calls.length,1);
+assert.equal(optional.sleeps.length,0);
+const transport = {ok:false,httpStatus:503,bytes:0,detail:"HTTP 503"};
+const critical = await run([transport,success],prior,"other",true,true);
+assert.deepEqual(critical.calls,["primary","fallback"]);
+assert.equal(critical.sleeps.length,0);
+const boundedOptional = await run([transport,success],prior,"other",true);
+assert.equal(boundedOptional.calls.length,1);
+assert.equal(boundedOptional.sleeps.length,0);
+const secFallback=await run([{ok:false,httpStatus:403,bytes:0,detail:"HTTP 403"},success],prior,"sec",true,true);
+assert.deepEqual(secFallback.calls,["primary","fallback"]);
+assert.equal(secFallback.sleeps.length,0);
+assert.equal(secFallback.result.status,"healthy");
+assert.equal(secFallback.result.attempts,2);
+assert.equal(secFallback.result.endpointUsed,"fallback");
+const secLimited=await run([limited,success],prior,"sec",true,true);
+assert.deepEqual(secLimited.calls,["primary"]);
+assert.equal(secLimited.sleeps.length,0);
+assert.equal(secLimited.result.httpStatus,429);
 console.log("GDELT shared-quota regression: PASS");

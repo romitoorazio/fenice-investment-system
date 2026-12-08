@@ -14,7 +14,7 @@ if (!/endpointUsed:\s*redactString\(endpoint\)/.test(checker)) {
 if (!/endpointUsed:\s*redactString\(best\?\.endpoint\)/.test(checker)) {
   throw new Error("Failed source probes must persist only a redacted endpointUsed value.");
 }
-if (!/const report = sanitizeForStorage\(/.test(checker)) {
+if (!/: sanitizeForStorage\(\{/.test(checker)||! /snapshotOnly \? compactFoundationHealth\(/.test(checker)) {
   throw new Error("The complete source-health report must be sanitized before it is serialized.");
 }
 if (!/api_key\|apikey\|key\|token\|access_token/.test(checker)) {
@@ -71,4 +71,16 @@ if (!/shouldAttemptGdeltRecovery\(upstreamHealth, Date\.now\(\)\)/.test(reliabil
   throw new Error("GDELT recovery must reuse recently checked upstream status rather than duplicate requests.");
 }
 
+// The snapshot-only mode bounds additional requests across endpoints,
+// including provider refusals, without changing ordinary scheduled retries.
+assert.match(checker,/async function probe\(source, snapshotOnly = false\)/);
+assert.match(checker,/probe\(list\[index\], snapshotOnly\)/);
+assert.match(checker,/probeSources\(registry\.sources, configuredConcurrency, snapshotOnly\)/);
+assert.match(checker,/const snapshotBudget = source\.critical \? 2 : 1;/);
+assert.match(checker,/const attemptsPerEndpoint = snapshotOnly \? 1 : 3;/);
+assert.match(checker,/if \(snapshotOnly && attempts >= snapshotBudget\) break endpointLoop;[\s\S]*?attempts \+= 1;[\s\S]*?await request\(source, endpoint, attempt\)/);
+// Exercise the actual probe in a VM instead of matching nested JavaScript
+// braces with a fragile regular expression. Includes SEC 403/429 behavior.
+await import("./test-gdelt-rate-limit.mjs");
+assert.match(checker,/if \(attempt < attemptsPerEndpoint && isTransientFailure/);
 console.log("Source checker security invariants PASS.");

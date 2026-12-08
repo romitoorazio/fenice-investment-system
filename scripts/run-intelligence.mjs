@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { foundationIntelligenceInputHash, assertFoundationSourceHealth } from "./foundation-protected-handoff.mjs";
 import {
   computeIntelligenceConfidence,
   computeSourceConcentration,
@@ -10,6 +11,9 @@ import {
   filterFreshValidationEvidence,
   parseStooqTimestamp,
   settleWithConcurrency,
+  finalFoundationEvidence,
+  boundedFoundationTargets,
+  foundationProviderFamily,
 } from "../lib/intelligence/quality-engine.mjs";
 import {
   buildCrossSourceValidation,
@@ -216,7 +220,7 @@ async function fetchKrakenEvidence(symbol, expectedName) {
   };
 }
 
-async function collectIndependentMarketEvidence(baseObservations) {
+async function collectIndependentMarketEvidence(baseObservations, finalMarkets = null) {
   const evidence = baseObservations
     .filter((item) => normalizeSymbol(item.symbol) && Number.isFinite(Number(item.price)))
     .map((item) => ({
@@ -231,7 +235,8 @@ async function collectIndependentMarketEvidence(baseObservations) {
     }));
 
   const yahooTargets = new Map();
-  for (const [, symbol, assetClass] of comparisonUniverse) {
+  const seedUniverse = finalMarkets ? [] : comparisonUniverse;
+  for (const [, symbol, assetClass] of seedUniverse) {
     yahooTargets.set(normalizeSymbol(symbol), { symbol: normalizeSymbol(symbol), assetClass });
   }
   for (const item of evidence) {
@@ -245,11 +250,12 @@ async function collectIndependentMarketEvidence(baseObservations) {
     }
   }
 
-  const stooqTargets = deriveStooqTargets(evidence, comparisonUniverse, 32);
+  const stooqTargets = deriveStooqTargets(evidence, seedUniverse, 32);
+  const yahooValidationTargets = finalMarkets ? boundedFoundationTargets(finalMarkets, evidence, 32) : [...yahooTargets.values()];
   const cryptoVenueTargets = deriveCryptoVenueTargets(evidence, 12);
   const taskFactories = [
     ...stooqTargets.map(([code, symbol, assetClass]) => () => fetchStooqEvidence(code, symbol, assetClass)),
-    ...[...yahooTargets.values()].map(({ symbol, assetClass, expectedName }) => () => fetchYahooEvidence(symbol, assetClass, expectedName)),
+    ...yahooValidationTargets.map(({ symbol, assetClass, expectedName }) => () => fetchYahooEvidence(symbol, assetClass, expectedName)),
     ...cryptoVenueTargets.map(([symbol, expectedName]) => () => fetchCoinbaseEvidence(symbol, expectedName)),
     ...cryptoVenueTargets.map(([symbol, expectedName]) => () => fetchKrakenEvidence(symbol, expectedName)),
   ];
@@ -269,10 +275,10 @@ async function escalateCryptoConflicts(observations, now) {
   const taskFactories = [];
   for (const target of targets) {
     const existing = new Set(target.existingSources || []);
-    if (!existing.has("Coinbase Exchange independent validation")) {
+    if (![...existing].some(source=>foundationProviderFamily(source)==="Coinbase Exchange")) {
       taskFactories.push(() => fetchCoinbaseEvidence(target.symbol, target.name));
     }
-    if (!existing.has("Kraken independent validation")) {
+    if (![...existing].some(source=>foundationProviderFamily(source)==="Kraken")) {
       taskFactories.push(() => fetchKrakenEvidence(target.symbol, target.name));
     }
   }
@@ -287,7 +293,16 @@ async function escalateCryptoConflicts(observations, now) {
 }
 
 async function main() {
-  await runFoundation();
+  const args = process.argv.slice(2);
+  if (args.length && (args.length !== 1 || args[0] !== "--snapshot-only")) throw new Error("INVALID_INTELLIGENCE_MODE");
+  const snapshotOnly = args[0] === "--snapshot-only";
+  if (!snapshotOnly) {
+    await runFoundation();
+    if (process.env.FENICE_FOUNDATION_DEFER_INTELLIGENCE === "1") {
+      console.log("Foundation collection complete; independent market validation deferred to final snapshot.");
+      return;
+    }
+  }
   const snapshot = JSON.parse(await readFile(snapshotPath, "utf8"));
   let globalSourceHealth = {};
   try {
@@ -297,15 +312,22 @@ async function main() {
   }
 
   const now = Date.now();
+  // Any caller using final-snapshot mode must provide a genuinely recent
+  // source-health report generated before the current market snapshot.
+  if (snapshotOnly) assertFoundationSourceHealth(snapshot, globalSourceHealth, now);
   const providers = Array.isArray(snapshot.providers) ? snapshot.providers : [];
   const markets = Array.isArray(snapshot.markets) ? snapshot.markets : [];
   const preservedObservations = Array.isArray(snapshot.marketObservations) && snapshot.marketObservations.length
     ? snapshot.marketObservations
     : markets;
-  let observations = await collectIndependentMarketEvidence(preservedObservations);
+  // Final-only evidence, one observation per provider family. No legacy
+  // comparison universe and no extra Yahoo request for Yahoo-backed quotes.
+  const validationInputs = snapshotOnly ? finalFoundationEvidence(markets, preservedObservations) : preservedObservations;
+  let observations = await collectIndependentMarketEvidence(validationInputs, snapshotOnly ? markets : null);
+  if (snapshotOnly) observations = finalFoundationEvidence(markets, observations);
   const escalation = await escalateCryptoConflicts(observations, now);
-  observations = escalation.observations;
-  const freshObservations = filterFreshValidationEvidence(observations, { now });
+  observations = snapshotOnly ? finalFoundationEvidence(markets, escalation.observations) : escalation.observations;
+  const freshObservations = filterFreshValidationEvidence(observations, { now: Date.now() });
   const staleEvidenceExcluded = Math.max(0, observations.length - freshObservations.length);
 
   const sourceQuality = providers.map((provider) => ({
@@ -336,8 +358,11 @@ async function main() {
   });
   const intelligenceConfidence = confidenceModel.confidence;
 
+  const reportAt = Date.now();
+  if (snapshotOnly) assertFoundationSourceHealth(snapshot, globalSourceHealth, reportAt);
   const report = {
-    generatedAt: new Date().toISOString(),
+    generatedAt: new Date(reportAt).toISOString(),
+    ...(snapshotOnly ? { foundationInputSha256: foundationIntelligenceInputHash(snapshot, globalSourceHealth) } : {}),
     intelligenceConfidence,
     confidenceModel,
     sourceQuality,
