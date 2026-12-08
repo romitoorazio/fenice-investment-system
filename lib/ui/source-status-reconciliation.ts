@@ -17,6 +17,49 @@ type Candidate = {
   stale: boolean; checkedMs: number; validObservation: boolean;
 };
 
+// Public projection shared by detailed and compact source-health reports.
+// Never copy arbitrary provider fields or raw upstream error messages.
+type PublicSourceInput = {
+  id: string; name: string; category: string; authority: string; regions: string[];
+  status: string; checkedAt: string; critical?: boolean; stale?: boolean;
+  lastSuccessfulAt?: string; staleAgeMinutes?: number | null;
+  latencyMs?: unknown; httpStatus?: unknown;
+};
+
+const PUBLIC_SOURCE_DETAILS: Readonly<Record<Status, string>> = {
+  healthy: "Controllo fonte riuscito.",
+  degraded: "Controllo fonte parziale.",
+  failed: "Controllo fonte non riuscito.",
+  unconfigured: "Fonte non configurata.",
+  unknown: "Stato fonte non disponibile.",
+};
+const finiteDiagnostic = (value: unknown) =>
+  typeof value === "number" && Number.isFinite(value) ? value : null;
+
+export function withSourceDiagnostics(source: PublicSourceInput) {
+  const status: Status = Object.hasOwn(PUBLIC_SOURCE_DETAILS, source.status)
+    ? source.status as Status : "unknown";
+  const stale = source.stale === true;
+  return {
+    id: source.id,
+    name: source.name,
+    category: source.category,
+    authority: source.authority,
+    regions: source.regions,
+    critical: source.critical === true,
+    status,
+    checkedAt: source.checkedAt,
+    stale,
+    ...(typeof source.lastSuccessfulAt === "string" ? { lastSuccessfulAt: source.lastSuccessfulAt } : {}),
+    ...(stale && finiteDiagnostic(source.staleAgeMinutes) !== null
+      ? { staleAgeMinutes: source.staleAgeMinutes } : {}),
+    detail: stale && status === "degraded"
+      ? "Ultimo esito valido conservato; dato non nuovo." : PUBLIC_SOURCE_DETAILS[status],
+    latencyMs: finiteDiagnostic(source.latencyMs),
+    httpStatus: finiteDiagnostic(source.httpStatus),
+  };
+}
+
 const ALLOWED = new Set(["healthy", "degraded", "failed", "unconfigured", "unknown"]);
 const DAY_MS = 86_400_000;
 const CLOCK_TOLERANCE_MS = 5_000;
