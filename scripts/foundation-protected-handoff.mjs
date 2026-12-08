@@ -52,7 +52,12 @@ export function foundationIntelligenceInputHash(snapshot,health){
 export function assertFoundationSourceHealth(snapshot,health,now=Date.now()){
   const snapshotAt=Date.parse(snapshot?.generatedAt);
   const healthAt=Date.parse(health?.generatedAt);
-  if(!Array.isArray(health?.sources)||!health.sources.length||!['GREEN','AMBER','RED'].includes(health.gate))die('SOURCE_HEALTH_INVALID');
+  if(!Array.isArray(health?.sources)||!health.sources.length
+    ||health.sources.some(source=>!source||typeof source!=='object'||Array.isArray(source)
+      ||typeof source.id!=='string'||!source.id.trim()||source.id!==source.id.trim()
+      ||!['healthy','degraded','failed','unconfigured'].includes(source.status))
+    ||new Set(health.sources.map(source=>source.id)).size!==health.sources.length
+    ||!['GREEN','AMBER','RED'].includes(health.gate))die('SOURCE_HEALTH_INVALID');
   if(![snapshotAt,healthAt,now].every(Number.isFinite)
     ||healthAt>snapshotAt||snapshotAt>now
     ||snapshotAt-healthAt>30*60*1000||now-healthAt>45*60*1000)die('BUNDLE_TIMESTAMP_MISMATCH');

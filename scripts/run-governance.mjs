@@ -2,10 +2,12 @@ import { spawn } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { assertFoundationSourceHealth } from "./foundation-protected-handoff.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const snapshotPath = path.join(root, "data", "latest-snapshot.json");
 const governancePath = path.join(root, "data", "decision-governance.json");
+const globalSourceHealthPath = path.join(root, "data", "global-source-health.json");
 
 function runIntelligence(args = []) {
   return new Promise((resolve, reject) => {
@@ -147,8 +149,12 @@ async function main() {
     dailyPath = path.join(root, "data", "history", new Date(researchTime).toISOString().slice(0, 10) + ".json");
     const daily = JSON.parse(await readFile(dailyPath, "utf8"));
     assertSameFoundationRun(snapshot, daily, now);
-    // The full Foundation collector ran upstream. Validate the final enriched
-    // inputs once, without re-running collectors or altering the daily date.
+    // Every npm foundation caller (including Fenice X) refreshes source
+    // health before collection. Enforce freshness here too, before spawning
+    // Intelligence, so direct finalization cannot accept an old report.
+    const globalSourceHealth = JSON.parse(await readFile(globalSourceHealthPath, "utf8"));
+    assertFoundationSourceHealth(snapshot, globalSourceHealth, now.getTime());
+    // Validate the final enriched inputs once, without repeating collection.
     await runIntelligence(["--snapshot-only"]);
     snapshot = JSON.parse(await readFile(snapshotPath, "utf8"));
     now = new Date();

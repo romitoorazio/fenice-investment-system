@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, copyFile, mkdir, mkdtemp, writeFile, rm } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { applyGovernance, computeRegime, assertSameFoundationRun } from "./run-governance.mjs";
 const now = new Date("2026-12-02T23:24:00.000Z");
 const snapshot = {
@@ -40,4 +44,45 @@ assert.throws(()=>assertSameFoundationRun(snapshot,daily,new Date("2026-12-03T02
 const pkg=JSON.parse(await readFile(new URL("../package.json",import.meta.url),"utf8"));
 assert.ok(pkg.scripts.foundation.startsWith("node scripts/check-global-sources.mjs --snapshot-only && node scripts/run-reliability-layer.mjs --defer-intelligence && "));
 assert.ok(pkg.scripts.foundation.endsWith("postprocess-fundamental-research.mjs && node scripts/run-governance.mjs --finalize-only"));
-console.log("Final Foundation governance: reproduced 72 -> 45, same-run validation, locks and conservative verdict preserved PASS");
+// Exercise the real finalization CLI in a temporary workspace. A sentinel
+// child proves invalid health is rejected BEFORE any Intelligence invocation.
+const fixture = await mkdtemp(path.join(tmpdir(),"fenice-finalize-health-"));
+try {
+  const scripts=path.join(fixture,"scripts"), data=path.join(fixture,"data");
+  await mkdir(scripts);
+  await mkdir(path.join(data,"history"),{recursive:true});
+  for(const name of ["run-governance.mjs","foundation-protected-handoff.mjs"]){
+    await copyFile(new URL("./"+name,import.meta.url),path.join(scripts,name));
+  }
+  const sentinel=path.join(fixture,"intelligence-invoked");
+  await writeFile(path.join(scripts,"run-intelligence.mjs"),
+    'import {writeFileSync} from "node:fs";writeFileSync("intelligence-invoked",process.argv.slice(2).join(" "));process.exit(42);');
+  const at=Date.now();
+  const iso=ms=>new Date(ms).toISOString();
+  const current={...snapshot,generatedAt:iso(at-120000),research:{generatedAt:iso(at-60000)}};
+  const json=async(file,value)=>writeFile(path.join(data,file),JSON.stringify(value));
+  await json("latest-snapshot.json",current);
+  await json("history/"+current.research.generatedAt.slice(0,10)+".json",current);
+  const validHealth={generatedAt:iso(at-180000),gate:"AMBER",sources:[{id:"fred",status:"healthy"}]};
+  const invoke=()=>spawnSync(process.execPath,[path.join(scripts,"run-governance.mjs"),"--finalize-only"],{cwd:fixture,encoding:"utf8",timeout:10000});
+  for(const [invalid,code] of [
+    [{...validHealth,generatedAt:iso(at-86400000)},/BUNDLE_TIMESTAMP_MISMATCH/],
+    [{...validHealth,generatedAt:iso(at+60000)},/BUNDLE_TIMESTAMP_MISMATCH/],
+    [{...validHealth,sources:[{id:"fred",status:"unknown"}]},/SOURCE_HEALTH_INVALID/],
+  ]){
+    await json("global-source-health.json",invalid);
+    const rejected=invoke();
+    assert.equal(rejected.status,1,rejected.stderr);
+    assert.match(rejected.stderr,code);
+    assert.equal(existsSync(sentinel),false);
+    assert.equal(existsSync(path.join(data,"decision-governance.json")),false);
+  }
+  await json("global-source-health.json",validHealth);
+  const reached=invoke();
+  assert.equal(reached.status,1,reached.stderr);
+  assert.match(reached.stderr,/Intelligence exited with 42/);
+  assert.equal(await readFile(sentinel,"utf8"),"--snapshot-only");
+} finally {
+  await rm(fixture,{recursive:true,force:true});
+}
+console.log("Final Foundation governance: reproduced 72 -> 45, same-run validation, CLI source-health guard, locks and conservative verdict preserved PASS");

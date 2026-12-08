@@ -49,6 +49,15 @@ try{
   assert.throws(()=>assertFoundationSourceHealth(snap,{...health,generatedAt:'2026-12-02T10:00:00Z'},fixtureNow),/BUNDLE_TIMESTAMP_MISMATCH/);
   assert.throws(()=>assertFoundationSourceHealth(snap,health,Date.parse('2026-12-03T10:46:00Z')),/BUNDLE_TIMESTAMP_MISMATCH/);
   assert.throws(()=>assertFoundationSourceHealth(snap,{...health,sources:[]},fixtureNow),/SOURCE_HEALTH_INVALID/);
+  const malformedSources=[
+    [null], [42], [{}], [{id:"",status:"healthy"}], [{id:" fred",status:"healthy"}],
+    [{id:"fred",status:"unknown"}], [{id:"fred"}],
+    [{id:"fred",status:"healthy"},{id:"fred",status:"degraded"}],
+  ];
+  for(const sources of malformedSources)
+    assert.throws(()=>assertFoundationSourceHealth(snap,{...health,sources},fixtureNow),/SOURCE_HEALTH_INVALID/);
+  for(const status of ["healthy","degraded","failed","unconfigured"])
+    assert.doesNotThrow(()=>assertFoundationSourceHealth(snap,{...health,sources:[{id:"fred",status}]},fixtureNow));
   assert.throws(()=>assertFoundationSourceHealth(snap,{...health,generatedAt:'2026-12-03T10:04:00Z'},fixtureNow),/BUNDLE_TIMESTAMP_MISMATCH/);
   quality.foundationInputSha256=foundationIntelligenceInputHash(snap,health);
   const file='data/latest-snapshot.json',write=(p,v)=>{fs.mkdirSync(path.dirname(path.join(root,p)),{recursive:true});fs.writeFileSync(path.join(root,p),JSON.stringify(v)+'\n');};
@@ -66,6 +75,18 @@ try{
   assert.throws(()=>stageFoundationHandoff(args),/INTELLIGENCE_INPUT_MISMATCH/);
   write('data/global-source-health.json',{...health,sources:[{id:'fred',status:'failed'}]});
   assert.throws(()=>stageFoundationHandoff(args),/INTELLIGENCE_INPUT_MISMATCH/);
+  write('data/global-source-health.json',health);
+  // Even a freshly recomputed hash cannot legitimize malformed source records.
+  for(const sources of malformedSources){
+    const malformedHealth={...health,sources};
+    const malformedQuality={...quality,foundationInputSha256:foundationIntelligenceInputHash(snap,malformedHealth)};
+    write(file,{...snap,value:2,intelligence:malformedQuality});
+    write('data/intelligence-quality.json',malformedQuality);
+    write('data/global-source-health.json',malformedHealth);
+    assert.throws(()=>stageFoundationHandoff(args),/SOURCE_HEALTH_INVALID/);
+  }
+  write(file,{...snap,value:2});
+  write('data/intelligence-quality.json',quality);
   write('data/global-source-health.json',health);
   const staleHealth={...health,generatedAt:'2026-12-02T10:00:00Z'};
   const staleQuality={...quality,foundationInputSha256:foundationIntelligenceInputHash(snap,staleHealth)};
