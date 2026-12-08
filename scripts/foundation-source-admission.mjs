@@ -13,6 +13,23 @@ export function admissibleQuote(price,change,observedAt,now=Date.now()){
   return Number.isFinite(price)&&price>0&&Number.isFinite(change)&&currentQuote(observedAt,now);
 }
 
+// Count each candidate symbol once; only complete, current quotes are fresh.
+export function quoteFreshness(markets,now=Date.now()){
+  const bySymbol=new Map();
+  for(const row of markets){
+    const symbol=String(row?.symbol||"").toUpperCase();
+    if(!symbol)continue;
+    const valid=admissibleQuote(row.price,row.changePercent,row.observedAt,now);
+    bySymbol.set(symbol,Boolean(bySymbol.get(symbol)||valid));
+  }
+  const total=bySymbol.size,fresh=[...bySymbol.values()].filter(Boolean).length;
+  return {fresh,total,rejected:total-fresh};
+}
+
+export function nvdResponseComplete(data){
+  return Number.isInteger(data?.totalResults)&&data.totalResults>=0&&Array.isArray(data.vulnerabilities)&&data.totalResults===data.vulnerabilities.length;
+}
+
 export function templateTitle(title){
   return /^\s*formatting instructions for (?:the )?workshop\b/i.test(String(title||"").replace(/\s+/g," ").trim());
 }
