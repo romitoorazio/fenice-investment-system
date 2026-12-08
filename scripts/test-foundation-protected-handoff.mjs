@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import './test-foundation-source-admission.mjs';
-import {summarizeSourceHealth} from '../lib/intelligence/source-health-summary.mjs';
+import {compactFoundationHealth} from '../lib/intelligence/source-health-summary.mjs';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import os from 'node:os';
@@ -10,7 +10,7 @@ import {allowedFoundationPath,stageFoundationHandoff,verifyFoundationHandoff,fou
 // Protect the real producer call chain, not just a synthetic fixture.
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const workflow=read('.github/workflows/autonomy.yml');
-assert.match(workflow,/run: npm run foundation[\s\S]*?validateFoundationBundle\([\s\S]*?foundation-protected-handoff\.mjs stage/);
+assert.match(workflow,/run: npm run foundation[\s\S]*?validateFoundationBundle\(\.\.\.\['latest-snapshot','intelligence-quality','global-source-health'\]\.map\(name=>JSON\.parse\(fs\.readFileSync\('data\/'\+name\+'\.json'\)\)\)\);[\s\S]*?foundation-protected-handoff\.mjs stage/);
 assert.match(read('.github/workflows/fenice-x.yml'),/run: npm run foundation/);
 assert.doesNotMatch(workflow,/run: npm run sources:check -- --snapshot-only/);
 const foundationCommand=JSON.parse(read('package.json')).scripts.foundation;
@@ -44,8 +44,9 @@ try{
   git('init','-q');git('config','user.name','fixture');git('config','user.email','fixture@example.invalid');
   const quality={generatedAt:'2026-12-03T10:03:00.000Z',intelligenceConfidence:74};
   const registry=JSON.parse(read('data/global-source-registry.json'));
-  const sources=registry.sources.map(s=>({id:s.id,critical:Boolean(s.critical),status:'healthy'}));
-  const health={generatedAt:'2026-12-03T10:00:00.000Z',sources,...summarizeSourceHealth(registry,sources)};
+  const healthAt='2026-12-03T10:00:00.000Z';
+  const sources=registry.sources.map(s=>({id:s.id,critical:Boolean(s.critical),status:'healthy',checkedAt:healthAt,lastSuccessfulAt:healthAt,stale:false}));
+  const health=compactFoundationHealth(registry,sources,healthAt);
   const snap={generatedAt:'2026-12-03T10:02:00.000Z',reliability:{marketEnrichmentAt:'2026-12-03T10:02:15.000Z'},research:{generatedAt:'2026-12-03T10:02:30.000Z'},markets:[],providers:[],intelligence:quality,executionPolicy:{autonomousTrading:false,brokerConnectivityAllowed:false,humanConfirmationRequired:true,leverageAutomationAllowed:false},value:1};
   const fixtureNow=Date.parse(quality.generatedAt);
   assert.doesNotThrow(()=>assertFoundationSourceHealth(snap,health,fixtureNow));
@@ -60,8 +61,8 @@ try{
   for(const sources of malformedSources)
     assert.throws(()=>assertFoundationSourceHealth(snap,{...health,sources},fixtureNow),/SOURCE_HEALTH_INVALID/);
   for(const status of ["healthy","degraded","failed","unconfigured"]){
-    const changed=sources.map(s=>s.id==="fred"?{...s,status}:s);
-    assert.doesNotThrow(()=>assertFoundationSourceHealth(snap,{...health,sources:changed,...summarizeSourceHealth(registry,changed)},fixtureNow));
+    const changed=sources.map(s=>s.id==="fred"?{...s,status,lastSuccessfulAt:["healthy","degraded"].includes(status)?healthAt:undefined}:s);
+    assert.doesNotThrow(()=>assertFoundationSourceHealth(snap,compactFoundationHealth(registry,changed,healthAt),fixtureNow));
   }
   for(const bad of [
     {...health,sources:sources.map((s,i)=>i===0?{...s,id:'unknown-source'}:s)},
@@ -69,6 +70,17 @@ try{
     {...health,critical:{...health.critical,total:1}},
     {...health,gate:'RED'},
   ])assert.throws(()=>assertFoundationSourceHealth(snap,bad,fixtureNow),/SOURCE_HEALTH_INVALID/);
+  for(const badRow of [
+    {...health.sources[0],endpointUsed:"https://example.invalid/?api_key=SECRET"},
+    {...health.sources[0],detail:"untrusted secret"},
+    {...health.sources[0],checkedAt:"2026-12-02T10:00:00.000Z"},
+    {...health.sources[0],lastSuccessfulAt:"2026-12-04T10:00:00.000Z"},
+    {...health.sources[0],stale:true},
+    {...health.sources[0],staleAgeMinutes:5}
+  ])assert.throws(()=>assertFoundationSourceHealth(snap,{...health,sources:[badRow,...health.sources.slice(1)]},fixtureNow),/SOURCE_HEALTH_INVALID/);
+  const compact=compactFoundationHealth(registry,sources.map(s=>({...s,endpointUsed:"https://example.invalid/?api_key=SECRET",detail:"SECRET"})),healthAt);
+  assert.deepEqual(compact,health);
+  assert.ok(!JSON.stringify(compact).includes("SECRET"));
   for(const badTime of [123,[],[health.generatedAt],health.generatedAt.replace('.000Z','Z')])
     assert.throws(()=>assertFoundationSourceHealth(snap,{...health,generatedAt:badTime},fixtureNow),/BUNDLE_TIMESTAMP_MISMATCH/);
   assert.throws(()=>assertFoundationSourceHealth(snap,{...health,generatedAt:'2026-12-03T10:04:00.000Z'},fixtureNow),/BUNDLE_TIMESTAMP_MISMATCH/);

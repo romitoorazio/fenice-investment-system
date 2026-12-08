@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
-import {summarizeSourceHealth} from '../lib/intelligence/source-health-summary.mjs';
+import {compactFoundationHealth} from '../lib/intelligence/source-health-summary.mjs';
 const TOP=new Set(['decision-governance','fundamental-research','intelligence-quality','internet-ingestion-report','knowledge-graph','latest-snapshot','osint-intelligence','source-health','global-source-health'].map(x=>'data/'+x+'.json'));
 const RAW=/^data\/raw\/\d{4}-\d{2}-\d{2}\/(?:cisa-kev\.json|nvd-cve\.json|hacker-news\.json|arxiv-ai\.xml|clinical-trials\.json|world-bank\.json|world-bank\/(?:FP\.CPI\.TOTL\.ZG|NY\.GDP\.MKTP\.KD\.ZG)-[a-f0-9]{64}\.json)$/;
 // Keep the full trending response out of public handoffs pending redistribution evidence.
@@ -58,16 +58,14 @@ export function canonicalFoundationTime(value){
 export function assertFoundationSourceHealth(snapshot,health,now=Date.now()){
   const snapshotAt=canonicalFoundationTime(snapshot?.generatedAt);
   const healthAt=canonicalFoundationTime(health?.generatedAt);
-  const registry=JSON.parse(fs.readFileSync(new URL('../data/global-source-registry.json',import.meta.url),'utf8'));
-  let expected;
-  try { expected=summarizeSourceHealth(registry,health?.sources); }
-  catch { die('SOURCE_HEALTH_INVALID'); }
-  for(const [key,value] of Object.entries(expected)){
-    if(!isDeepStrictEqual(health[key],value))die('SOURCE_HEALTH_INVALID');
-  }
   if(![snapshotAt,healthAt,now].every(Number.isFinite)
     ||healthAt>snapshotAt||snapshotAt>now
     ||snapshotAt-healthAt>30*60*1000||now-healthAt>45*60*1000)die('BUNDLE_TIMESTAMP_MISMATCH');
+  const registry=JSON.parse(fs.readFileSync(new URL('../data/global-source-registry.json',import.meta.url),'utf8'));
+  let expected;
+  try { expected=compactFoundationHealth(registry,health?.sources,health?.generatedAt); }
+  catch { die('SOURCE_HEALTH_INVALID'); }
+  if(!isDeepStrictEqual(health,expected))die('SOURCE_HEALTH_INVALID');
 }
 export function validateFoundationBundle(snapshot,intelligence,health){
   assertSafety(snapshot);

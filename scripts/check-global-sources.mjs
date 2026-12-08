@@ -2,7 +2,7 @@ import { mkdir, readFile, readdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { probeOfficialImfWeoWorkbook } from "../lib/intelligence/imf-weo-workbook-probe.mjs";
-import { summarizeSourceHealth } from "../lib/intelligence/source-health-summary.mjs";
+import { summarizeSourceHealth, compactFoundationHealth } from "../lib/intelligence/source-health-summary.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const registryPath = path.join(root, "data", "global-source-registry.json");
@@ -365,7 +365,7 @@ const results = await probeSources(registry.sources, configuredConcurrency, snap
 const summary = summarizeSourceHealth(registry, results);
 const {gate,reliabilityScore,critical:{ready:criticalReady,failures:criticalFailures,total:criticalTotal}} = summary;
 
-const report = sanitizeForStorage({
+const report = snapshotOnly ? compactFoundationHealth(registry,results,now.toISOString()) : sanitizeForStorage({
   version: registry.version,
   generatedAt: now.toISOString(),
   ...summary,

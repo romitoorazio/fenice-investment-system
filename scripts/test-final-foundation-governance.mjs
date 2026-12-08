@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { applyGovernance, computeRegime, assertSameFoundationRun } from "./run-governance.mjs";
-import { summarizeSourceHealth } from "../lib/intelligence/source-health-summary.mjs";
+import { compactFoundationHealth } from "../lib/intelligence/source-health-summary.mjs";
 const now = new Date("2026-12-02T23:24:00.000Z");
 const snapshot = {
   generatedAt: "2026-12-02T23:21:00.000Z",
@@ -68,8 +68,9 @@ try {
   await json("latest-snapshot.json",current);
   await json("history/"+current.research.generatedAt.slice(0,10)+".json",current);
   const registry=JSON.parse(await readFile(path.join(data,"global-source-registry.json"),"utf8"));
-  const sources=registry.sources.map(s=>({id:s.id,critical:Boolean(s.critical),status:"healthy"}));
-  const validHealth={generatedAt:iso(at-180000),sources,...summarizeSourceHealth(registry,sources)};
+  const checkedAt=iso(at-180000);
+  const sources=registry.sources.map(s=>({id:s.id,critical:Boolean(s.critical),status:"healthy",checkedAt,lastSuccessfulAt:checkedAt,stale:false}));
+  const validHealth=compactFoundationHealth(registry,sources,checkedAt);
   const invoke=()=>spawnSync(process.execPath,[path.join(scripts,"run-governance.mjs"),"--finalize-only"],{cwd:fixture,encoding:"utf8",timeout:10000});
   for(const [invalid,code] of [
     [{...validHealth,generatedAt:iso(at-86400000)},/BUNDLE_TIMESTAMP_MISMATCH/],

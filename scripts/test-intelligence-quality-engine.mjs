@@ -29,7 +29,9 @@ const finalEvidence=finalFoundationEvidence(finalMarketFixture,[
 assert.equal(finalEvidence.length,3);
 assert.equal(finalEvidence.filter(x=>x.symbol==="AAPL").length,2);
 assert.equal(finalEvidence.filter(x=>x.symbol==="AAPL"&&x.source==="Yahoo Finance").length,1);
-assert.deepEqual(boundedFoundationTargets(finalMarketFixture,finalEvidence),[]);
+assert.deepEqual(boundedFoundationTargets(finalMarketFixture,finalEvidence,32,Date.parse("2026-12-03T11:00:00Z")),[]);
+assert.equal(boundedFoundationTargets(finalMarketFixture,finalEvidence,32,Date.parse("2026-12-08T11:00:00Z")).length,2);
+assert.equal(boundedFoundationTargets([finalMarketFixture[0],{...finalMarketFixture[0],currency:"EUR"}],[],32).length,2);
 const largeFinal=Array.from({length:100},(_,i)=>({symbol:"A"+i,assetClass:"Azioni",currency:"USD",source:"Alpha Vantage",price:10}));
 assert.equal(boundedFoundationTargets(largeFinal,largeFinal).length,32);
 assert.equal(boundedFoundationTargets(largeFinal,largeFinal)[0].symbol,"A0");

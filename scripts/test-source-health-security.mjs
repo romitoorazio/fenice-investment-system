@@ -14,7 +14,7 @@ if (!/endpointUsed:\s*redactString\(endpoint\)/.test(checker)) {
 if (!/endpointUsed:\s*redactString\(best\?\.endpoint\)/.test(checker)) {
   throw new Error("Failed source probes must persist only a redacted endpointUsed value.");
 }
-if (!/const report = sanitizeForStorage\(/.test(checker)) {
+if (!/: sanitizeForStorage\(\{/.test(checker)||! /snapshotOnly \? compactFoundationHealth\(/.test(checker)) {
   throw new Error("The complete source-health report must be sanitized before it is serialized.");
 }
 if (!/api_key\|apikey\|key\|token\|access_token/.test(checker)) {
@@ -79,6 +79,6 @@ assert.match(checker,/probeSources\(registry\.sources, configuredConcurrency, sn
 assert.match(checker,/const snapshotBudget = source\.critical \? 2 : 1;/);
 assert.match(checker,/const attemptsPerEndpoint = snapshotOnly \? 1 : 3;/);
 assert.match(checker,/if \(snapshotOnly && attempts >= snapshotBudget\) break endpointLoop;[\s\S]*?attempts \+= 1;[\s\S]*?await request\(source, endpoint, attempt\)/);
-assert.match(checker,/if \(snapshotOnly && \[403, 429\]\.includes\(result\.httpStatus\)\) \{[\s\S]*?source\.id === "sec" && result\.httpStatus === 403 && source\.critical\) continue;[\s\S]*?break endpointLoop;/);
+assert.match(checker,/if \(snapshotOnly && \[403, 429\]\.includes\(result\.httpStatus\)\) \{[^{}]*?source\.id === "sec" && result\.httpStatus === 403 && source\.critical\) continue;[^{}]*?break endpointLoop;\s*\}/);
 assert.match(checker,/if \(attempt < attemptsPerEndpoint && isTransientFailure/);
 console.log("Source checker security invariants PASS.");
