@@ -2,16 +2,36 @@ import assert from "node:assert/strict";
 import { reconcileSourceStatus, withSourceDiagnostics } from "../lib/ui/source-status-reconciliation.ts";
 
 const compactSource = {
-  id: "sec", status: "degraded", stale: true, checkedAt: "2026-10-16T17:41:00Z",
-  lastSuccessfulAt: "2026-10-16T16:00:00Z", detail: "Ultimo esito valido conservato; dato non nuovo.",
+  id: "sec", name: "SEC", category: "regulatory", authority: "regulator", regions: ["US"],
+  critical: true, status: "degraded", stale: true, checkedAt: "2026-10-16T17:41:00Z",
+  lastSuccessfulAt: "2026-10-16T16:00:00Z", staleAgeMinutes: 101,
+  detail: "Ultimo esito valido conservato; dato non nuovo.",
 };
-assert.deepEqual(withSourceDiagnostics(compactSource), { ...compactSource, latencyMs: null, httpStatus: null });
+const expectedCompact = { ...compactSource, latencyMs: null, httpStatus: null };
+assert.deepEqual(withSourceDiagnostics(compactSource), expectedCompact);
 const detailedSource = { ...compactSource, latencyMs: 42, httpStatus: 200 };
 assert.deepEqual(withSourceDiagnostics(detailedSource), detailedSource);
-assert.deepEqual(withSourceDiagnostics({ ...compactSource, latencyMs: null, httpStatus: null }),
-  { ...compactSource, latencyMs: null, httpStatus: null });
+assert.deepEqual(withSourceDiagnostics({ ...compactSource, latencyMs: null, httpStatus: null }), expectedCompact);
 assert.equal(withSourceDiagnostics({ ...compactSource, latencyMs: 0 }).latencyMs, 0);
-assert.equal(withSourceDiagnostics({ ...compactSource, httpStatus: "200" }).httpStatus, null);
+for (const invalid of ["42", NaN, Infinity, -Infinity, undefined, null]) {
+  const result = withSourceDiagnostics({ ...compactSource, latencyMs: invalid, httpStatus: invalid });
+  assert.equal(result.latencyMs, null);
+  assert.equal(result.httpStatus, null);
+}
+// Actual public response must not expose detailed probe internals or provider error text.
+const privateDiagnostics = {
+  ...detailedSource, endpointUsed: "https://example.invalid/?api_key=SECRET",
+  attempts: 2, bytes: 42, contentType: "text/plain", error: "SECRET", detail: "SECRET",
+  unexpected: "SECRET",
+};
+assert.deepEqual(withSourceDiagnostics(privateDiagnostics), detailedSource);
+assert.ok(!JSON.stringify(withSourceDiagnostics(privateDiagnostics)).includes("SECRET"));
+for (const status of ["healthy", "failed", "unconfigured", "unexpected"]) {
+  const row = withSourceDiagnostics({ ...compactSource, status, stale: false, detail: "SECRET" });
+  assert.equal(row.status, status === "unexpected" ? "unknown" : status);
+  assert.ok(!row.detail.includes("SECRET"));
+  assert.ok(!("staleAgeMinutes" in row));
+}
 
 const now = Date.parse("2026-10-16T18:00:00Z");
 const legacy = { generatedAt: "2026-10-16T16:30:00Z", sources: [
