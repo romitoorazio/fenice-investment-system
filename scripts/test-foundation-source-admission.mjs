@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {currentQuote,admissibleQuote,templateTitle,recentNvdUrl,recentNvdRecords,safeStatus} from "./foundation-source-admission.mjs";
+import {currentQuote,admissibleQuote,templateTitle,recentNvdUrl,recentNvdRecords,safeStatus,quoteFreshness,nvdResponseComplete} from "./foundation-source-admission.mjs";
 function verify(){
  const now=Date.parse("2026-12-07T18:35:00Z");
  const cv=(id,published,vulnStatus="Analyzed")=>({cve:{id,published,vulnStatus}});
@@ -23,6 +23,19 @@ function verify(){
    safeStatus({ok:false,error:"HTTP 503"}).error==="HTTP 503",
    safeStatus({ok:false,error:"Invalid JSON: raw response"}).error==="SOURCE_FETCH_FAILED",
    JSON.stringify(recentNvdRecords([cv("CVE-1999-0001","1992-01-01T00:00:00"),cv("CVE-2026-1111","2026-12-01T00:00:00"),cv("CVE-2026-2222","2026-12-07T00:00:00"),cv("CVE-2026-3333","2026-12-08T00:00:00"),cv("CVE-2026-4444","2026-12-07T00:00:00","Rejected")],now).map(x=>x.cve.id))===JSON.stringify(["CVE-2026-2222","CVE-2026-1111"]),
+   nvdResponseComplete({totalResults:1,vulnerabilities:[{}]}),
+   nvdResponseComplete({totalResults:0,vulnerabilities:[]}),
+   !nvdResponseComplete({totalResults:2,vulnerabilities:[{}]}),
+   !nvdResponseComplete({totalResults:1.5,vulnerabilities:[{}]}),
+   !nvdResponseComplete({totalResults:-1,vulnerabilities:[]}),
+   !nvdResponseComplete(null),
+   JSON.stringify(quoteFreshness([
+     {symbol:"ABC",price:10,changePercent:0,observedAt:"2026-12-07"},
+     {symbol:"abc",price:10,changePercent:0,observedAt:"2026-12-01"},
+     {symbol:"BAD",price:0,changePercent:1,observedAt:"2026-12-07"},
+     {symbol:"OLD",price:10,changePercent:1,observedAt:"2026-12-01"},
+     {symbol:"ABC",price:11,changePercent:1,observedAt:"2026-12-07"}
+   ],now))===JSON.stringify({fresh:1,total:3,rejected:2}),
    !("text" in safeStatus({ok:true,status:200,text:"raw restricted response"}))
  ];
 }
