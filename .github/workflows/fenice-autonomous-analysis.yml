@@ -3,7 +3,8 @@ name: Fenice Autonomous Analysis
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17 */6 * * *"
+    # Stagger the independent analysis from Foundation (minute 17).
+    - cron: "47 */6 * * *"
 
 permissions:
   contents: write

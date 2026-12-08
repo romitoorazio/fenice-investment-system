@@ -4,7 +4,8 @@ import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
-const TOP=new Set(['decision-governance','fundamental-research','intelligence-quality','internet-ingestion-report','knowledge-graph','latest-snapshot','osint-intelligence','source-health'].map(x=>'data/'+x+'.json'));
+import {isDeepStrictEqual} from 'node:util';
+const TOP=new Set(['decision-governance','fundamental-research','intelligence-quality','internet-ingestion-report','knowledge-graph','latest-snapshot','osint-intelligence','source-health','global-source-health'].map(x=>'data/'+x+'.json'));
 const RAW=/^data\/raw\/\d{4}-\d{2}-\d{2}\/(?:cisa-kev\.json|nvd-cve\.json|hacker-news\.json|arxiv-ai\.xml|clinical-trials\.json|world-bank\.json|world-bank\/(?:FP\.CPI\.TOTL\.ZG|NY\.GDP\.MKTP\.KD\.ZG)-[a-f0-9]{64}\.json)$/;
 // Keep the full trending response out of public handoffs pending redistribution evidence.
 const PRIVATE_TRENDING=/^data\/raw\/\d{4}-\d{2}-\d{2}\/coingecko-trending\.json$/;
@@ -43,13 +44,26 @@ function assertSafety(snapshot){
   const e=snapshot.executionPolicy;
   if(e?.autonomousTrading!==false||e?.brokerConnectivityAllowed!==false||e?.humanConfirmationRequired!==true||e?.leverageAutomationAllowed!==false)die('UNSAFE_SNAPSHOT');
 }
+function assertCoherentBundle(root,names){
+  const files=['data/latest-snapshot.json','data/intelligence-quality.json','data/global-source-health.json'];
+  if(files.some(p=>!names.includes(p)))die('COHERENT_BUNDLE_REQUIRED');
+  const [snapshot,intelligence,health]=files.map(p=>JSON.parse(readSafe(root,p)));
+  assertSafety(snapshot);
+  if(!isDeepStrictEqual(snapshot.intelligence,intelligence))die('INTELLIGENCE_SNAPSHOT_MISMATCH');
+  const snapshotAt=Date.parse(snapshot.generatedAt),healthAt=Date.parse(health.generatedAt);
+  const intelligenceAt=Date.parse(intelligence.generatedAt);
+  if(![snapshotAt,healthAt,intelligenceAt].every(Number.isFinite)
+    ||healthAt>snapshotAt||snapshotAt-healthAt>30*60*1000
+    ||intelligenceAt<snapshotAt||intelligenceAt-healthAt>45*60*1000)die('BUNDLE_TIMESTAMP_MISMATCH');
+  if(!Array.isArray(health.sources)||!['GREEN','AMBER','RED'].includes(health.gate))die('SOURCE_HEALTH_INVALID');
+}
 export function stageFoundationHandoff({root,archive,env}){
   root=fs.realpathSync(root);
   const c=context(env,root);
   if(fs.existsSync(archive)||path.resolve(archive).startsWith(root+path.sep))die('ARCHIVE_PATH_INVALID');
   const names=changed(root);
   if(!names.includes('data/latest-snapshot.json'))die('SNAPSHOT_REQUIRED');
-  assertSafety(JSON.parse(readSafe(root,'data/latest-snapshot.json')));
+  assertCoherentBundle(root,names);
   const records=[];let total=0;
   for(const p of names){
     const body=readSafe(root,p);
@@ -79,7 +93,7 @@ export function verifyFoundationHandoff({root,archive,env}){
     total+=original.length;
     if(total>TOTAL||x.size!==original.length||x.sha256!==hash(original)||!original.equals(working)||x.baseSha256!==baseline(root,x.path))die('INTEGRITY_MISMATCH');
   }
-  assertSafety(JSON.parse(readSafe(archive,'data/latest-snapshot.json')));
+  assertCoherentBundle(archive,names);
   return names;
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){

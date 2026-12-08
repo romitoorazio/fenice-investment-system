@@ -9,6 +9,7 @@ const outputPath = path.join(root, "data", "global-source-health.json");
 const historyDir = path.join(root, "data", "source-history");
 const registry = JSON.parse(await readFile(registryPath, "utf8"));
 const now = new Date();
+const snapshotOnly = process.argv.includes("--snapshot-only");
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const FINRA_TOKEN_URL = "https://ews.fip.finra.org/fip/rest/ews/oauth2/access_token?grant_type=client_credentials";
 
@@ -351,7 +352,7 @@ async function pruneHistory(maxFiles = 120) {
   await Promise.all(entries.slice(maxFiles).map(name => unlink(path.join(historyDir, name))));
 }
 
-await mkdir(historyDir, { recursive: true });
+if (!snapshotOnly) await mkdir(historyDir, { recursive: true });
 const configuredConcurrency = Number(process.env.FENICE_SOURCE_PROBE_CONCURRENCY || 4);
 const results = await probeSources(registry.sources, configuredConcurrency);
 
@@ -394,9 +395,11 @@ const report = sanitizeForStorage({
 });
 
 await writeFile(outputPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
-const historyName = `${now.toISOString().replace(/[:.]/g, "-")}.json`;
-await writeFile(path.join(historyDir, historyName), `${JSON.stringify(report, null, 2)}\n`, "utf8");
-await pruneHistory();
+if (!snapshotOnly) {
+  const historyName = `${now.toISOString().replace(/[:.]/g, "-")}.json`;
+  await writeFile(path.join(historyDir, historyName), `${JSON.stringify(report, null, 2)}\n`, "utf8");
+  await pruneHistory();
+}
 
 console.log(`Global source health: ${gate} (${reliabilityScore}/100), critical ${criticalReady}/${criticalSources.length}, total ${results.length}.`);
 if (criticalFailures.length) console.log(`Critical failures: ${criticalFailures.join(", ")}`);
