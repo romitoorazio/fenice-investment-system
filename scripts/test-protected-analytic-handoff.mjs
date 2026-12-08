@@ -94,7 +94,11 @@ test('publisher token is scoped to trusted main publication steps',()=>{
     const use=source.indexOf('GH_TOKEN: ${{ steps.publisher-token.outputs.token }}');
     assert.ok(mint>=0&&use>mint,name);
     const step=source.slice(mint,source.indexOf('\n      - name:',mint+1));
-    assert.ok(step.includes("github.ref == 'refs/heads/main'"),name);
+    const allowed = "github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'workflow_run')";
+    const expected = name === 'paper-execution-lab' ? allowed + " && (steps.observation.outputs.ready == 'true')" : allowed;
+    const conditions = [...step.matchAll(/^        if: (.+)$/gm)].map(match=>match[1].trim());
+    assert.deepEqual(conditions,[expected],name + ': exact trusted-event condition');
+    assert.doesNotMatch(step,/pull_request/);
     assert.match(step,/actions\/create-github-app-token@[a-f0-9]{40}/);
     assert.match(step,/permission-contents: read/);
     assert.match(step,/permission-pull-requests: write/);
