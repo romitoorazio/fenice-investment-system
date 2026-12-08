@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
+import {summarizeSourceHealth} from '../lib/intelligence/source-health-summary.mjs';
 const TOP=new Set(['decision-governance','fundamental-research','intelligence-quality','internet-ingestion-report','knowledge-graph','latest-snapshot','osint-intelligence','source-health','global-source-health'].map(x=>'data/'+x+'.json'));
 const RAW=/^data\/raw\/\d{4}-\d{2}-\d{2}\/(?:cisa-kev\.json|nvd-cve\.json|hacker-news\.json|arxiv-ai\.xml|clinical-trials\.json|world-bank\.json|world-bank\/(?:FP\.CPI\.TOTL\.ZG|NY\.GDP\.MKTP\.KD\.ZG)-[a-f0-9]{64}\.json)$/;
 // Keep the full trending response out of public handoffs pending redistribution evidence.
@@ -49,35 +50,40 @@ function assertSafety(snapshot){
 export function foundationIntelligenceInputHash(snapshot,health){
   return hash(JSON.stringify([snapshot.generatedAt,snapshot.markets,snapshot.marketObservations,snapshot.providers,snapshot.research,snapshot.reliability,health]));
 }
+export function canonicalFoundationTime(value){
+  if(typeof value!=='string')return NaN;
+  const time=Date.parse(value);
+  return Number.isFinite(time)&&new Date(time).toISOString()===value?time:NaN;
+}
 export function assertFoundationSourceHealth(snapshot,health,now=Date.now()){
-  const snapshotAt=Date.parse(snapshot?.generatedAt);
-  const healthAt=Date.parse(health?.generatedAt);
-  if(!Array.isArray(health?.sources)||!health.sources.length
-    ||health.sources.some(source=>!source||typeof source!=='object'||Array.isArray(source)
-      ||typeof source.id!=='string'||!source.id.trim()||source.id!==source.id.trim()
-      ||!['healthy','degraded','failed','unconfigured'].includes(source.status))
-    ||new Set(health.sources.map(source=>source.id)).size!==health.sources.length
-    ||!['GREEN','AMBER','RED'].includes(health.gate))die('SOURCE_HEALTH_INVALID');
+  const snapshotAt=canonicalFoundationTime(snapshot?.generatedAt);
+  const healthAt=canonicalFoundationTime(health?.generatedAt);
+  const registry=JSON.parse(fs.readFileSync(new URL('../data/global-source-registry.json',import.meta.url),'utf8'));
+  let expected;
+  try { expected=summarizeSourceHealth(registry,health?.sources); }
+  catch { die('SOURCE_HEALTH_INVALID'); }
+  for(const [key,value] of Object.entries(expected)){
+    if(!isDeepStrictEqual(health[key],value))die('SOURCE_HEALTH_INVALID');
+  }
   if(![snapshotAt,healthAt,now].every(Number.isFinite)
     ||healthAt>snapshotAt||snapshotAt>now
     ||snapshotAt-healthAt>30*60*1000||now-healthAt>45*60*1000)die('BUNDLE_TIMESTAMP_MISMATCH');
 }
-function assertCoherentBundle(root,names){
-  const files=['data/latest-snapshot.json','data/intelligence-quality.json','data/global-source-health.json'];
-  if(files.some(p=>!names.includes(p)))die('COHERENT_BUNDLE_REQUIRED');
-  const [snapshot,intelligence,health]=files.map(p=>JSON.parse(readSafe(root,p)));
+export function validateFoundationBundle(snapshot,intelligence,health){
   assertSafety(snapshot);
   if(!isDeepStrictEqual(snapshot.intelligence,intelligence))die('INTELLIGENCE_SNAPSHOT_MISMATCH');
   if(intelligence.foundationInputSha256!==foundationIntelligenceInputHash(snapshot,health))die('INTELLIGENCE_INPUT_MISMATCH');
-  const snapshotAt=Date.parse(snapshot.generatedAt),healthAt=Date.parse(health.generatedAt);
-  const intelligenceAt=Date.parse(intelligence.generatedAt);
-  const enrichmentAt=Date.parse(snapshot.reliability?.marketEnrichmentAt);
-  const researchAt=Date.parse(snapshot.research?.generatedAt);
+  const times=[snapshot.generatedAt,health.generatedAt,intelligence.generatedAt,snapshot.reliability?.marketEnrichmentAt,snapshot.research?.generatedAt].map(canonicalFoundationTime);
+  const [snapshotAt,healthAt,intelligenceAt,enrichmentAt,researchAt]=times;
   const now=Date.now();
-  if(![snapshotAt,healthAt,intelligenceAt,enrichmentAt,researchAt].every(value=>Number.isFinite(value)&&value<=now)
-    ||healthAt>snapshotAt||snapshotAt-healthAt>30*60*1000
-    ||intelligenceAt<Math.max(snapshotAt,enrichmentAt,researchAt)||intelligenceAt-healthAt>45*60*1000)die('BUNDLE_TIMESTAMP_MISMATCH');
+  if(!times.every(value=>Number.isFinite(value)&&value<=now)
+    ||intelligenceAt<Math.max(snapshotAt,enrichmentAt,researchAt))die('BUNDLE_TIMESTAMP_MISMATCH');
   assertFoundationSourceHealth(snapshot,health,intelligenceAt);
+}
+function assertCoherentBundle(root,names){
+  const files=['data/latest-snapshot.json','data/intelligence-quality.json','data/global-source-health.json'];
+  if(files.some(p=>!names.includes(p)))die('COHERENT_BUNDLE_REQUIRED');
+  validateFoundationBundle(...files.map(p=>JSON.parse(readSafe(root,p))));
 }
 export function stageFoundationHandoff({root,archive,env}){
   root=fs.realpathSync(root);

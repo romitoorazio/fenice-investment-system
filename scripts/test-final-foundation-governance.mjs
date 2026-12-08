@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { applyGovernance, computeRegime, assertSameFoundationRun } from "./run-governance.mjs";
+import { summarizeSourceHealth } from "../lib/intelligence/source-health-summary.mjs";
 const now = new Date("2026-12-02T23:24:00.000Z");
 const snapshot = {
   generatedAt: "2026-12-02T23:21:00.000Z",
@@ -51,6 +52,9 @@ try {
   const scripts=path.join(fixture,"scripts"), data=path.join(fixture,"data");
   await mkdir(scripts);
   await mkdir(path.join(data,"history"),{recursive:true});
+  await mkdir(path.join(fixture,"lib","intelligence"),{recursive:true});
+  await copyFile(new URL("../lib/intelligence/source-health-summary.mjs",import.meta.url),path.join(fixture,"lib","intelligence","source-health-summary.mjs"));
+  await copyFile(new URL("../data/global-source-registry.json",import.meta.url),path.join(data,"global-source-registry.json"));
   for(const name of ["run-governance.mjs","foundation-protected-handoff.mjs"]){
     await copyFile(new URL("./"+name,import.meta.url),path.join(scripts,name));
   }
@@ -63,7 +67,9 @@ try {
   const json=async(file,value)=>writeFile(path.join(data,file),JSON.stringify(value));
   await json("latest-snapshot.json",current);
   await json("history/"+current.research.generatedAt.slice(0,10)+".json",current);
-  const validHealth={generatedAt:iso(at-180000),gate:"AMBER",sources:[{id:"fred",status:"healthy"}]};
+  const registry=JSON.parse(await readFile(path.join(data,"global-source-registry.json"),"utf8"));
+  const sources=registry.sources.map(s=>({id:s.id,critical:Boolean(s.critical),status:"healthy"}));
+  const validHealth={generatedAt:iso(at-180000),sources,...summarizeSourceHealth(registry,sources)};
   const invoke=()=>spawnSync(process.execPath,[path.join(scripts,"run-governance.mjs"),"--finalize-only"],{cwd:fixture,encoding:"utf8",timeout:10000});
   for(const [invalid,code] of [
     [{...validHealth,generatedAt:iso(at-86400000)},/BUNDLE_TIMESTAMP_MISMATCH/],

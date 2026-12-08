@@ -2,6 +2,7 @@ import { mkdir, readFile, readdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { probeOfficialImfWeoWorkbook } from "../lib/intelligence/imf-weo-workbook-probe.mjs";
+import { summarizeSourceHealth } from "../lib/intelligence/source-health-summary.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const registryPath = path.join(root, "data", "global-source-registry.json");
@@ -65,14 +66,6 @@ function endpointsFor(source) {
   return [source.endpoint, ...(source.fallbackEndpoints || [])]
     .map(endpoint => expandEndpoint(source, endpoint))
     .filter(Boolean);
-}
-
-function authorityWeight(source) {
-  if (source.critical) return 3;
-  if (source.authority === "central-bank" || source.authority === "regulator") return 2.5;
-  if (source.authority === "institutional") return 2;
-  if (source.authority === "market-data") return 1.5;
-  return 1;
 }
 
 function payloadLooksValid(source, text, contentType) {
@@ -295,6 +288,9 @@ async function probe(source, snapshotOnly = false) {
       }
       if (snapshotOnly && [403, 429].includes(result.httpStatus)) {
         best = { ...result, endpoint };
+        // SEC publishes the same official data on two hosts. Its registered
+        // alternate may be tried once on a 403, never on a quota response.
+        if (source.id === "sec" && result.httpStatus === 403 && source.critical) continue;
         break endpointLoop;
       }
       if (attempt < attemptsPerEndpoint && isTransientFailure(source, result)) {
@@ -366,41 +362,13 @@ if (!snapshotOnly) await mkdir(historyDir, { recursive: true });
 const configuredConcurrency = Number(process.env.FENICE_SOURCE_PROBE_CONCURRENCY || 4);
 const results = await probeSources(registry.sources, configuredConcurrency, snapshotOnly);
 
-const counts = results.reduce((acc, source) => {
-  acc[source.status] = (acc[source.status] || 0) + 1;
-  return acc;
-}, { healthy: 0, degraded: 0, failed: 0, unconfigured: 0 });
-
-const stateScore = { healthy: 1, degraded: 0.65, failed: 0, unconfigured: 0 };
-let weightedEarned = 0;
-let weightedPossible = 0;
-for (const source of results) {
-  const registrySource = registry.sources.find(item => item.id === source.id) || source;
-  const weight = authorityWeight(registrySource);
-  weightedPossible += weight;
-  weightedEarned += weight * (stateScore[source.status] ?? 0);
-}
-const reliabilityScore = weightedPossible ? Math.round((weightedEarned / weightedPossible) * 100) : 0;
-const criticalSources = results.filter(source => source.critical);
-const criticalReady = criticalSources.filter(source => source.status === "healthy" || source.status === "degraded").length;
-const criticalFailures = criticalSources.filter(source => source.status === "failed" || source.status === "unconfigured").map(source => source.id);
-const gate = criticalFailures.length === 0 && reliabilityScore >= 80 ? "GREEN" : reliabilityScore >= 65 ? "AMBER" : "RED";
+const summary = summarizeSourceHealth(registry, results);
+const {gate,reliabilityScore,critical:{ready:criticalReady,failures:criticalFailures,total:criticalTotal}} = summary;
 
 const report = sanitizeForStorage({
   version: registry.version,
   generatedAt: now.toISOString(),
-  totalSources: results.length,
-  summary: counts,
-  reliabilityScore,
-  qualityScore: reliabilityScore,
-  gate,
-  institutionalGate: gate,
-  critical: {
-    ready: criticalReady,
-    total: criticalSources.length,
-    failures: criticalFailures,
-    gate,
-  },
+  ...summary,
   sources: results,
 });
 
@@ -411,5 +379,5 @@ if (!snapshotOnly) {
   await pruneHistory();
 }
 
-console.log(`Global source health: ${gate} (${reliabilityScore}/100), critical ${criticalReady}/${criticalSources.length}, total ${results.length}.`);
+console.log(`Global source health: ${gate} (${reliabilityScore}/100), critical ${criticalReady}/${criticalTotal}, total ${results.length}.`);
 if (criticalFailures.length) console.log(`Critical failures: ${criticalFailures.join(", ")}`);

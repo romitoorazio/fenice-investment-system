@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import './test-foundation-source-admission.mjs';
+import {summarizeSourceHealth} from '../lib/intelligence/source-health-summary.mjs';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import os from 'node:os';
@@ -9,7 +10,7 @@ import {allowedFoundationPath,stageFoundationHandoff,verifyFoundationHandoff,fou
 // Protect the real producer call chain, not just a synthetic fixture.
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const workflow=read('.github/workflows/autonomy.yml');
-assert.match(workflow,/run: npm run foundation[\s\S]*?assert\.deepEqual\(s\.intelligence,q\)[\s\S]*?foundation-protected-handoff\.mjs stage/);
+assert.match(workflow,/run: npm run foundation[\s\S]*?validateFoundationBundle\([\s\S]*?foundation-protected-handoff\.mjs stage/);
 assert.match(read('.github/workflows/fenice-x.yml'),/run: npm run foundation/);
 assert.doesNotMatch(workflow,/run: npm run sources:check -- --snapshot-only/);
 const foundationCommand=JSON.parse(read('package.json')).scripts.foundation;
@@ -32,7 +33,7 @@ assert.match(producer,/snapshot\.intelligence = report;/);
 assert.match(producer,/writeFile\(qualityPath,/);
 assert.match(producer,/FENICE_FOUNDATION_DEFER_INTELLIGENCE === "1"/);
 assert.match(producer,/foundationIntelligenceInputHash\(snapshot, globalSourceHealth\)/);
-assert.match(producer,/if \(snapshotOnly\) assertFoundationSourceHealth\(snapshot, globalSourceHealth, now\);[\s\S]*?collectIndependentMarketEvidence\(validationInputs\)/);
+assert.match(producer,/if \(snapshotOnly\) assertFoundationSourceHealth\(snapshot, globalSourceHealth, now\);[\s\S]*?collectIndependentMarketEvidence\(validationInputs,/);
 assert.match(producer,/if \(snapshotOnly\) assertFoundationSourceHealth\(snapshot, globalSourceHealth, reportAt\);/);
 assert.match(read('scripts/run-governance.mjs'),/assertSameFoundationRun\(snapshot, daily, now\);[\s\S]*?await runIntelligence\(\["--snapshot-only"\]\);[\s\S]*?const governance = applyGovernance/);
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'fenice-foundation-'));
@@ -41,13 +42,15 @@ try{
   fs.mkdirSync(root);fs.mkdirSync(path.join(root,'data'));
   const git=(...args)=>execFileSync('git',args,{cwd:root,stdio:['ignore','pipe','pipe']});
   git('init','-q');git('config','user.name','fixture');git('config','user.email','fixture@example.invalid');
-  const quality={generatedAt:'2026-12-03T10:03:00Z',intelligenceConfidence:74};
-  const health={generatedAt:'2026-12-03T10:00:00Z',gate:'AMBER',sources:[{id:'fred',status:'healthy'}]};
-  const snap={generatedAt:'2026-12-03T10:02:00Z',reliability:{marketEnrichmentAt:'2026-12-03T10:02:15Z'},research:{generatedAt:'2026-12-03T10:02:30Z'},markets:[],providers:[],intelligence:quality,executionPolicy:{autonomousTrading:false,brokerConnectivityAllowed:false,humanConfirmationRequired:true,leverageAutomationAllowed:false},value:1};
+  const quality={generatedAt:'2026-12-03T10:03:00.000Z',intelligenceConfidence:74};
+  const registry=JSON.parse(read('data/global-source-registry.json'));
+  const sources=registry.sources.map(s=>({id:s.id,critical:Boolean(s.critical),status:'healthy'}));
+  const health={generatedAt:'2026-12-03T10:00:00.000Z',sources,...summarizeSourceHealth(registry,sources)};
+  const snap={generatedAt:'2026-12-03T10:02:00.000Z',reliability:{marketEnrichmentAt:'2026-12-03T10:02:15.000Z'},research:{generatedAt:'2026-12-03T10:02:30.000Z'},markets:[],providers:[],intelligence:quality,executionPolicy:{autonomousTrading:false,brokerConnectivityAllowed:false,humanConfirmationRequired:true,leverageAutomationAllowed:false},value:1};
   const fixtureNow=Date.parse(quality.generatedAt);
   assert.doesNotThrow(()=>assertFoundationSourceHealth(snap,health,fixtureNow));
-  assert.throws(()=>assertFoundationSourceHealth(snap,{...health,generatedAt:'2026-12-02T10:00:00Z'},fixtureNow),/BUNDLE_TIMESTAMP_MISMATCH/);
-  assert.throws(()=>assertFoundationSourceHealth(snap,health,Date.parse('2026-12-03T10:46:00Z')),/BUNDLE_TIMESTAMP_MISMATCH/);
+  assert.throws(()=>assertFoundationSourceHealth(snap,{...health,generatedAt:'2026-12-02T10:00:00.000Z'},fixtureNow),/BUNDLE_TIMESTAMP_MISMATCH/);
+  assert.throws(()=>assertFoundationSourceHealth(snap,health,Date.parse('2026-12-03T10:46:00.000Z')),/BUNDLE_TIMESTAMP_MISMATCH/);
   assert.throws(()=>assertFoundationSourceHealth(snap,{...health,sources:[]},fixtureNow),/SOURCE_HEALTH_INVALID/);
   const malformedSources=[
     [null], [42], [{}], [{id:"",status:"healthy"}], [{id:" fred",status:"healthy"}],
@@ -56,9 +59,19 @@ try{
   ];
   for(const sources of malformedSources)
     assert.throws(()=>assertFoundationSourceHealth(snap,{...health,sources},fixtureNow),/SOURCE_HEALTH_INVALID/);
-  for(const status of ["healthy","degraded","failed","unconfigured"])
-    assert.doesNotThrow(()=>assertFoundationSourceHealth(snap,{...health,sources:[{id:"fred",status}]},fixtureNow));
-  assert.throws(()=>assertFoundationSourceHealth(snap,{...health,generatedAt:'2026-12-03T10:04:00Z'},fixtureNow),/BUNDLE_TIMESTAMP_MISMATCH/);
+  for(const status of ["healthy","degraded","failed","unconfigured"]){
+    const changed=sources.map(s=>s.id==="fred"?{...s,status}:s);
+    assert.doesNotThrow(()=>assertFoundationSourceHealth(snap,{...health,sources:changed,...summarizeSourceHealth(registry,changed)},fixtureNow));
+  }
+  for(const bad of [
+    {...health,sources:sources.map((s,i)=>i===0?{...s,id:'unknown-source'}:s)},
+    {...health,sources:sources.map((s,i)=>i===0?{...s,critical:!s.critical}:s)},
+    {...health,critical:{...health.critical,total:1}},
+    {...health,gate:'RED'},
+  ])assert.throws(()=>assertFoundationSourceHealth(snap,bad,fixtureNow),/SOURCE_HEALTH_INVALID/);
+  for(const badTime of [123,[],[health.generatedAt],health.generatedAt.replace('.000Z','Z')])
+    assert.throws(()=>assertFoundationSourceHealth(snap,{...health,generatedAt:badTime},fixtureNow),/BUNDLE_TIMESTAMP_MISMATCH/);
+  assert.throws(()=>assertFoundationSourceHealth(snap,{...health,generatedAt:'2026-12-03T10:04:00.000Z'},fixtureNow),/BUNDLE_TIMESTAMP_MISMATCH/);
   quality.foundationInputSha256=foundationIntelligenceInputHash(snap,health);
   const file='data/latest-snapshot.json',write=(p,v)=>{fs.mkdirSync(path.dirname(path.join(root,p)),{recursive:true});fs.writeFileSync(path.join(root,p),JSON.stringify(v)+'\n');};
   write(file,snap);write('data/paper-state.json',{protected:true});git('add','.');git('commit','-qm','base');
@@ -71,7 +84,7 @@ try{
   assert.throws(()=>stageFoundationHandoff(args),/INTELLIGENCE_SNAPSHOT_MISMATCH/);
   write('data/intelligence-quality.json',quality);
   // Change real health content while preserving its timestamp and report hash.
-  write('data/global-source-health.json',{...health,gate:'GREEN'});
+  write('data/global-source-health.json',{...health,gate:'RED'});
   assert.throws(()=>stageFoundationHandoff(args),/INTELLIGENCE_INPUT_MISMATCH/);
   write('data/global-source-health.json',{...health,sources:[{id:'fred',status:'failed'}]});
   assert.throws(()=>stageFoundationHandoff(args),/INTELLIGENCE_INPUT_MISMATCH/);
@@ -88,7 +101,7 @@ try{
   write(file,{...snap,value:2});
   write('data/intelligence-quality.json',quality);
   write('data/global-source-health.json',health);
-  const staleHealth={...health,generatedAt:'2026-12-02T10:00:00Z'};
+  const staleHealth={...health,generatedAt:'2026-12-02T10:00:00.000Z'};
   const staleQuality={...quality,foundationInputSha256:foundationIntelligenceInputHash(snap,staleHealth)};
   write(file,{...snap,value:2,intelligence:staleQuality});
   write('data/intelligence-quality.json',staleQuality);
@@ -111,7 +124,7 @@ try{
   write(file,{...snap,value:2,markets:[{symbol:'NEW',price:1}]});
   assert.throws(()=>stageFoundationHandoff(args),/INTELLIGENCE_INPUT_MISMATCH/);
   write(file,{...snap,value:2});
-  const earlyQuality={...quality,generatedAt:'2026-12-03T10:02:20Z'};
+  const earlyQuality={...quality,generatedAt:'2026-12-03T10:02:20.000Z'};
   write(file,{...snap,value:2,intelligence:earlyQuality});
   write('data/intelligence-quality.json',earlyQuality);
   assert.throws(()=>stageFoundationHandoff(args),/BUNDLE_TIMESTAMP_MISMATCH/);

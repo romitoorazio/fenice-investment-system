@@ -11,6 +11,9 @@ import {
   filterFreshValidationEvidence,
   parseStooqTimestamp,
   settleWithConcurrency,
+  finalFoundationEvidence,
+  boundedFoundationTargets,
+  foundationProviderFamily,
 } from "../lib/intelligence/quality-engine.mjs";
 import {
   buildCrossSourceValidation,
@@ -217,7 +220,7 @@ async function fetchKrakenEvidence(symbol, expectedName) {
   };
 }
 
-async function collectIndependentMarketEvidence(baseObservations) {
+async function collectIndependentMarketEvidence(baseObservations, finalMarkets = null) {
   const evidence = baseObservations
     .filter((item) => normalizeSymbol(item.symbol) && Number.isFinite(Number(item.price)))
     .map((item) => ({
@@ -232,7 +235,8 @@ async function collectIndependentMarketEvidence(baseObservations) {
     }));
 
   const yahooTargets = new Map();
-  for (const [, symbol, assetClass] of comparisonUniverse) {
+  const seedUniverse = finalMarkets ? [] : comparisonUniverse;
+  for (const [, symbol, assetClass] of seedUniverse) {
     yahooTargets.set(normalizeSymbol(symbol), { symbol: normalizeSymbol(symbol), assetClass });
   }
   for (const item of evidence) {
@@ -246,11 +250,12 @@ async function collectIndependentMarketEvidence(baseObservations) {
     }
   }
 
-  const stooqTargets = deriveStooqTargets(evidence, comparisonUniverse, 32);
+  const stooqTargets = deriveStooqTargets(evidence, seedUniverse, 32);
+  const yahooValidationTargets = finalMarkets ? boundedFoundationTargets(finalMarkets, evidence, 32) : [...yahooTargets.values()];
   const cryptoVenueTargets = deriveCryptoVenueTargets(evidence, 12);
   const taskFactories = [
     ...stooqTargets.map(([code, symbol, assetClass]) => () => fetchStooqEvidence(code, symbol, assetClass)),
-    ...[...yahooTargets.values()].map(({ symbol, assetClass, expectedName }) => () => fetchYahooEvidence(symbol, assetClass, expectedName)),
+    ...yahooValidationTargets.map(({ symbol, assetClass, expectedName }) => () => fetchYahooEvidence(symbol, assetClass, expectedName)),
     ...cryptoVenueTargets.map(([symbol, expectedName]) => () => fetchCoinbaseEvidence(symbol, expectedName)),
     ...cryptoVenueTargets.map(([symbol, expectedName]) => () => fetchKrakenEvidence(symbol, expectedName)),
   ];
@@ -270,10 +275,10 @@ async function escalateCryptoConflicts(observations, now) {
   const taskFactories = [];
   for (const target of targets) {
     const existing = new Set(target.existingSources || []);
-    if (!existing.has("Coinbase Exchange independent validation")) {
+    if (![...existing].some(source=>foundationProviderFamily(source)==="Coinbase Exchange")) {
       taskFactories.push(() => fetchCoinbaseEvidence(target.symbol, target.name));
     }
-    if (!existing.has("Kraken independent validation")) {
+    if (![...existing].some(source=>foundationProviderFamily(source)==="Kraken")) {
       taskFactories.push(() => fetchKrakenEvidence(target.symbol, target.name));
     }
   }
@@ -315,17 +320,14 @@ async function main() {
   const preservedObservations = Array.isArray(snapshot.marketObservations) && snapshot.marketObservations.length
     ? snapshot.marketObservations
     : markets;
-  // Include all final ranked markets and retain independent observations for
-  // matching final symbols, asset classes and currencies only.
-  const finalIdentity = item => JSON.stringify([normalizeSymbol(item.symbol), item.assetClass, String(item.currency || "USD").toUpperCase()]);
-  const finalKeys = new Set(markets.map(finalIdentity));
-  const validationInputs = snapshotOnly
-    ? mergeEvidenceBySource(preservedObservations.filter(item => finalKeys.has(finalIdentity(item))), markets)
-    : preservedObservations;
-  let observations = await collectIndependentMarketEvidence(validationInputs);
+  // Final-only evidence, one observation per provider family. No legacy
+  // comparison universe and no extra Yahoo request for Yahoo-backed quotes.
+  const validationInputs = snapshotOnly ? finalFoundationEvidence(markets, preservedObservations) : preservedObservations;
+  let observations = await collectIndependentMarketEvidence(validationInputs, snapshotOnly ? markets : null);
+  if (snapshotOnly) observations = finalFoundationEvidence(markets, observations);
   const escalation = await escalateCryptoConflicts(observations, now);
-  observations = escalation.observations;
-  const freshObservations = filterFreshValidationEvidence(observations, { now });
+  observations = snapshotOnly ? finalFoundationEvidence(markets, escalation.observations) : escalation.observations;
+  const freshObservations = filterFreshValidationEvidence(observations, { now: Date.now() });
   const staleEvidenceExcluded = Math.max(0, observations.length - freshObservations.length);
 
   const sourceQuality = providers.map((provider) => ({
