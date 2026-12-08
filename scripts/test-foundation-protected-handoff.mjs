@@ -84,6 +84,27 @@ try{
   for(const badTime of [123,[],[health.generatedAt],health.generatedAt.replace('.000Z','Z')])
     assert.throws(()=>assertFoundationSourceHealth(snap,{...health,generatedAt:badTime},fixtureNow),/BUNDLE_TIMESTAMP_MISMATCH/);
   assert.throws(()=>assertFoundationSourceHealth(snap,{...health,generatedAt:'2026-12-03T10:04:00.000Z'},fixtureNow),/BUNDLE_TIMESTAMP_MISMATCH/);
+  // Degraded fallback retains the original observation time, never claims
+  // a fresh result, and expires at the existing critical/optional boundaries.
+  const degradedRows=(id,ageMs)=>sources.map(s=>s.id===id?{
+    ...s,status:'degraded',stale:true,lastSuccessfulAt:new Date(Date.parse(healthAt)-ageMs).toISOString()
+  }:s);
+  const staleLimits=[['fred',24],['gdelt',72]];
+  for(const [id,hours] of staleLimits){
+    const limit=hours*3600000;
+    const valid=compactFoundationHealth(registry,degradedRows(id,limit),healthAt);
+    const row=valid.sources.find(s=>s.id===id);
+    assert.equal(row.status,'degraded');
+    assert.equal(row.stale,true);
+    assert.equal(row.staleAgeMinutes,hours*60);
+    assert.equal(row.lastSuccessfulAt,new Date(Date.parse(healthAt)-limit).toISOString());
+    assert.doesNotThrow(()=>assertFoundationSourceHealth(snap,valid,fixtureNow));
+    assert.throws(()=>compactFoundationHealth(registry,degradedRows(id,limit+1),healthAt),/SOURCE_HEALTH_INVALID/);
+    const expired={...valid,sources:valid.sources.map(s=>s.id===id?{
+      ...s,lastSuccessfulAt:new Date(Date.parse(healthAt)-limit-1).toISOString()
+    }:s)};
+    assert.throws(()=>assertFoundationSourceHealth(snap,expired,fixtureNow),/SOURCE_HEALTH_INVALID/);
+  }
   quality.foundationInputSha256=foundationIntelligenceInputHash(snap,health);
   const file='data/latest-snapshot.json',write=(p,v)=>{fs.mkdirSync(path.dirname(path.join(root,p)),{recursive:true});fs.writeFileSync(path.join(root,p),JSON.stringify(v)+'\n');};
   write(file,snap);write('data/paper-state.json',{protected:true});git('add','.');git('commit','-qm','base');
@@ -150,6 +171,24 @@ try{
   for(const p of ['data/paper-state.json','data/execution-market-prices.json','data/../secret.json','data/raw/2026-12-03/token.json','data/terminal-intelligence.json','data/history/../../secret.json'])assert.equal(allowedFoundationPath(p),false);
   write('data/unexpected.json',{bad:true});assert.throws(()=>stageFoundationHandoff(args),/PATH_SCOPE_INVALID/);fs.unlinkSync(path.join(root,'data/unexpected.json'));
   assert.throws(()=>stageFoundationHandoff({...args,env:{...env,GITHUB_SHA:'a'.repeat(40)}}),/CONTEXT_INVALID/);
+  // Exercise an actual protected handoff with both legitimate stale rows,
+  // then restore the fresh fixture for the existing immutable-byte tests.
+  const degraded=compactFoundationHealth(registry,sources.map(s=>{
+    const limit=staleLimits.find(([id])=>id===s.id)?.[1];
+    return limit?{...s,status:'degraded',stale:true,lastSuccessfulAt:new Date(Date.parse(healthAt)-limit*3600000).toISOString()}:s;
+  }),healthAt);
+  const degradedQuality={...quality,foundationInputSha256:foundationIntelligenceInputHash(snap,degraded)};
+  write(file,{...snap,value:2,intelligence:degradedQuality});
+  write('data/intelligence-quality.json',degradedQuality);
+  write('data/global-source-health.json',degraded);
+  const degradedArgs={...args,archive:path.join(dir,'degraded-archive')};
+  const degradedManifest=stageFoundationHandoff(degradedArgs);
+  assert.equal(degradedManifest.certificationCredit,0);
+  assert.equal(degradedManifest.liveTradingAllowed,false);
+  assert.deepEqual(verifyFoundationHandoff(degradedArgs),degradedManifest.files.map(x=>x.path));
+  write(file,{...snap,value:2});
+  write('data/intelligence-quality.json',quality);
+  write('data/global-source-health.json',health);
   const m=stageFoundationHandoff(args);assert.equal(m.files.length,5);assert.equal(m.publicationConfirmed,false);assert.equal(m.certificationCredit,0);assert.equal(m.liveTradingAllowed,false);assert.ok(m.files.every(x=>allowedFoundationPath(x.path)));
   const committedHash=createHash('sha256').update(git('show','HEAD:'+file)).digest('hex');
   assert.equal(m.files.find(x=>x.path===file).baseSha256,committedHash);
