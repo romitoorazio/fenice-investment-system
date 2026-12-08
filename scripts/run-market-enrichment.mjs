@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {currentQuote,admissibleQuote} from './foundation-source-admission.mjs';
+import {admissibleQuote,quoteFreshness} from './foundation-source-admission.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const snapshotPath = path.join(root, 'data', 'latest-snapshot.json');
@@ -153,11 +153,11 @@ function sourcePriority(source) {
   return 1;
 }
 
-function normalizeMarkets(markets) {
+function normalizeMarkets(markets,checkedAt) {
   const bySymbol = new Map();
   for (const raw of markets) {
     const symbol = String(raw.symbol || '').toUpperCase();
-    if (!symbol || !admissibleQuote(raw.price,raw.changePercent,raw.observedAt)) continue;
+    if (!symbol || !admissibleQuote(raw.price,raw.changePercent,raw.observedAt,checkedAt)) continue;
     let item = { ...raw, symbol };
     if (item.assetClass === 'Criptovaluta') item = scoreCrypto(item);
     else {
@@ -241,12 +241,9 @@ updateProvider(snapshot, {
   ...(readings.length ? { lastSuccessAt: now.toISOString() } : {}),
 });
 
-const freshnessInputs = {
-  fresh: snapshot.markets.filter(item=>currentQuote(item.observedAt)).length,
-  total: snapshot.markets.length,
-  rejected: snapshot.markets.filter(item=>!admissibleQuote(item.price,item.changePercent,item.observedAt)).length,
-};
-snapshot.markets = normalizeMarkets(snapshot.markets);
+const checkedAt=Date.now();
+const freshnessInputs=quoteFreshness(snapshot.markets,checkedAt);
+snapshot.markets=normalizeMarkets(snapshot.markets,checkedAt);
 simplifyWarnings(snapshot);
 if (failures.length && readings.length < Math.max(20, Math.floor(universe.length * 0.7))) {
   snapshot.warnings.push(`Radar globale parziale: ${failures.slice(0, 5).join('; ')}.`);
