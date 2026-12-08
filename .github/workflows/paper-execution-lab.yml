@@ -185,8 +185,17 @@ jobs:
           path: ${{ runner.temp }}/v8-observation-handoff/
           if-no-files-found: error
           retention-days: 35
+      - name: Mint scoped Fenice Publisher token
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'workflow_run') && (steps.observation.outputs.ready == 'true')
+        id: publisher-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.FENICE_PUBLISHER_APP_ID }}
+          private-key: ${{ secrets.FENICE_PUBLISHER_PRIVATE_KEY }}
+          permission-contents: read
+          permission-pull-requests: write
       - name: Request protected publication of the observed technical day
         if: steps.observation.outputs.ready == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.publisher-token.outputs.token }}
         run: bash scripts/protected-analytic-handoff.sh publish v8-observation

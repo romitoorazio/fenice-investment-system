@@ -84,3 +84,21 @@ test('Foundation, Terminal and DCF request independent review after protected re
     assert.match(writer,/^    permissions:\n(?:^      [^\n]+\n)*?^      pull-requests: write$/m);
   }
 });
+
+
+test('publisher token is scoped to trusted main publication steps',()=>{
+  const names=["world-equity-funnel","financial-data-snapshot","fenice-autonomous-analysis","europe-instrument-universe","global-sources","valuation","autonomy","terminal","intelligence-quality","paper-execution-lab"];
+  for(const name of names){
+    const source=read('.github/workflows/'+name+'.yml');
+    const mint=source.indexOf('- name: Mint scoped Fenice Publisher token');
+    const use=source.indexOf('GH_TOKEN: ${{ steps.publisher-token.outputs.token }}');
+    assert.ok(mint>=0&&use>mint,name);
+    const step=source.slice(mint,source.indexOf('\n      - name:',mint+1));
+    assert.ok(step.includes("github.ref == 'refs/heads/main'"),name);
+    assert.match(step,/actions\/create-github-app-token@[a-f0-9]{40}/);
+    assert.match(step,/permission-contents: read/);
+    assert.match(step,/permission-pull-requests: write/);
+    assert.ok(step.includes('private-key: ${{ secrets.FENICE_PUBLISHER_PRIVATE_KEY }}'),name);
+    assert.doesNotMatch(source,/GH_TOKEN: \$\{\{ github\.token \}\}/);
+  }
+});
