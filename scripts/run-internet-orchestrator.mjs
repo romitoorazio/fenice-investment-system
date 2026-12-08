@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { selectRecentClinicalResearch } from "./clinical-research-discovery.mjs";
-import {templateTitle,recentNvdUrl,recentNvdRecords,safeStatus} from "./foundation-source-admission.mjs";
+import {templateTitle,recentNvdUrl,recentNvdRecords,safeStatus,nvdResponseComplete} from "./foundation-source-admission.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const catalogPath = path.join(root, "data", "internet-source-catalog.json");
@@ -206,7 +206,7 @@ async function collectSource(source) {
     }
 
     const data = JSON.parse(fetched.text);
-    if(source.id==="nvd-cve" && (!Number.isInteger(data.totalResults)||!Array.isArray(data.vulnerabilities)||data.totalResults!==data.vulnerabilities.length)) {
+    if(source.id==="nvd-cve" && !nvdResponseComplete(data)) {
       return {status:{...base,ok:false,parseError:"NVD_INCOMPLETE_BOUNDED_WINDOW",records:0},records:[]};
     }
     const records = source.format === "hn" ? await enrichHackerNews(data) : normalizeJson(source, data);
