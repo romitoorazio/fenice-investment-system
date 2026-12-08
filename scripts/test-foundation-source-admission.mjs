@@ -15,8 +15,13 @@ function verify(){
    !currentQuote(undefined,now),
    templateTitle("Formatting Instructions For Workshop on Neural Network Artifacts as a New Data Modality"),
    !templateTitle("Neural network artifacts as a new data modality"),
-   url.includes(encodeURIComponent("2026-11-30T18:35:00.000Z")),
-   url.includes(encodeURIComponent("2026-12-07T18:35:00.000Z")),
+   new URL(url).searchParams.get("pubStartDate")==="2026-11-30T18:35:00.000Z",
+   new URL(url).searchParams.get("pubEndDate")==="2026-12-07T18:35:00.000Z",
+   new URL(url).searchParams.get("resultsPerPage")==="2000",
+   currentQuote("2026-12-07",Date.parse("2026-12-08T12:00:00Z")),
+   !currentQuote("2026-12-07",Date.parse("2026-12-08T12:00:00.001Z")),
+   safeStatus({ok:false,error:"HTTP 503"}).error==="HTTP 503",
+   safeStatus({ok:false,error:"Invalid JSON: raw response"}).error==="SOURCE_FETCH_FAILED",
    JSON.stringify(recentNvdRecords([cv("CVE-1999-0001","1992-01-01T00:00:00"),cv("CVE-2026-1111","2026-12-01T00:00:00"),cv("CVE-2026-2222","2026-12-07T00:00:00"),cv("CVE-2026-3333","2026-12-08T00:00:00"),cv("CVE-2026-4444","2026-12-07T00:00:00","Rejected")],now).map(x=>x.cve.id))===JSON.stringify(["CVE-2026-2222","CVE-2026-1111"]),
    !("text" in safeStatus({ok:true,status:200,text:"raw restricted response"}))
  ];

@@ -206,11 +206,14 @@ async function collectSource(source) {
     }
 
     const data = JSON.parse(fetched.text);
+    if(source.id==="nvd-cve" && (!Number.isInteger(data.totalResults)||!Array.isArray(data.vulnerabilities)||data.totalResults!==data.vulnerabilities.length)) {
+      return {status:{...base,ok:false,parseError:"NVD_INCOMPLETE_BOUNDED_WINDOW",records:0},records:[]};
+    }
     const records = source.format === "hn" ? await enrichHackerNews(data) : normalizeJson(source, data);
     return { status: { ...base, records: records.length }, records };
   } catch (error) {
     return {
-      status: { ...base, ok: false, parseError: error instanceof Error ? error.message : String(error), records: 0 },
+      status: { ...base, ok: false, parseError: "SOURCE_PARSE_FAILED", records: 0 },
       records: [],
     };
   }

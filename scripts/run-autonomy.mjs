@@ -219,6 +219,7 @@ async function collectCoinGecko() {
         source: "CoinGecko",
         observedAt: coin.last_updated,
       });
+    }
     if(acceptedMarkets)successes += 1;
     else warnings.push("CoinGecko: nessuna quotazione con prezzo, variazione e osservazione ammissibili.");
   } catch (error) {

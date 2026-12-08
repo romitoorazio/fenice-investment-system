@@ -3,6 +3,8 @@ const HOUR=3600000, WINDOW=7*24*HOUR;
 
 export function currentQuote(observedAt,now=Date.now()){
   if(typeof observedAt!=="string"||!observedAt.trim()||!Number.isFinite(now))return false;
+  // Date-only provider quotes deliberately use the earliest possible UTC time;
+  // never infer an intraday timestamp or extend the existing 36-hour limit.
   const stamp=Date.parse(observedAt),age=now-stamp;
   return Number.isFinite(stamp)&&age>=0&&age<=36*HOUR;
 }
@@ -17,7 +19,7 @@ export function templateTitle(title){
 
 export function recentNvdUrl(endpoint,now=Date.now()){
   if(typeof endpoint!=="string"||!/^https:\/\/services\.nvd\.nist\.gov\/rest\/json\/cves\/2\.0\?resultsPerPage=\d+$/.test(endpoint)||!Number.isFinite(now))throw Error("NVD_RECENCY_ENDPOINT_INVALID");
-  return endpoint+"&pubStartDate="+encodeURIComponent(new Date(now-WINDOW).toISOString())+"&pubEndDate="+encodeURIComponent(new Date(now).toISOString());
+  return endpoint.replace(/resultsPerPage=\d+$/, "resultsPerPage=2000")+"&pubStartDate="+encodeURIComponent(new Date(now-WINDOW).toISOString())+"&pubEndDate="+encodeURIComponent(new Date(now).toISOString());
 }
 
 export function recentNvdRecords(records,now=Date.now()){
@@ -31,5 +33,6 @@ export function recentNvdRecords(records,now=Date.now()){
 
 export function safeStatus(fetched){
   const {ok,contentType,status,latencyMs,attempts,error}=fetched;
-  return {ok,contentType,status,latencyMs,attempts,error};
+  const safeError=typeof error==="string"&&/^HTTP [1-5]\d{2}$/.test(error)?error:error?"SOURCE_FETCH_FAILED":undefined;
+  return {ok,contentType,status,latencyMs,attempts,error:safeError};
 }
