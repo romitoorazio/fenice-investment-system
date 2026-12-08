@@ -266,8 +266,14 @@ async function probe(source) {
 
   let best = null;
   let attempts = 0;
+  // Foundation's additional snapshot probes must not repeat the standalone
+  // retry matrix. At most one request per endpoint and two total for critical
+  // sources (one total for optional sources); FINRA uses its existing OAuth pair.
+  const snapshotBudget = source.critical ? 2 : 1;
+  const attemptsPerEndpoint = snapshotOnly ? 1 : 3;
   endpointLoop: for (const endpoint of endpoints) {
-    for (let attempt = 1; attempt <= 3; attempt += 1) {
+    for (let attempt = 1; attempt <= attemptsPerEndpoint; attempt += 1) {
+      if (snapshotOnly && attempts >= snapshotBudget) break endpointLoop;
       attempts += 1;
       const result = await request(source, endpoint, attempt);
       if (!best || (result.ok && !best.ok) || result.bytes > best.bytes) best = { ...result, endpoint };
@@ -287,7 +293,11 @@ async function probe(source) {
         best = { ...result, endpoint };
         break endpointLoop;
       }
-      if (attempt < 3 && isTransientFailure(source, result)) {
+      if (snapshotOnly && [403, 429].includes(result.httpStatus)) {
+        best = { ...result, endpoint };
+        break endpointLoop;
+      }
+      if (attempt < attemptsPerEndpoint && isTransientFailure(source, result)) {
         const baseDelay = source.id === "sec" ? 2500 : 700;
         const backoff = baseDelay * (2 ** (attempt - 1));
         await sleep(Math.max(backoff, result.retryAfterMs || 0));

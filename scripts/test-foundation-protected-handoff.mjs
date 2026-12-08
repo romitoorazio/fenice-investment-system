@@ -6,6 +6,26 @@ import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {allowedFoundationPath,stageFoundationHandoff,verifyFoundationHandoff} from './foundation-protected-handoff.mjs';
+// Protect the real producer call chain, not just a synthetic fixture.
+const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const workflow=read('.github/workflows/autonomy.yml');
+assert.match(workflow,/npm run sources:check -- --snapshot-only[\s\S]*?run: npm run foundation[\s\S]*?assert\.deepEqual\(s\.intelligence,q\)[\s\S]*?foundation-protected-handoff\.mjs stage/);
+assert.match(JSON.parse(read('package.json')).scripts.foundation,/^node scripts\/run-reliability-layer\.mjs && /);
+const chain=[
+  ['run-reliability-layer','run-knowledge-engine',/await run\('run-knowledge-engine\.mjs'\)/],
+  ['run-knowledge-engine','run-internet-orchestrator',/await runPreviousPipeline\(\)/],
+  ['run-internet-orchestrator','run-osint',/await runPreviousPipeline\(\)/],
+  ['run-osint','run-governance',/await runGovernance\(\)/],
+  ['run-governance','run-intelligence',/if \(!finalizeOnly\) await runIntelligence\(\)/],
+];
+for(const [from,to,call] of chain){
+  const script=read('scripts/'+from+'.mjs');
+  assert.ok(script.includes(to+'.mjs'),from+' must invoke '+to);
+  assert.match(script,call);
+}
+const producer=read('scripts/run-intelligence.mjs');
+assert.match(producer,/snapshot\.intelligence = report;/);
+assert.match(producer,/writeFile\(qualityPath,/);
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'fenice-foundation-'));
 try{
   const root=path.join(dir,'repo'),archive=path.join(dir,'archive');
@@ -27,6 +47,16 @@ try{
   write('data/intelligence-quality.json',quality);
   write('data/global-source-health.json',{...health,generatedAt:'2026-12-02T10:00:00Z'});
   assert.throws(()=>stageFoundationHandoff(args),/BUNDLE_TIMESTAMP_MISMATCH/);
+  write('data/global-source-health.json',health);
+  const future=new Date(Date.now()+60*60*1000).toISOString();
+  const futureQuality={...quality,generatedAt:future};
+  const futureSnapshot={...snap,value:2,generatedAt:future,intelligence:futureQuality};
+  write(file,futureSnapshot);
+  write('data/intelligence-quality.json',futureQuality);
+  write('data/global-source-health.json',{...health,generatedAt:future});
+  assert.throws(()=>stageFoundationHandoff(args),/BUNDLE_TIMESTAMP_MISMATCH/);
+  write(file,{...snap,value:2});
+  write('data/intelligence-quality.json',quality);
   write('data/global-source-health.json',health);
   write('data/history/2026-12-03.json',snap);
   write('data/raw/2026-12-03/world-bank/FP.CPI.TOTL.ZG-'+'a'.repeat(64)+'.json',{raw:true});

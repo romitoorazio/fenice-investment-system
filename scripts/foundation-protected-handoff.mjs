@@ -52,7 +52,8 @@ function assertCoherentBundle(root,names){
   if(!isDeepStrictEqual(snapshot.intelligence,intelligence))die('INTELLIGENCE_SNAPSHOT_MISMATCH');
   const snapshotAt=Date.parse(snapshot.generatedAt),healthAt=Date.parse(health.generatedAt);
   const intelligenceAt=Date.parse(intelligence.generatedAt);
-  if(![snapshotAt,healthAt,intelligenceAt].every(Number.isFinite)
+  const now=Date.now();
+  if(![snapshotAt,healthAt,intelligenceAt].every(value=>Number.isFinite(value)&&value<=now)
     ||healthAt>snapshotAt||snapshotAt-healthAt>30*60*1000
     ||intelligenceAt<snapshotAt||intelligenceAt-healthAt>45*60*1000)die('BUNDLE_TIMESTAMP_MISMATCH');
   if(!Array.isArray(health.sources)||!['GREEN','AMBER','RED'].includes(health.gate))die('SOURCE_HEALTH_INVALID');
