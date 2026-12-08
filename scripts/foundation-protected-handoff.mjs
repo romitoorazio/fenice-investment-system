@@ -44,18 +44,26 @@ function assertSafety(snapshot){
   const e=snapshot.executionPolicy;
   if(e?.autonomousTrading!==false||e?.brokerConnectivityAllowed!==false||e?.humanConfirmationRequired!==true||e?.leverageAutomationAllowed!==false)die('UNSAFE_SNAPSHOT');
 }
+// Bind the report to the exact final market/provider/research inputs and
+// source-health document, not only timestamps or an embedded report copy.
+export function foundationIntelligenceInputHash(snapshot,health){
+  return hash(JSON.stringify([snapshot.generatedAt,snapshot.markets,snapshot.marketObservations,snapshot.providers,snapshot.research,snapshot.reliability,health]));
+}
 function assertCoherentBundle(root,names){
   const files=['data/latest-snapshot.json','data/intelligence-quality.json','data/global-source-health.json'];
   if(files.some(p=>!names.includes(p)))die('COHERENT_BUNDLE_REQUIRED');
   const [snapshot,intelligence,health]=files.map(p=>JSON.parse(readSafe(root,p)));
   assertSafety(snapshot);
   if(!isDeepStrictEqual(snapshot.intelligence,intelligence))die('INTELLIGENCE_SNAPSHOT_MISMATCH');
+  if(intelligence.foundationInputSha256!==foundationIntelligenceInputHash(snapshot,health))die('INTELLIGENCE_INPUT_MISMATCH');
   const snapshotAt=Date.parse(snapshot.generatedAt),healthAt=Date.parse(health.generatedAt);
   const intelligenceAt=Date.parse(intelligence.generatedAt);
+  const enrichmentAt=Date.parse(snapshot.reliability?.marketEnrichmentAt);
+  const researchAt=Date.parse(snapshot.research?.generatedAt);
   const now=Date.now();
-  if(![snapshotAt,healthAt,intelligenceAt].every(value=>Number.isFinite(value)&&value<=now)
+  if(![snapshotAt,healthAt,intelligenceAt,enrichmentAt,researchAt].every(value=>Number.isFinite(value)&&value<=now)
     ||healthAt>snapshotAt||snapshotAt-healthAt>30*60*1000
-    ||intelligenceAt<snapshotAt||intelligenceAt-healthAt>45*60*1000)die('BUNDLE_TIMESTAMP_MISMATCH');
+    ||intelligenceAt<Math.max(snapshotAt,enrichmentAt,researchAt)||intelligenceAt-healthAt>45*60*1000)die('BUNDLE_TIMESTAMP_MISMATCH');
   if(!Array.isArray(health.sources)||!['GREEN','AMBER','RED'].includes(health.gate))die('SOURCE_HEALTH_INVALID');
 }
 export function stageFoundationHandoff({root,archive,env}){

@@ -24,7 +24,7 @@ function run(file) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(root, 'scripts', file)], {
       cwd: root,
-      env: process.env,
+      env: { ...process.env, FENICE_FOUNDATION_DEFER_INTELLIGENCE: process.argv.includes('--defer-intelligence') ? '1' : '0' },
       stdio: 'inherit',
     });
     child.on('error', reject);

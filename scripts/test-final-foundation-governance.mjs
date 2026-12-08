@@ -38,5 +38,6 @@ assert.throws(()=>assertSameFoundationRun(snapshot,{...daily,generatedAt:"2026-1
 assert.throws(()=>assertSameFoundationRun(snapshot,{...daily,research:{generatedAt:"2026-12-02T23:23:49.000Z"}},now),/RUN_MISMATCH/);
 assert.throws(()=>assertSameFoundationRun(snapshot,daily,new Date("2026-12-03T02:00:00Z")),/RUN_MISMATCH/);
 const pkg=JSON.parse(await readFile(new URL("../package.json",import.meta.url),"utf8"));
+assert.ok(pkg.scripts.foundation.startsWith("node scripts/run-reliability-layer.mjs --defer-intelligence && "));
 assert.ok(pkg.scripts.foundation.endsWith("postprocess-fundamental-research.mjs && node scripts/run-governance.mjs --finalize-only"));
 console.log("Final Foundation governance: reproduced 72 -> 45, same-run validation, locks and conservative verdict preserved PASS");

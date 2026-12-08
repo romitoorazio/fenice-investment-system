@@ -251,7 +251,7 @@ async function probeFinra(source) {
   }
 }
 
-async function probe(source) {
+async function probe(source, snapshotOnly = false) {
   if (source.id === "finra-fixed-income") return probeFinra(source);
 
   const endpoints = endpointsFor(source);
@@ -334,7 +334,7 @@ async function probe(source) {
   };
 }
 
-async function probeSources(sources, concurrency = 4) {
+async function probeSources(sources, concurrency = 4, snapshotOnly = false) {
   const list = Array.isArray(sources) ? sources : [];
   if (!list.length) return [];
   const limit = Math.max(1, Math.min(6, Number(concurrency) || 4));
@@ -345,7 +345,7 @@ async function probeSources(sources, concurrency = 4) {
     while (true) {
       const index = cursor++;
       if (index >= list.length) return;
-      results[index] = await probe(list[index]);
+      results[index] = await probe(list[index], snapshotOnly);
     }
   }
 
@@ -364,7 +364,7 @@ async function pruneHistory(maxFiles = 120) {
 
 if (!snapshotOnly) await mkdir(historyDir, { recursive: true });
 const configuredConcurrency = Number(process.env.FENICE_SOURCE_PROBE_CONCURRENCY || 4);
-const results = await probeSources(registry.sources, configuredConcurrency);
+const results = await probeSources(registry.sources, configuredConcurrency, snapshotOnly);
 
 const counts = results.reduce((acc, source) => {
   acc[source.status] = (acc[source.status] || 0) + 1;

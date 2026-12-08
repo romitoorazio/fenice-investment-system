@@ -73,6 +73,9 @@ if (!/shouldAttemptGdeltRecovery\(upstreamHealth, Date\.now\(\)\)/.test(reliabil
 
 // The snapshot-only mode bounds additional requests across endpoints,
 // including provider refusals, without changing ordinary scheduled retries.
+assert.match(checker,/async function probe\(source, snapshotOnly = false\)/);
+assert.match(checker,/probe\(list\[index\], snapshotOnly\)/);
+assert.match(checker,/probeSources\(registry\.sources, configuredConcurrency, snapshotOnly\)/);
 assert.match(checker,/const snapshotBudget = source\.critical \? 2 : 1;/);
 assert.match(checker,/const attemptsPerEndpoint = snapshotOnly \? 1 : 3;/);
 assert.match(checker,/if \(snapshotOnly && attempts >= snapshotBudget\) break endpointLoop;[\s\S]*?attempts \+= 1;[\s\S]*?await request\(source, endpoint, attempt\)/);

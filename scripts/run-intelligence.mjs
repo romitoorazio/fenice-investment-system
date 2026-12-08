@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { foundationIntelligenceInputHash } from "./foundation-protected-handoff.mjs";
 import {
   computeIntelligenceConfidence,
   computeSourceConcentration,
@@ -287,7 +288,16 @@ async function escalateCryptoConflicts(observations, now) {
 }
 
 async function main() {
-  await runFoundation();
+  const args = process.argv.slice(2);
+  if (args.length && (args.length !== 1 || args[0] !== "--snapshot-only")) throw new Error("INVALID_INTELLIGENCE_MODE");
+  const snapshotOnly = args[0] === "--snapshot-only";
+  if (!snapshotOnly) {
+    await runFoundation();
+    if (process.env.FENICE_FOUNDATION_DEFER_INTELLIGENCE === "1") {
+      console.log("Foundation collection complete; independent market validation deferred to final snapshot.");
+      return;
+    }
+  }
   const snapshot = JSON.parse(await readFile(snapshotPath, "utf8"));
   let globalSourceHealth = {};
   try {
@@ -302,7 +312,14 @@ async function main() {
   const preservedObservations = Array.isArray(snapshot.marketObservations) && snapshot.marketObservations.length
     ? snapshot.marketObservations
     : markets;
-  let observations = await collectIndependentMarketEvidence(preservedObservations);
+  // Include all final ranked markets and retain independent observations for
+  // matching final symbols, asset classes and currencies only.
+  const finalIdentity = item => JSON.stringify([normalizeSymbol(item.symbol), item.assetClass, String(item.currency || "USD").toUpperCase()]);
+  const finalKeys = new Set(markets.map(finalIdentity));
+  const validationInputs = snapshotOnly
+    ? mergeEvidenceBySource(preservedObservations.filter(item => finalKeys.has(finalIdentity(item))), markets)
+    : preservedObservations;
+  let observations = await collectIndependentMarketEvidence(validationInputs);
   const escalation = await escalateCryptoConflicts(observations, now);
   observations = escalation.observations;
   const freshObservations = filterFreshValidationEvidence(observations, { now });
@@ -338,6 +355,7 @@ async function main() {
 
   const report = {
     generatedAt: new Date().toISOString(),
+    ...(snapshotOnly ? { foundationInputSha256: foundationIntelligenceInputHash(snapshot, globalSourceHealth) } : {}),
     intelligenceConfidence,
     confidenceModel,
     sourceQuality,

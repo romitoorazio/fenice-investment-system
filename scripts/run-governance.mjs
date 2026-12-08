@@ -7,9 +7,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const snapshotPath = path.join(root, "data", "latest-snapshot.json");
 const governancePath = path.join(root, "data", "decision-governance.json");
 
-function runIntelligence() {
+function runIntelligence(args = []) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [path.join(root, "scripts", "run-intelligence.mjs")], {
+    const child = spawn(process.execPath, [path.join(root, "scripts", "run-intelligence.mjs"), ...args], {
       cwd: root,
       env: process.env,
       stdio: "inherit",
@@ -138,14 +138,20 @@ async function main() {
   if (args.length && (args.length !== 1 || args[0] !== "--finalize-only")) throw new Error("INVALID_GOVERNANCE_MODE");
   const finalizeOnly = args[0] === "--finalize-only";
   if (!finalizeOnly) await runIntelligence();
-  const snapshot = JSON.parse(await readFile(snapshotPath, "utf8"));
+  let snapshot = JSON.parse(await readFile(snapshotPath, "utf8"));
   let dailyPath;
-  const now = new Date();
+  let now = new Date();
   if (finalizeOnly) {
     const researchTime = Date.parse(snapshot.research?.generatedAt ?? "");
     if (!Number.isFinite(researchTime)) throw new Error("FOUNDATION_FINAL_GOVERNANCE_RESEARCH_TIME_INVALID");
     dailyPath = path.join(root, "data", "history", new Date(researchTime).toISOString().slice(0, 10) + ".json");
     const daily = JSON.parse(await readFile(dailyPath, "utf8"));
+    assertSameFoundationRun(snapshot, daily, now);
+    // The full Foundation collector ran upstream. Validate the final enriched
+    // inputs once, without re-running collectors or altering the daily date.
+    await runIntelligence(["--snapshot-only"]);
+    snapshot = JSON.parse(await readFile(snapshotPath, "utf8"));
+    now = new Date();
     assertSameFoundationRun(snapshot, daily, now);
   }
   const governance = applyGovernance(snapshot, now);
