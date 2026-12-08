@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import './test-foundation-source-admission.mjs';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import os from 'node:os';

@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {admissibleQuote,quoteFreshness} from './foundation-source-admission.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const snapshotPath = path.join(root, 'data', 'latest-snapshot.json');
@@ -101,15 +102,16 @@ async function fetchYahooReading(instrument) {
   const closes = result.indicators?.quote?.[0]?.close || [];
   const finiteCloses = closes.filter(value => Number.isFinite(value));
   const price = Number(meta.regularMarketPrice ?? finiteCloses.at(-1));
-  const previousClose = Number(meta.chartPreviousClose ?? meta.previousClose ?? finiteCloses.at(-2));
-  if (!Number.isFinite(price)) throw new Error('Prezzo non valido');
-  const changePercent = Number.isFinite(previousClose) && previousClose > 0 ? ((price - previousClose) / previousClose) * 100 : 0;
+  const previousClose = Number(meta.chartPreviousClose ?? meta.previousClose);
+  if (!Number.isFinite(previousClose) || previousClose <= 0) throw new Error('Chiusura precedente non valida');
+  const changePercent = ((price - previousClose) / previousClose) * 100;
   const scored = scoreTraditional(instrument, changePercent);
   const observedAt = meta.regularMarketTime
     ? new Date(Number(meta.regularMarketTime) * 1000).toISOString()
     : result.timestamp?.length
       ? new Date(Number(result.timestamp.at(-1)) * 1000).toISOString()
-      : now.toISOString();
+      : undefined;
+  if(!admissibleQuote(price,changePercent,observedAt))throw new Error("Osservazione di mercato incompleta, futura o non fresca");
   return {
     symbol,
     name,
@@ -151,11 +153,11 @@ function sourcePriority(source) {
   return 1;
 }
 
-function normalizeMarkets(markets) {
+function normalizeMarkets(markets,checkedAt) {
   const bySymbol = new Map();
   for (const raw of markets) {
     const symbol = String(raw.symbol || '').toUpperCase();
-    if (!symbol) continue;
+    if (!symbol || !admissibleQuote(raw.price,raw.changePercent,raw.observedAt,checkedAt)) continue;
     let item = { ...raw, symbol };
     if (item.assetClass === 'Criptovaluta') item = scoreCrypto(item);
     else {
@@ -194,21 +196,18 @@ function simplifyWarnings(snapshot) {
   snapshot.warnings = [...new Set(cleaned)];
 }
 
-function recalculateQuality(snapshot) {
+function recalculateQuality(snapshot, freshnessInputs) {
   const providers = snapshot.providers || [];
   const providerWeight = { operativo: 1, parziale: 0.55, errore: 0, 'non configurato': 0 };
   const providerScore = providers.length ? providers.reduce((sum, provider) => sum + (providerWeight[provider.state] ?? 0.1), 0) / providers.length : 0;
   const traditional = snapshot.markets.filter(item => item.assetClass !== 'Criptovaluta').length;
   const nonStableCrypto = snapshot.markets.filter(item => item.assetClass === 'Criptovaluta' && item.classification !== 'stablecoin').length;
   const macro = (snapshot.macro || []).length;
-  const fresh = snapshot.markets.filter(item => {
-    const date = new Date(item.observedAt || 0).getTime();
-    return Number.isFinite(date) && Date.now() - date <= 36 * 60 * 60 * 1000;
-  }).length;
+  const {fresh,total,rejected}=freshnessInputs;
   const targetTraditional = Math.max(20, universe.length);
   const marketCoverage = clamp((traditional / targetTraditional) * 85 + (Math.min(nonStableCrypto, 12) / 12) * 15, 0, 100) / 100;
   const macroCoverage = clamp(macro / 7, 0, 1);
-  const freshness = snapshot.markets.length ? clamp(fresh / snapshot.markets.length, 0, 1) : 0;
+  const freshness = total ? clamp(fresh / total, 0, 1) : 0;
   const quality = Math.round(clamp((providerScore * 0.38 + marketCoverage * 0.32 + macroCoverage * 0.15 + freshness * 0.15) * 100));
   snapshot.dataQuality = quality;
   snapshot.pulse = snapshot.pulse || {};
@@ -218,7 +217,8 @@ function recalculateQuality(snapshot) {
     generatedAt: snapshot.generatedAt,
     checkedAt: now.toISOString(),
     freshReadings: fresh,
-    totalReadings: snapshot.markets.length,
+    totalReadings: total,
+    rejectedReadings: rejected,
     status: freshness >= 0.75 ? 'near-real-time' : freshness >= 0.45 ? 'aggiornato' : 'stale',
   };
 }
@@ -241,12 +241,14 @@ updateProvider(snapshot, {
   ...(readings.length ? { lastSuccessAt: now.toISOString() } : {}),
 });
 
-snapshot.markets = normalizeMarkets(snapshot.markets);
+const checkedAt=Date.now();
+const freshnessInputs=quoteFreshness(snapshot.markets,checkedAt);
+snapshot.markets=normalizeMarkets(snapshot.markets,checkedAt);
 simplifyWarnings(snapshot);
 if (failures.length && readings.length < Math.max(20, Math.floor(universe.length * 0.7))) {
   snapshot.warnings.push(`Radar globale parziale: ${failures.slice(0, 5).join('; ')}.`);
 }
-recalculateQuality(snapshot);
+recalculateQuality(snapshot, freshnessInputs);
 snapshot.reliability = {
   ...(snapshot.reliability || {}),
   marketEnrichmentAt: now.toISOString(),
