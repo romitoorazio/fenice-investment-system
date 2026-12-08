@@ -109,6 +109,41 @@ test('invalid OpenRouter final output falls back once to distinct Groq slot',asy
   const repeat=await analyzeFreeIntelligenceSlot({env,archive,slot:{provider:'openrouter',analysisSlot:2},evidence,now,fetchImpl});
   assert.equal(repeat.final.state,'ATTEMPT_ALREADY_CLAIMED');assert.equal(calls.length,3);
 });
+test('Gemini HTTP 503 uses the existing zero-cost OpenRouter fallback once',async()=>{
+  const {archive,values}=memory(),calls=[],now=Date.now();
+  const evidence=(await searchFreeMarketNews({env,region:'italy',theme:0,slot:0,archive:memory().archive,now,fetchImpl:async()=>reply({usage:{credits:1},results:[{url:'https://example.com/news',title:'Public news',content:'Synthetic financial disclosure'}]})})).evidence;
+  const args={env,archive,slot:{provider:'gemini',analysisSlot:2},evidence,now,fetchImpl:async(url,opts)=>{
+    calls.push(url);
+    if(url.includes('generativelanguage.googleapis.com'))return {ok:false,status:503};
+    if(url==='https://openrouter.ai/api/v1/key')return reply({data:{is_free_tier:true}});
+    assert.equal(url,'https://openrouter.ai/api/v1/chat/completions');
+    assert.equal(JSON.parse(opts.body).model,'openrouter/free');
+    return reply({usage:{cost:0},choices:[{message:{content:'S1 ipotesi da verificare'}}]});
+  }};
+  const out=await analyzeFreeIntelligenceSlot(args);
+  assert.equal(out.primary.providerIssue,'HTTP_503');
+  assert.equal(out.final.state,'UNVERIFIED_ANALYSIS');
+  assert.equal(out.provider,'openrouter');
+  assert.equal(out.fallbackAttempted,true);
+  const claims=[...values.values()].map(b=>JSON.parse(b.toString()));
+  assert.deepEqual(claims.map(x=>[x.provider,x.slot]),[['gemini',2],['openrouter',10]]);
+  assert.equal((await analyzeFreeIntelligenceSlot(args)).final.state,'ATTEMPT_ALREADY_CLAIMED');
+  assert.equal(calls.length,3);
+});
+
+test('Gemini does not use a disabled fallback or fall back on an unrelated provider error',async()=>{
+  for(const [settings,providerIssue] of [[{...env,FENICE_OPENROUTER_FREE_CONFIRMED:'false'},'HTTP_503'],[env,'HTTP_403'],[env,'TIMEOUT']]){
+    let calls=0;
+    const out=await analyzeFreeIntelligenceSlot({env:settings,slot:{provider:'gemini',analysisSlot:2},analyze:async()=>{
+      calls++;
+      return {state:'PROVIDER_UNAVAILABLE',providerIssue};
+    }});
+    assert.equal(out.final.providerIssue,providerIssue);
+    assert.equal(out.fallbackAttempted,false);
+    assert.equal(calls,1);
+  }
+});
+
 test('billing, quota, network and reservation errors never trigger fallback',async()=>{
   for(const s of ['ZERO_COST_NOT_CONFIRMED','QUOTA_OR_BILLING_BLOCKED','PROVIDER_UNAVAILABLE','ATTEMPT_ALREADY_CLAIMED','ATTEMPT_RESERVATION_FAILED','FREE_ACCOUNT_NOT_CONFIRMED','UNVERIFIED_ANALYSIS']){
     let calls=0;
