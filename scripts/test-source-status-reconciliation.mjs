@@ -1,5 +1,17 @@
 import assert from "node:assert/strict";
-import { reconcileSourceStatus } from "../lib/ui/source-status-reconciliation.ts";
+import { reconcileSourceStatus, withSourceDiagnostics } from "../lib/ui/source-status-reconciliation.ts";
+
+const compactSource = {
+  id: "sec", status: "degraded", stale: true, checkedAt: "2026-10-16T17:41:00Z",
+  lastSuccessfulAt: "2026-10-16T16:00:00Z", detail: "Ultimo esito valido conservato; dato non nuovo.",
+};
+assert.deepEqual(withSourceDiagnostics(compactSource), { ...compactSource, latencyMs: null, httpStatus: null });
+const detailedSource = { ...compactSource, latencyMs: 42, httpStatus: 200 };
+assert.deepEqual(withSourceDiagnostics(detailedSource), detailedSource);
+assert.deepEqual(withSourceDiagnostics({ ...compactSource, latencyMs: null, httpStatus: null }),
+  { ...compactSource, latencyMs: null, httpStatus: null });
+assert.equal(withSourceDiagnostics({ ...compactSource, latencyMs: 0 }).latencyMs, 0);
+assert.equal(withSourceDiagnostics({ ...compactSource, httpStatus: "200" }).httpStatus, null);
 
 const now = Date.parse("2026-10-16T18:00:00Z");
 const legacy = { generatedAt: "2026-10-16T16:30:00Z", sources: [

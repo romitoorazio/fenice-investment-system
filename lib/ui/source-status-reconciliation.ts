@@ -17,6 +17,18 @@ type Candidate = {
   stale: boolean; checkedMs: number; validObservation: boolean;
 };
 
+// Preserve the existing public API shape with either report format. The
+// compact Foundation report deliberately omits network diagnostics.
+export function withSourceDiagnostics<T extends { id: string }>(source: T) {
+  return {
+    ...source,
+    latencyMs: "latencyMs" in source && typeof source.latencyMs === "number" && Number.isFinite(source.latencyMs)
+      ? source.latencyMs : null,
+    httpStatus: "httpStatus" in source && typeof source.httpStatus === "number" && Number.isFinite(source.httpStatus)
+      ? source.httpStatus : null,
+  };
+}
+
 const ALLOWED = new Set(["healthy", "degraded", "failed", "unconfigured", "unknown"]);
 const DAY_MS = 86_400_000;
 const CLOCK_TOLERANCE_MS = 5_000;
