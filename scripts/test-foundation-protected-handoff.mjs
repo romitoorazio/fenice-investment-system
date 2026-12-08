@@ -5,12 +5,16 @@ import {createHash} from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
-import {allowedFoundationPath,stageFoundationHandoff,verifyFoundationHandoff,foundationIntelligenceInputHash} from './foundation-protected-handoff.mjs';
+import {allowedFoundationPath,stageFoundationHandoff,verifyFoundationHandoff,foundationIntelligenceInputHash,assertFoundationSourceHealth} from './foundation-protected-handoff.mjs';
 // Protect the real producer call chain, not just a synthetic fixture.
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const workflow=read('.github/workflows/autonomy.yml');
-assert.match(workflow,/npm run sources:check -- --snapshot-only[\s\S]*?run: npm run foundation[\s\S]*?assert\.deepEqual\(s\.intelligence,q\)[\s\S]*?foundation-protected-handoff\.mjs stage/);
-assert.match(JSON.parse(read('package.json')).scripts.foundation,/^node scripts\/run-reliability-layer\.mjs --defer-intelligence && /);
+assert.match(workflow,/run: npm run foundation[\s\S]*?assert\.deepEqual\(s\.intelligence,q\)[\s\S]*?foundation-protected-handoff\.mjs stage/);
+assert.match(read('.github/workflows/fenice-x.yml'),/run: npm run foundation/);
+assert.doesNotMatch(workflow,/run: npm run sources:check -- --snapshot-only/);
+const foundationCommand=JSON.parse(read('package.json')).scripts.foundation;
+assert.match(foundationCommand,/^node scripts\/check-global-sources\.mjs --snapshot-only && node scripts\/run-reliability-layer\.mjs --defer-intelligence && /);
+assert.equal((foundationCommand.match(/check-global-sources\.mjs/g)||[]).length,1);
 const chain=[
   ['run-reliability-layer','run-knowledge-engine',/await run\('run-knowledge-engine\.mjs'\)/],
   ['run-knowledge-engine','run-internet-orchestrator',/await runPreviousPipeline\(\)/],
@@ -28,6 +32,8 @@ assert.match(producer,/snapshot\.intelligence = report;/);
 assert.match(producer,/writeFile\(qualityPath,/);
 assert.match(producer,/FENICE_FOUNDATION_DEFER_INTELLIGENCE === "1"/);
 assert.match(producer,/foundationIntelligenceInputHash\(snapshot, globalSourceHealth\)/);
+assert.match(producer,/if \(snapshotOnly\) assertFoundationSourceHealth\(snapshot, globalSourceHealth, now\);[\s\S]*?collectIndependentMarketEvidence\(validationInputs\)/);
+assert.match(producer,/if \(snapshotOnly\) assertFoundationSourceHealth\(snapshot, globalSourceHealth, reportAt\);/);
 assert.match(read('scripts/run-governance.mjs'),/assertSameFoundationRun\(snapshot, daily, now\);[\s\S]*?await runIntelligence\(\["--snapshot-only"\]\);[\s\S]*?const governance = applyGovernance/);
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'fenice-foundation-'));
 try{
@@ -36,8 +42,14 @@ try{
   const git=(...args)=>execFileSync('git',args,{cwd:root,stdio:['ignore','pipe','pipe']});
   git('init','-q');git('config','user.name','fixture');git('config','user.email','fixture@example.invalid');
   const quality={generatedAt:'2026-12-03T10:03:00Z',intelligenceConfidence:74};
-  const health={generatedAt:'2026-12-03T10:00:00Z',gate:'AMBER',sources:[]};
+  const health={generatedAt:'2026-12-03T10:00:00Z',gate:'AMBER',sources:[{id:'fred',status:'healthy'}]};
   const snap={generatedAt:'2026-12-03T10:02:00Z',reliability:{marketEnrichmentAt:'2026-12-03T10:02:15Z'},research:{generatedAt:'2026-12-03T10:02:30Z'},markets:[],providers:[],intelligence:quality,executionPolicy:{autonomousTrading:false,brokerConnectivityAllowed:false,humanConfirmationRequired:true,leverageAutomationAllowed:false},value:1};
+  const fixtureNow=Date.parse(quality.generatedAt);
+  assert.doesNotThrow(()=>assertFoundationSourceHealth(snap,health,fixtureNow));
+  assert.throws(()=>assertFoundationSourceHealth(snap,{...health,generatedAt:'2026-12-02T10:00:00Z'},fixtureNow),/BUNDLE_TIMESTAMP_MISMATCH/);
+  assert.throws(()=>assertFoundationSourceHealth(snap,health,Date.parse('2026-12-03T10:46:00Z')),/BUNDLE_TIMESTAMP_MISMATCH/);
+  assert.throws(()=>assertFoundationSourceHealth(snap,{...health,sources:[]},fixtureNow),/SOURCE_HEALTH_INVALID/);
+  assert.throws(()=>assertFoundationSourceHealth(snap,{...health,generatedAt:'2026-12-03T10:04:00Z'},fixtureNow),/BUNDLE_TIMESTAMP_MISMATCH/);
   quality.foundationInputSha256=foundationIntelligenceInputHash(snap,health);
   const file='data/latest-snapshot.json',write=(p,v)=>{fs.mkdirSync(path.dirname(path.join(root,p)),{recursive:true});fs.writeFileSync(path.join(root,p),JSON.stringify(v)+'\n');};
   write(file,snap);write('data/paper-state.json',{protected:true});git('add','.');git('commit','-qm','base');
@@ -49,6 +61,12 @@ try{
   write('data/global-source-health.json',health);
   assert.throws(()=>stageFoundationHandoff(args),/INTELLIGENCE_SNAPSHOT_MISMATCH/);
   write('data/intelligence-quality.json',quality);
+  // Change real health content while preserving its timestamp and report hash.
+  write('data/global-source-health.json',{...health,gate:'GREEN'});
+  assert.throws(()=>stageFoundationHandoff(args),/INTELLIGENCE_INPUT_MISMATCH/);
+  write('data/global-source-health.json',{...health,sources:[{id:'fred',status:'failed'}]});
+  assert.throws(()=>stageFoundationHandoff(args),/INTELLIGENCE_INPUT_MISMATCH/);
+  write('data/global-source-health.json',health);
   const staleHealth={...health,generatedAt:'2026-12-02T10:00:00Z'};
   const staleQuality={...quality,foundationInputSha256:foundationIntelligenceInputHash(snap,staleHealth)};
   write(file,{...snap,value:2,intelligence:staleQuality});

@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "analyze": "node scripts/run-autonomy-wrapper.mjs",
-    "foundation": "node scripts/run-reliability-layer.mjs --defer-intelligence && node scripts/run-market-enrichment.mjs && node scripts/run-fundamental-engine.mjs && node scripts/postprocess-fundamental-research.mjs && node scripts/run-governance.mjs --finalize-only",
+    "foundation": "node scripts/check-global-sources.mjs --snapshot-only && node scripts/run-reliability-layer.mjs --defer-intelligence && node scripts/run-market-enrichment.mjs && node scripts/run-fundamental-engine.mjs && node scripts/postprocess-fundamental-research.mjs && node scripts/run-governance.mjs --finalize-only",
     "fundamentals": "node scripts/run-fundamental-engine.mjs && node scripts/postprocess-fundamental-research.mjs",
     "terminal": "node scripts/run-terminal-engine.mjs && node scripts/postprocess-terminal-intelligence.mjs && node scripts/finalize-terminal-allocation.mjs && node scripts/run-dcf-engine.mjs && node scripts/run-calibration-analysis.mjs && node scripts/run-investment-committee.mjs && node scripts/run-decision-ledger.mjs && node scripts/run-calibration-analysis.mjs",
     "committee": "node scripts/run-calibration-analysis.mjs && node scripts/run-investment-committee.mjs && node scripts/run-decision-ledger.mjs && node scripts/run-calibration-analysis.mjs",

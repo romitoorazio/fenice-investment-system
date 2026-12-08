@@ -8,8 +8,8 @@ for(const file of ["autonomy.yml","fenice-x.yml"]){
     ? workflow.match(/- name: Collect and validate sources\n([\s\S]*?)run: npm run foundation/)?.[1]
     : workflow.match(/    env:\n([\s\S]*?)    steps:/)?.[1];
   assert(env,"Collector environment must be identifiable: "+file);
-  for(const key of ["FINRA_CLIENT_ID","FINRA_CLIENT_SECRET"]){
-    assert(env.includes(key+": ${{ secrets."+key+" }}"),file+" must pass the same configured FINRA credentials as the other collectors");
+  for(const key of ["ALPHA_VANTAGE_API_KEY","FRED_API_KEY","EIA_API_KEY","COINGECKO_API_KEY","SEC_USER_AGENT","FINRA_CLIENT_ID","FINRA_CLIENT_SECRET"]){
+    assert(env.includes(key+": ${{ secrets."+key+" }}"),file+" must pass the existing source-check credentials to the shared foundation command");
   }
   assert.match(workflow,/data\/paper-\*\|data\/execution-market-\*/,
     "Credential wiring cannot grant the research collector publication rights over PAPER state");

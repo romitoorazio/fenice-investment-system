@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { foundationIntelligenceInputHash } from "./foundation-protected-handoff.mjs";
+import { foundationIntelligenceInputHash, assertFoundationSourceHealth } from "./foundation-protected-handoff.mjs";
 import {
   computeIntelligenceConfidence,
   computeSourceConcentration,
@@ -307,6 +307,9 @@ async function main() {
   }
 
   const now = Date.now();
+  // Any caller using final-snapshot mode must provide a genuinely recent
+  // source-health report generated before the current market snapshot.
+  if (snapshotOnly) assertFoundationSourceHealth(snapshot, globalSourceHealth, now);
   const providers = Array.isArray(snapshot.providers) ? snapshot.providers : [];
   const markets = Array.isArray(snapshot.markets) ? snapshot.markets : [];
   const preservedObservations = Array.isArray(snapshot.marketObservations) && snapshot.marketObservations.length
@@ -353,8 +356,10 @@ async function main() {
   });
   const intelligenceConfidence = confidenceModel.confidence;
 
+  const reportAt = Date.now();
+  if (snapshotOnly) assertFoundationSourceHealth(snapshot, globalSourceHealth, reportAt);
   const report = {
-    generatedAt: new Date().toISOString(),
+    generatedAt: new Date(reportAt).toISOString(),
     ...(snapshotOnly ? { foundationInputSha256: foundationIntelligenceInputHash(snapshot, globalSourceHealth) } : {}),
     intelligenceConfidence,
     confidenceModel,

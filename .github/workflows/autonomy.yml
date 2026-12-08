@@ -73,19 +73,8 @@ jobs:
         run: |
           node -e "const fs=require('fs');const u=JSON.parse(fs.readFileSync('data/global-universe.json'));if(!Array.isArray(u.instruments)||u.instruments.length<40)process.exit(1);const s=new Set(u.instruments.map(x=>x.symbol));if(s.size!==u.instruments.length)process.exit(1);console.log('Global universe:',u.instruments.length,'instruments')"
 
-      # Refresh institutional health in the same workspace before building the canonical snapshot.
-      # The standalone source-health workflow retains its existing history policy.
-      - name: Refresh authoritative source health for this Foundation snapshot
-        env:
-          ALPHA_VANTAGE_API_KEY: ${{ secrets.ALPHA_VANTAGE_API_KEY }}
-          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
-          EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
-          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
-          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
-          FINRA_CLIENT_ID: ${{ secrets.FINRA_CLIENT_ID }}
-          FINRA_CLIENT_SECRET: ${{ secrets.FINRA_CLIENT_SECRET }}
-        run: npm run sources:check -- --snapshot-only
-
+      # The shared npm foundation pipeline refreshes institutional source health
+      # exactly once before collection, including when invoked by Fenice X.
       # The upstream collection defers independent validation. Final governance
       # validates the fully enriched snapshot without repeating collection.
       - name: Collect and validate sources
