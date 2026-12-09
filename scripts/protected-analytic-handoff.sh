@@ -4,7 +4,7 @@ set -euo pipefail
 mode="$1"
 kind="$2"
 case "$kind:$mode" in
-  autonomous:stage|autonomous:publish|global-sources:stage|global-sources:publish|quality:open|financial-snapshot:stage|financial-snapshot:publish|europe-universe:stage|europe-universe:publish|world-equity:stage|world-equity:publish|world-equity:restore|foundation:request|terminal:request|dcf:request|v8-observation:stage|v8-observation:publish) ;;
+  autonomous:stage|autonomous:publish|global-sources:stage|global-sources:publish|quality:open|financial-snapshot:stage|financial-snapshot:publish|europe-universe:stage|europe-universe:publish|world-equity:stage|world-equity:publish|world-equity:restore|v7-shadow:stage|v7-shadow:publish|v7-shadow:restore|official-listing:stage|official-listing:publish|official-listing:restore|foundation:request|terminal:request|dcf:request|v8-observation:stage|v8-observation:publish) ;;
   *) exit 1 ;;
 esac
 test "$GITHUB_REPOSITORY" = "romitoorazio/fenice-investment-system"
@@ -29,6 +29,8 @@ if [[ "$mode" == stage ]]; then
     financial-snapshot) git add -- data/latest-snapshot.json ;;
     europe-universe) git add -- data/europe-instrument-universe.json ;;
     world-equity) git add -- data/world-equity-funnel-status.json ;;
+    v7-shadow) git add -- data/shadow-calibration.json data/shadow-calibration-ledger.json ;;
+    official-listing) git add -- data/official-listing-discovery.json ;;
     v8-observation)
       git add -- data/paper-execution-lab-ledger.json data/paper-execution-lab-report.json \
         data/paper-v8-technical-samples.json data/paper-v8-technical-days.json data/paper-v8-technical-status.json ;;
@@ -40,6 +42,8 @@ if [[ "$mode" == stage ]]; then
       autonomous:data/latest-snapshot.json|autonomous:data/global-source-health.json|global-sources:data/global-source-health.json) ;;
       financial-snapshot:data/latest-snapshot.json|europe-universe:data/europe-instrument-universe.json) ;;
       world-equity:data/world-equity-funnel-status.json) ;;
+      v7-shadow:data/shadow-calibration.json|v7-shadow:data/shadow-calibration-ledger.json) ;;
+      official-listing:data/official-listing-discovery.json) ;;
       v8-observation:data/paper-execution-lab-ledger.json|v8-observation:data/paper-execution-lab-report.json) ;;
       v8-observation:data/paper-v8-technical-samples.json|v8-observation:data/paper-v8-technical-days.json|v8-observation:data/paper-v8-technical-status.json) ;;
       global-sources:data/source-history/*)
@@ -65,6 +69,46 @@ if [[ "$mode" == restore ]]; then
   test "$(wc -c < "$archive/changes.patch")" -le 26214400
   (cd "$archive"; cmp SHA256SUMS <(sha256sum changes.patch provenance))
   cmp "$archive/provenance" <(printf '%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$kind")
+  if [[ "$kind" == v7-shadow || "$kind" == official-listing ]]; then
+    if [[ -s "$archive/changes.patch" ]]; then
+      git apply --cached -- "$archive/changes.patch"
+      while IFS= read -r -d '' p; do
+        case "$kind:$p" in
+          v7-shadow:data/shadow-calibration.json|v7-shadow:data/shadow-calibration-ledger.json|official-listing:data/official-listing-discovery.json) ;;
+          *) echo "::error::ANALYTIC_HANDOFF_SCOPE"; exit 1 ;;
+        esac
+        test "$(git ls-files -s -- "$p" | cut -d' ' -f1)" = 100644
+      done < <(git diff --cached --no-renames --name-only -z)
+      git diff --cached --check
+      cmp "$archive/changes.patch" <(git diff --cached --binary --no-renames)
+    fi
+    # Validate exactly the staged bytes, never the unchanged checkout.
+    node --input-type=module - "$kind" <<'NODE'
+import {execFileSync} from 'node:child_process';
+const read=name=>JSON.parse(execFileSync('git',['show',':data/'+name],{encoding:'utf8',maxBuffer:26214400}));
+const fail=()=>{throw Error('UNSAFE_RESTORED_RESEARCH_HANDOFF');};
+if(process.argv[2]==='v7-shadow'){
+  const report=read('shadow-calibration.json'),ledger=read('shadow-calibration-ledger.json');
+  const locks=['executionEligible','paperCertificationEligible','brokerSubmissionAllowed','liveTradingAllowed'];
+  for(const d of [report,ledger]){
+    if(locks.some(k=>d.isolation?.[k]!==false)||d.isolation?.modifiesV6DecisionLedger!==false)fail();
+  }
+  if(report.methodology?.feedsV6CalibrationPolicy!==false||report.version!==4||
+    report.methodology?.calibrationInput!=='ONLY_EXPLICIT_ASOF_POSITIVE_RETURN_PROBABILITY'||
+    report.confidenceSemantics?.rawConfidenceIsDataQuality!==true||
+    report.confidenceSemantics?.rawConfidenceIsPositiveReturnProbability!==false||
+    report.confidenceSemantics?.strategyProfitabilityOrAlphaCertified!==false||
+    !report.directionalOutcomes?.['7d']||!report.researchCalibration?.['7d']||
+    !Array.isArray(report.candidates)||report.candidates.some(c=>locks.some(k=>c[k]!==false)))fail();
+}else if(process.argv[2]==='official-listing'){
+  const report=read('official-listing-discovery.json');
+  if(report.status!=='OFFICIAL_LISTING_RESEARCH_ONLY'||report.safety?.noTrading!==true||
+    !Array.isArray(report.events)||report.events.some(e=>e.paperAllowed!==false||e.liveAllowed!==false||
+    e.brokerOrderAllowed!==false||e.ipoOfferPrice!==null||e.firstTradeAt!==null))fail();
+}else fail();
+NODE
+    exit 0
+  fi
   if [[ -s "$archive/changes.patch" ]]; then
     git apply --index -- "$archive/changes.patch"
     test "$(git diff --cached --no-renames --name-only)" = data/world-equity-funnel-status.json
