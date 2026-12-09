@@ -4,7 +4,7 @@ set -euo pipefail
 mode="$1"
 kind="$2"
 case "$kind:$mode" in
-  autonomous:stage|autonomous:publish|global-sources:stage|global-sources:publish|quality:open|financial-snapshot:stage|financial-snapshot:publish|europe-universe:stage|europe-universe:publish|world-equity:stage|world-equity:publish|world-equity:restore|foundation:request|terminal:request|dcf:request|v8-observation:stage|v8-observation:publish) ;;
+  autonomous:stage|autonomous:publish|global-sources:stage|global-sources:publish|quality:open|financial-snapshot:stage|financial-snapshot:publish|europe-universe:stage|europe-universe:publish|world-equity:stage|world-equity:publish|world-equity:restore|v7-shadow:stage|v7-shadow:publish|official-listing:stage|official-listing:publish|foundation:request|terminal:request|dcf:request|v8-observation:stage|v8-observation:publish) ;;
   *) exit 1 ;;
 esac
 test "$GITHUB_REPOSITORY" = "romitoorazio/fenice-investment-system"
@@ -29,6 +29,8 @@ if [[ "$mode" == stage ]]; then
     financial-snapshot) git add -- data/latest-snapshot.json ;;
     europe-universe) git add -- data/europe-instrument-universe.json ;;
     world-equity) git add -- data/world-equity-funnel-status.json ;;
+    v7-shadow) git add -- data/shadow-calibration.json data/shadow-calibration-ledger.json ;;
+    official-listing) git add -- data/official-listing-discovery.json ;;
     v8-observation)
       git add -- data/paper-execution-lab-ledger.json data/paper-execution-lab-report.json \
         data/paper-v8-technical-samples.json data/paper-v8-technical-days.json data/paper-v8-technical-status.json ;;
@@ -40,6 +42,8 @@ if [[ "$mode" == stage ]]; then
       autonomous:data/latest-snapshot.json|autonomous:data/global-source-health.json|global-sources:data/global-source-health.json) ;;
       financial-snapshot:data/latest-snapshot.json|europe-universe:data/europe-instrument-universe.json) ;;
       world-equity:data/world-equity-funnel-status.json) ;;
+      v7-shadow:data/shadow-calibration.json|v7-shadow:data/shadow-calibration-ledger.json) ;;
+      official-listing:data/official-listing-discovery.json) ;;
       v8-observation:data/paper-execution-lab-ledger.json|v8-observation:data/paper-execution-lab-report.json) ;;
       v8-observation:data/paper-v8-technical-samples.json|v8-observation:data/paper-v8-technical-days.json|v8-observation:data/paper-v8-technical-status.json) ;;
       global-sources:data/source-history/*)
