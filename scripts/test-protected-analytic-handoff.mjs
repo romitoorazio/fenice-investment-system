@@ -17,7 +17,18 @@ test('analytic writers stage and retain research-only handoff before protected p
     const end=headers.find(i=>i>stage)??s.length;
     assert.ok(start!==undefined&&retain<end);
     const writer=s.slice(start,end);
-    if(kind==='europe-universe'){
+    if(['v7-shadow','official-listing'].includes(kind)){
+      assert.ok(publish>=end);
+      assert.match(writer,/permissions:\s*\n\s+contents: read/);
+      assert.doesNotMatch(writer,/contents: write|pull-requests: write/);
+      assert.match(writer,/persist-credentials: false/);
+      const publisher=s.slice(end);
+      assert.match(publisher,/^  publish:\s*$/m);
+      assert.match(publisher,/needs: collect/);
+      assert.ok(publisher.includes('protected-analytic-handoff.sh restore '+kind));
+      assert.match(publisher,/actions\/download-artifact@v4/);
+      assert.doesNotMatch(publisher,/SEC_USER_AGENT|run-shadow-calibration|collect-official-listing/);
+    }else if(kind==='europe-universe'){
       const publisherEnd=headers.find(i=>i>end)??s.length;
       assert.ok(publish>=end&&publish<publisherEnd);
       assert.match(writer,/permissions:\s*\n\s+contents: read/);
@@ -111,17 +122,33 @@ test('publisher token is scoped to trusted main publication steps',()=>{
 test('legacy research writers use only exact-base allowlisted files and preserve evidence before review',()=>{
   const shell=read('scripts/protected-analytic-handoff.sh');
   for(const [kind,files] of [['v7-shadow',['data/shadow-calibration.json','data/shadow-calibration-ledger.json']],['official-listing',['data/official-listing-discovery.json']]]){
-    assert.ok(shell.includes(kind+':stage|'+kind+':publish'));
+    assert.ok(shell.includes(kind+':stage|'+kind+':publish|'+kind+':restore'));
     assert.ok(shell.includes(kind+') git add -- '+files.join(' ')+' ;;'));
     for(const file of files) assert.ok(shell.includes(kind+':'+file));
   }
   for(const [name,kind] of [['v7-shadow-calibration','v7-shadow'],['official-listing-discovery','official-listing']]){
     const source=read('.github/workflows/'+name+'.yml');
-    const collect=source.slice(source.indexOf('\n  collect:\n'));
+    const [collect,publish]=source.slice(source.indexOf('\n  collect:\n')).split('\n  publish:\n');
     assert.ok(collect.includes("github.ref == 'refs/heads/main' && github.event_name != 'pull_request'"));
     assert.ok(collect.includes('ref: ${{ github.sha }}'));
-    assert.match(collect,/permissions:\n      contents: write\n      pull-requests: write/);
+    assert.match(collect,/permissions:\n      contents: read/);
+    assert.match(collect,/persist-credentials: false/);
+    assert.doesNotMatch(collect,/contents: write|pull-requests: write|FENICE_PUBLISHER_PRIVATE_KEY/);
+    assert.match(publish,/permissions:\n      contents: write/);
+    assert.doesNotMatch(publish,/pull-requests: write|SEC_USER_AGENT|run-shadow-calibration|collect-official-listing/);
+    assert.ok(publish.includes('protected-analytic-handoff.sh restore '+kind));
+    assert.ok(publish.includes('name: '+kind+'-handoff-${{ github.run_id }}-${{ github.run_attempt }}'));
     assert.ok(collect.includes('name: '+kind+'-handoff-${{ github.run_id }}-${{ github.run_attempt }}'));
     assert.doesNotMatch(collect,/git push|git reset|gh pr merge/);
   }
+});
+
+
+test('isolated publisher revalidates patch scope, regular file mode and exact digest before write',()=>{
+  const shell=read('scripts/protected-analytic-handoff.sh');
+  const restore=shell.slice(shell.indexOf('if [[ "$mode" == restore ]]'),shell.indexOf('if [[ "$mode" == publish ]]'));
+  assert.match(restore,/sha256sum changes\.patch provenance/);
+  assert.match(restore,/git apply --cached[\s\S]*ANALYTIC_HANDOFF_SCOPE/);
+  assert.match(restore,/git ls-files -s[\s\S]*100644/);
+  assert.match(restore,/cmp "\$archive\/changes.patch" <\(git diff --cached --binary --no-renames\)/);
 });
