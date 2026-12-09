@@ -1,35 +1,35 @@
 {
-  "generatedAt": "2026-12-09T05:49:31.521Z",
-  "foundationInputSha256": "0da11e513cdd0701a025a89bd37733607afc82b14c15f472fcf99bb6db1f52e9",
-  "intelligenceConfidence": 88,
+  "generatedAt": "2026-12-09T07:48:37.551Z",
+  "foundationInputSha256": "5cf519f158d019c0272269737d434268fa69f4dda08faef1b6d8df232e40f09e",
+  "intelligenceConfidence": 86,
   "confidenceModel": {
-    "confidence": 88,
+    "confidence": 86,
     "components": {
-      "activeSourceQuality": 37.93,
+      "activeSourceQuality": 37.89,
       "criticalSources": 25,
       "crossValidation": 20,
       "sourceDiversity": 8,
       "assetClassDiversity": 7,
-      "concentrationPenalty": 6.19,
+      "concentrationPenalty": 6,
       "divergencePenalty": 0,
-      "optionalFailurePenalty": 4
+      "optionalFailurePenalty": 6
     },
     "metrics": {
-      "activeAverageQuality": 94.81,
+      "activeAverageQuality": 94.73,
       "criticalGreen": true,
       "criticalHealthFresh": true,
-      "criticalHealthAgeHours": 0.03,
+      "criticalHealthAgeHours": 0.05,
       "criticalReady": 9,
       "criticalTotal": 9,
       "checked": 25,
-      "confirmed": 25,
-      "attention": 0,
+      "confirmed": 24,
+      "attention": 1,
       "divergent": 0,
       "weightedValidationCredit": 25,
       "validationCreditPercent": 100,
       "sourceCount": 4,
       "assetClassCount": 8,
-      "concentrationPercent": 65.47
+      "concentrationPercent": 65
     }
   },
   "sourceQuality": [
@@ -130,14 +130,6 @@
       "coverageCount": 3
     },
     {
-      "id": "ecb",
-      "name": "Banca Centrale Europea",
-      "state": "operativo",
-      "qualityScore": 96,
-      "freshnessScore": 100,
-      "coverageCount": 2
-    },
-    {
       "id": "worldbank",
       "name": "World Bank",
       "state": "operativo",
@@ -176,22 +168,55 @@
       "qualityScore": 14,
       "freshnessScore": 35,
       "coverageCount": 6
+    },
+    {
+      "id": "ecb",
+      "name": "Banca Centrale Europea",
+      "state": "errore",
+      "qualityScore": 10,
+      "freshnessScore": 35,
+      "coverageCount": 2
     }
   ],
   "crossSourceValidation": {
     "checked": 25,
-    "confirmed": 25,
-    "attention": 0,
+    "confirmed": 24,
+    "attention": 1,
     "divergent": 0,
     "checks": [
       {
-        "instrument": "NEAR:USD",
+        "instrument": "HYPE:USD",
         "sources": [
           "CoinGecko",
-          "Yahoo Finance"
+          "Coinbase Exchange",
+          "Kraken"
         ],
-        "observations": 2,
-        "spreadPercent": 0.253,
+        "observations": 3,
+        "spreadPercent": 0.543,
+        "status": "attenzione",
+        "confidenceCredit": 1,
+        "confirmationBandPercent": 0.5,
+        "divergenceBandPercent": 2,
+        "consensusSources": [
+          "CoinGecko",
+          "Kraken"
+        ],
+        "outlierSources": [
+          "Coinbase Exchange"
+        ],
+        "consensusSpreadPercent": 0.444,
+        "consensusRule": "strict-majority-within-confirmation-band"
+      },
+      {
+        "instrument": "BCH:USD",
+        "sources": [
+          "CoinGecko",
+          "Yahoo Finance",
+          "Coinbase Exchange",
+          "Kraken"
+        ],
+        "observations": 4,
+        "spreadPercent": 0.38,
         "status": "confermato",
         "confidenceCredit": 1,
         "confirmationBandPercent": 0.5,
@@ -204,161 +229,20 @@
           "Yahoo Finance"
         ],
         "observations": 2,
-        "spreadPercent": 0.186,
+        "spreadPercent": 0.361,
         "status": "confermato",
         "confidenceCredit": 1,
         "confirmationBandPercent": 0.5,
         "divergenceBandPercent": 2
       },
       {
-        "instrument": "BCH:USD",
+        "instrument": "CC:USD",
         "sources": [
           "CoinGecko",
-          "Yahoo Finance",
-          "Coinbase Exchange",
           "Kraken"
-        ],
-        "observations": 4,
-        "spreadPercent": 0.151,
-        "status": "confermato",
-        "confidenceCredit": 1,
-        "confirmationBandPercent": 0.5,
-        "divergenceBandPercent": 2
-      },
-      {
-        "instrument": "AVAX:USD",
-        "sources": [
-          "CoinGecko",
-          "Yahoo Finance",
-          "Coinbase Exchange",
-          "Kraken"
-        ],
-        "observations": 4,
-        "spreadPercent": 0.142,
-        "status": "confermato",
-        "confidenceCredit": 1,
-        "confirmationBandPercent": 0.5,
-        "divergenceBandPercent": 2
-      },
-      {
-        "instrument": "DOGE:USD",
-        "sources": [
-          "CoinGecko",
-          "Yahoo Finance",
-          "Coinbase Exchange",
-          "Kraken"
-        ],
-        "observations": 4,
-        "spreadPercent": 0.119,
-        "status": "confermato",
-        "confidenceCredit": 1,
-        "confirmationBandPercent": 0.5,
-        "divergenceBandPercent": 2
-      },
-      {
-        "instrument": "XAUT:USD",
-        "sources": [
-          "CoinGecko",
-          "Yahoo Finance"
         ],
         "observations": 2,
-        "spreadPercent": 0.11,
-        "status": "confermato",
-        "confidenceCredit": 1,
-        "confirmationBandPercent": 0.5,
-        "divergenceBandPercent": 2
-      },
-      {
-        "instrument": "HYPE:USD",
-        "sources": [
-          "CoinGecko",
-          "Coinbase Exchange",
-          "Kraken"
-        ],
-        "observations": 3,
-        "spreadPercent": 0.101,
-        "status": "confermato",
-        "confidenceCredit": 1,
-        "confirmationBandPercent": 0.5,
-        "divergenceBandPercent": 2
-      },
-      {
-        "instrument": "XRP:USD",
-        "sources": [
-          "CoinGecko",
-          "Yahoo Finance"
-        ],
-        "observations": 2,
-        "spreadPercent": 0.094,
-        "status": "confermato",
-        "confidenceCredit": 1,
-        "confirmationBandPercent": 0.5,
-        "divergenceBandPercent": 2
-      },
-      {
-        "instrument": "XLM:USD",
-        "sources": [
-          "CoinGecko",
-          "Yahoo Finance"
-        ],
-        "observations": 2,
-        "spreadPercent": 0.09,
-        "status": "confermato",
-        "confidenceCredit": 1,
-        "confirmationBandPercent": 0.5,
-        "divergenceBandPercent": 2
-      },
-      {
-        "instrument": "SOL:USD",
-        "sources": [
-          "CoinGecko",
-          "Yahoo Finance"
-        ],
-        "observations": 2,
-        "spreadPercent": 0.084,
-        "status": "confermato",
-        "confidenceCredit": 1,
-        "confirmationBandPercent": 0.5,
-        "divergenceBandPercent": 2
-      },
-      {
-        "instrument": "BTC:USD",
-        "sources": [
-          "CoinGecko",
-          "Yahoo Finance",
-          "Coinbase Exchange",
-          "Kraken"
-        ],
-        "observations": 4,
-        "spreadPercent": 0.079,
-        "status": "confermato",
-        "confidenceCredit": 1,
-        "confirmationBandPercent": 0.5,
-        "divergenceBandPercent": 2
-      },
-      {
-        "instrument": "TRX:USD",
-        "sources": [
-          "CoinGecko",
-          "Yahoo Finance"
-        ],
-        "observations": 2,
-        "spreadPercent": 0.075,
-        "status": "confermato",
-        "confidenceCredit": 1,
-        "confirmationBandPercent": 0.5,
-        "divergenceBandPercent": 2
-      },
-      {
-        "instrument": "ADA:USD",
-        "sources": [
-          "CoinGecko",
-          "Yahoo Finance",
-          "Coinbase Exchange",
-          "Kraken"
-        ],
-        "observations": 4,
-        "spreadPercent": 0.056,
+        "spreadPercent": 0.276,
         "status": "confermato",
         "confidenceCredit": 1,
         "confirmationBandPercent": 0.5,
@@ -373,7 +257,158 @@
           "Kraken"
         ],
         "observations": 4,
-        "spreadPercent": 0.043,
+        "spreadPercent": 0.242,
+        "status": "confermato",
+        "confidenceCredit": 1,
+        "confirmationBandPercent": 0.5,
+        "divergenceBandPercent": 2
+      },
+      {
+        "instrument": "DOGE:USD",
+        "sources": [
+          "CoinGecko",
+          "Yahoo Finance",
+          "Coinbase Exchange",
+          "Kraken"
+        ],
+        "observations": 4,
+        "spreadPercent": 0.236,
+        "status": "confermato",
+        "confidenceCredit": 1,
+        "confirmationBandPercent": 0.5,
+        "divergenceBandPercent": 2
+      },
+      {
+        "instrument": "ZEC:USD",
+        "sources": [
+          "CoinGecko",
+          "Yahoo Finance"
+        ],
+        "observations": 2,
+        "spreadPercent": 0.23,
+        "status": "confermato",
+        "confidenceCredit": 1,
+        "confirmationBandPercent": 0.5,
+        "divergenceBandPercent": 2
+      },
+      {
+        "instrument": "NEAR:USD",
+        "sources": [
+          "CoinGecko",
+          "Yahoo Finance"
+        ],
+        "observations": 2,
+        "spreadPercent": 0.223,
+        "status": "confermato",
+        "confidenceCredit": 1,
+        "confirmationBandPercent": 0.5,
+        "divergenceBandPercent": 2
+      },
+      {
+        "instrument": "BTC:USD",
+        "sources": [
+          "CoinGecko",
+          "Yahoo Finance",
+          "Coinbase Exchange",
+          "Kraken"
+        ],
+        "observations": 4,
+        "spreadPercent": 0.152,
+        "status": "confermato",
+        "confidenceCredit": 1,
+        "confirmationBandPercent": 0.5,
+        "divergenceBandPercent": 2
+      },
+      {
+        "instrument": "LINK:USD",
+        "sources": [
+          "CoinGecko",
+          "Yahoo Finance",
+          "Coinbase Exchange",
+          "Kraken"
+        ],
+        "observations": 4,
+        "spreadPercent": 0.152,
+        "status": "confermato",
+        "confidenceCredit": 1,
+        "confirmationBandPercent": 0.5,
+        "divergenceBandPercent": 2
+      },
+      {
+        "instrument": "LTC:USD",
+        "sources": [
+          "CoinGecko",
+          "Yahoo Finance"
+        ],
+        "observations": 2,
+        "spreadPercent": 0.146,
+        "status": "confermato",
+        "confidenceCredit": 1,
+        "confirmationBandPercent": 0.5,
+        "divergenceBandPercent": 2
+      },
+      {
+        "instrument": "XMR:USD",
+        "sources": [
+          "CoinGecko",
+          "Yahoo Finance"
+        ],
+        "observations": 2,
+        "spreadPercent": 0.13,
+        "status": "confermato",
+        "confidenceCredit": 1,
+        "confirmationBandPercent": 0.5,
+        "divergenceBandPercent": 2
+      },
+      {
+        "instrument": "SOL:USD",
+        "sources": [
+          "CoinGecko",
+          "Yahoo Finance"
+        ],
+        "observations": 2,
+        "spreadPercent": 0.116,
+        "status": "confermato",
+        "confidenceCredit": 1,
+        "confirmationBandPercent": 0.5,
+        "divergenceBandPercent": 2
+      },
+      {
+        "instrument": "XLM:USD",
+        "sources": [
+          "CoinGecko",
+          "Yahoo Finance"
+        ],
+        "observations": 2,
+        "spreadPercent": 0.109,
+        "status": "confermato",
+        "confidenceCredit": 1,
+        "confirmationBandPercent": 0.5,
+        "divergenceBandPercent": 2
+      },
+      {
+        "instrument": "XRP:USD",
+        "sources": [
+          "CoinGecko",
+          "Yahoo Finance"
+        ],
+        "observations": 2,
+        "spreadPercent": 0.099,
+        "status": "confermato",
+        "confidenceCredit": 1,
+        "confirmationBandPercent": 0.5,
+        "divergenceBandPercent": 2
+      },
+      {
+        "instrument": "ADA:USD",
+        "sources": [
+          "CoinGecko",
+          "Yahoo Finance",
+          "Coinbase Exchange",
+          "Kraken"
+        ],
+        "observations": 4,
+        "spreadPercent": 0.094,
         "status": "confermato",
         "confidenceCredit": 1,
         "confirmationBandPercent": 0.5,
@@ -388,59 +423,48 @@
           "Kraken"
         ],
         "observations": 4,
-        "spreadPercent": 0.03,
+        "spreadPercent": 0.092,
         "status": "confermato",
         "confidenceCredit": 1,
         "confirmationBandPercent": 0.5,
         "divergenceBandPercent": 2
       },
       {
-        "instrument": "CC:USD",
+        "instrument": "AVAX:USD",
         "sources": [
           "CoinGecko",
+          "Yahoo Finance",
+          "Coinbase Exchange",
           "Kraken"
         ],
-        "observations": 2,
-        "spreadPercent": 0.028,
+        "observations": 4,
+        "spreadPercent": 0.088,
         "status": "confermato",
         "confidenceCredit": 1,
         "confirmationBandPercent": 0.5,
         "divergenceBandPercent": 2
       },
       {
-        "instrument": "XMR:USD",
+        "instrument": "XAUT:USD",
         "sources": [
           "CoinGecko",
           "Yahoo Finance"
         ],
         "observations": 2,
-        "spreadPercent": 0.027,
+        "spreadPercent": 0.038,
         "status": "confermato",
         "confidenceCredit": 1,
         "confirmationBandPercent": 0.5,
         "divergenceBandPercent": 2
       },
       {
-        "instrument": "LTC:USD",
+        "instrument": "TRX:USD",
         "sources": [
           "CoinGecko",
           "Yahoo Finance"
         ],
         "observations": 2,
-        "spreadPercent": 0.026,
-        "status": "confermato",
-        "confidenceCredit": 1,
-        "confirmationBandPercent": 0.5,
-        "divergenceBandPercent": 2
-      },
-      {
-        "instrument": "PYUSD:USD",
-        "sources": [
-          "CoinGecko",
-          "Yahoo Finance"
-        ],
-        "observations": 2,
-        "spreadPercent": 0.025,
+        "spreadPercent": 0.034,
         "status": "confermato",
         "confidenceCredit": 1,
         "confirmationBandPercent": 0.5,
@@ -453,33 +477,20 @@
           "Yahoo Finance"
         ],
         "observations": 2,
-        "spreadPercent": 0.025,
+        "spreadPercent": 0.032,
         "status": "confermato",
         "confidenceCredit": 1,
         "confirmationBandPercent": 0.5,
         "divergenceBandPercent": 2
       },
       {
-        "instrument": "USDC:USD",
+        "instrument": "PYUSD:USD",
         "sources": [
           "CoinGecko",
           "Yahoo Finance"
         ],
         "observations": 2,
-        "spreadPercent": 0.024,
-        "status": "confermato",
-        "confidenceCredit": 1,
-        "confirmationBandPercent": 0.5,
-        "divergenceBandPercent": 2
-      },
-      {
-        "instrument": "RLUSD:USD",
-        "sources": [
-          "CoinGecko",
-          "Yahoo Finance"
-        ],
-        "observations": 2,
-        "spreadPercent": 0.005,
+        "spreadPercent": 0.018,
         "status": "confermato",
         "confidenceCredit": 1,
         "confirmationBandPercent": 0.5,
@@ -492,41 +503,41 @@
           "Kraken"
         ],
         "observations": 2,
-        "spreadPercent": 0,
+        "spreadPercent": 0.014,
         "status": "confermato",
         "confidenceCredit": 1,
         "confirmationBandPercent": 0.5,
         "divergenceBandPercent": 2
       },
       {
-        "instrument": "ZEC:USD",
+        "instrument": "USDC:USD",
         "sources": [
           "CoinGecko",
           "Yahoo Finance"
         ],
         "observations": 2,
-        "spreadPercent": 0,
+        "spreadPercent": 0.007,
         "status": "confermato",
         "confidenceCredit": 1,
         "confirmationBandPercent": 0.5,
         "divergenceBandPercent": 2
       },
       {
-        "instrument": "LINK:USD",
+        "instrument": "RLUSD:USD",
         "sources": [
           "CoinGecko",
           "Yahoo Finance"
         ],
         "observations": 2,
-        "spreadPercent": 0,
+        "spreadPercent": 0.002,
         "status": "confermato",
         "confidenceCredit": 1,
         "confirmationBandPercent": 0.5,
         "divergenceBandPercent": 2
       }
     ],
-    "evidenceObservations": 139,
-    "rawEvidenceObservations": 140,
+    "evidenceObservations": 140,
+    "rawEvidenceObservations": 141,
     "staleEvidenceExcluded": 1,
     "validationSources": [
       "CoinGecko",
@@ -540,8 +551,8 @@
     }
   },
   "coverage": {
-    "instruments": 99,
-    "marketObservations": 139,
+    "instruments": 98,
+    "marketObservations": 140,
     "marketSources": 4,
     "assetClasses": [
       "AI Biotech",
