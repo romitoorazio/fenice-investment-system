@@ -82,6 +82,31 @@ if [[ "$mode" == restore ]]; then
       git diff --cached --check
       cmp "$archive/changes.patch" <(git diff --cached --binary --no-renames)
     fi
+    # Validate exactly the staged bytes, never the unchanged checkout.
+    node --input-type=module - "$kind" <<'NODE'
+import {execFileSync} from 'node:child_process';
+const read=name=>JSON.parse(execFileSync('git',['show',':data/'+name],{encoding:'utf8',maxBuffer:26214400}));
+const fail=()=>{throw Error('UNSAFE_RESTORED_RESEARCH_HANDOFF');};
+if(process.argv[2]==='v7-shadow'){
+  const report=read('shadow-calibration.json'),ledger=read('shadow-calibration-ledger.json');
+  const locks=['executionEligible','paperCertificationEligible','brokerSubmissionAllowed','liveTradingAllowed'];
+  for(const d of [report,ledger]){
+    if(locks.some(k=>d.isolation?.[k]!==false)||d.isolation?.modifiesV6DecisionLedger!==false)fail();
+  }
+  if(report.methodology?.feedsV6CalibrationPolicy!==false||report.version!==4||
+    report.methodology?.calibrationInput!=='ONLY_EXPLICIT_ASOF_POSITIVE_RETURN_PROBABILITY'||
+    report.confidenceSemantics?.rawConfidenceIsDataQuality!==true||
+    report.confidenceSemantics?.rawConfidenceIsPositiveReturnProbability!==false||
+    report.confidenceSemantics?.strategyProfitabilityOrAlphaCertified!==false||
+    !report.directionalOutcomes?.['7d']||!report.researchCalibration?.['7d']||
+    !Array.isArray(report.candidates)||report.candidates.some(c=>locks.some(k=>c[k]!==false)))fail();
+}else if(process.argv[2]==='official-listing'){
+  const report=read('official-listing-discovery.json');
+  if(report.status!=='OFFICIAL_LISTING_RESEARCH_ONLY'||report.safety?.noTrading!==true||
+    !Array.isArray(report.events)||report.events.some(e=>e.paperAllowed!==false||e.liveAllowed!==false||
+    e.brokerOrderAllowed!==false||e.ipoOfferPrice!==null||e.firstTradeAt!==null))fail();
+}else fail();
+NODE
     exit 0
   fi
   if [[ -s "$archive/changes.patch" ]]; then
