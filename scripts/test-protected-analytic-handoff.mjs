@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('analytic writers stage and retain research-only handoff before protected push',()=>{
-  for(const [file,kind] of [['fenice-autonomous-analysis','autonomous'],['global-sources','global-sources'],['financial-data-snapshot','financial-snapshot'],['europe-instrument-universe','europe-universe']]){
+  for(const [file,kind] of [['fenice-autonomous-analysis','autonomous'],['global-sources','global-sources'],['financial-data-snapshot','financial-snapshot'],['europe-instrument-universe','europe-universe'],['v7-shadow-calibration','v7-shadow'],['official-listing-discovery','official-listing']]){
     const s=read('.github/workflows/'+file+'.yml');
     assert.doesNotMatch(s,/git push[^\n]*HEAD:(?:refs\/heads\/)?main|git reset --hard/);
     const stage=s.indexOf('protected-analytic-handoff.sh stage '+kind);
@@ -87,7 +87,7 @@ test('Foundation, Terminal and DCF request independent review after protected re
 
 
 test('publisher token is scoped to trusted main publication steps',()=>{
-  const names=["world-equity-funnel","financial-data-snapshot","fenice-autonomous-analysis","europe-instrument-universe","global-sources","valuation","autonomy","terminal","intelligence-quality","paper-execution-lab"];
+  const names=["world-equity-funnel","financial-data-snapshot","fenice-autonomous-analysis","europe-instrument-universe","global-sources","valuation","autonomy","terminal","intelligence-quality","paper-execution-lab","v7-shadow-calibration","official-listing-discovery"];
   for(const name of names){
     const source=read('.github/workflows/'+name+'.yml');
     const mint=source.indexOf('- name: Mint scoped Fenice Publisher token');
@@ -104,5 +104,24 @@ test('publisher token is scoped to trusted main publication steps',()=>{
     assert.match(step,/permission-pull-requests: write/);
     assert.ok(step.includes('private-key: ${{ secrets.FENICE_PUBLISHER_PRIVATE_KEY }}'),name);
     assert.doesNotMatch(source,/GH_TOKEN: \$\{\{ github\.token \}\}/);
+  }
+});
+
+
+test('legacy research writers use only exact-base allowlisted files and preserve evidence before review',()=>{
+  const shell=read('scripts/protected-analytic-handoff.sh');
+  for(const [kind,files] of [['v7-shadow',['data/shadow-calibration.json','data/shadow-calibration-ledger.json']],['official-listing',['data/official-listing-discovery.json']]]){
+    assert.ok(shell.includes(kind+':stage|'+kind+':publish'));
+    assert.ok(shell.includes(kind+') git add -- '+files.join(' ')+' ;;'));
+    for(const file of files) assert.ok(shell.includes(kind+':'+file));
+  }
+  for(const [name,kind] of [['v7-shadow-calibration','v7-shadow'],['official-listing-discovery','official-listing']]){
+    const source=read('.github/workflows/'+name+'.yml');
+    const collect=source.slice(source.indexOf('\n  collect:\n'));
+    assert.ok(collect.includes("github.ref == 'refs/heads/main' && github.event_name != 'pull_request'"));
+    assert.ok(collect.includes('ref: ${{ github.sha }}'));
+    assert.match(collect,/permissions:\n      contents: write\n      pull-requests: write/);
+    assert.ok(collect.includes('name: '+kind+'-handoff-${{ github.run_id }}-${{ github.run_attempt }}'));
+    assert.doesNotMatch(collect,/git push|git reset|gh pr merge/);
   }
 });
