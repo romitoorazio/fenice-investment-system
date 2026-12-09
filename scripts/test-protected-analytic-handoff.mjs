@@ -149,6 +149,11 @@ test('isolated publisher revalidates patch scope, regular file mode and exact di
   const restore=shell.slice(shell.indexOf('if [[ "$mode" == restore ]]'),shell.indexOf('if [[ "$mode" == publish ]]'));
   assert.match(restore,/sha256sum changes\.patch provenance/);
   assert.match(restore,/git apply --cached[\s\S]*ANALYTIC_HANDOFF_SCOPE/);
-  assert.match(restore,/git ls-files -s[\s\S]*100644/);
+  assert.match(restore,/git ls-files -s -- "\$p" \| cut -d' ' -f1\)" = 100644/);
   assert.match(restore,/cmp "\$archive\/changes.patch" <\(git diff --cached --binary --no-renames\)/);
+  assert.ok(restore.includes("['show',':data/'+name]"));
+  assert.match(restore,/UNSAFE_RESTORED_RESEARCH_HANDOFF/);
+  assert.match(restore,/report\.events\.some\(e=>e\.paperAllowed!==false/);
+  assert.match(restore,/report\.candidates\.some\(c=>locks\.some/);
+  assert.match(read('.github/workflows/official-listing-discovery.yml'),/^concurrency:\n  group: fenice-official-listing-discovery\n  cancel-in-progress: false$/m);
 });
