@@ -20,6 +20,10 @@ on:
     - cron: "47 15,23 * * 1-5"
 permissions:
   contents: read
+# Serialize collection and publication together for the same listing producer.
+concurrency:
+  group: fenice-official-listing-discovery
+  cancel-in-progress: false
 jobs:
   contract:
     runs-on: ubuntu-latest
