@@ -4,7 +4,7 @@ set -euo pipefail
 mode="$1"
 kind="$2"
 case "$kind:$mode" in
-  autonomous:stage|autonomous:publish|global-sources:stage|global-sources:publish|quality:open|financial-snapshot:stage|financial-snapshot:publish|europe-universe:stage|europe-universe:publish|world-equity:stage|world-equity:publish|world-equity:restore|v7-shadow:stage|v7-shadow:publish|official-listing:stage|official-listing:publish|foundation:request|terminal:request|dcf:request|v8-observation:stage|v8-observation:publish) ;;
+  autonomous:stage|autonomous:publish|global-sources:stage|global-sources:publish|quality:open|financial-snapshot:stage|financial-snapshot:publish|europe-universe:stage|europe-universe:publish|world-equity:stage|world-equity:publish|world-equity:restore|v7-shadow:stage|v7-shadow:publish|v7-shadow:restore|official-listing:stage|official-listing:publish|official-listing:restore|foundation:request|terminal:request|dcf:request|v8-observation:stage|v8-observation:publish) ;;
   *) exit 1 ;;
 esac
 test "$GITHUB_REPOSITORY" = "romitoorazio/fenice-investment-system"
@@ -69,6 +69,21 @@ if [[ "$mode" == restore ]]; then
   test "$(wc -c < "$archive/changes.patch")" -le 26214400
   (cd "$archive"; cmp SHA256SUMS <(sha256sum changes.patch provenance))
   cmp "$archive/provenance" <(printf '%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$kind")
+  if [[ "$kind" == v7-shadow || "$kind" == official-listing ]]; then
+    if [[ -s "$archive/changes.patch" ]]; then
+      git apply --cached -- "$archive/changes.patch"
+      while IFS= read -r -d '' p; do
+        case "$kind:$p" in
+          v7-shadow:data/shadow-calibration.json|v7-shadow:data/shadow-calibration-ledger.json|official-listing:data/official-listing-discovery.json) ;;
+          *) echo "::error::ANALYTIC_HANDOFF_SCOPE"; exit 1 ;;
+        esac
+        test "$(git ls-files -s -- "$p" | cut -d' ' -f1)" = 100644
+      done < <(git diff --cached --no-renames --name-only -z)
+      git diff --cached --check
+      cmp "$archive/changes.patch" <(git diff --cached --binary --no-renames)
+    fi
+    exit 0
+  fi
   if [[ -s "$archive/changes.patch" ]]; then
     git apply --index -- "$archive/changes.patch"
     test "$(git diff --cached --no-renames --name-only)" = data/world-equity-funnel-status.json
