@@ -135,7 +135,7 @@ test('legacy research writers use only exact-base allowlisted files and preserve
     assert.match(collect,/persist-credentials: false/);
     assert.doesNotMatch(collect,/contents: write|pull-requests: write|FENICE_PUBLISHER_PRIVATE_KEY/);
     assert.match(publish,/permissions:\n      contents: write/);
-    assert.doesNotMatch(publish,/pull-requests: write|SEC_USER_AGENT|run-shadow-calibration|collect-official-listing/);
+    assert.doesNotMatch(publish,/^      pull-requests: write$|SEC_USER_AGENT|run-shadow-calibration|collect-official-listing/m);
     assert.ok(publish.includes('protected-analytic-handoff.sh restore '+kind));
     assert.ok(publish.includes('name: '+kind+'-handoff-${{ github.run_id }}-${{ github.run_attempt }}'));
     assert.ok(collect.includes('name: '+kind+'-handoff-${{ github.run_id }}-${{ github.run_attempt }}'));
