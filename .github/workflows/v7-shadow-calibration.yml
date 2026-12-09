@@ -40,6 +40,9 @@ jobs:
         with:
           node-version: 24
 
+      - name: Test protected research publication contracts
+        run: node scripts/test-protected-analytic-handoff.mjs
+
       - name: Test fail-closed longitudinal shadow calibration
         run: node scripts/test-shadow-calibration.mjs
 
@@ -102,13 +105,14 @@ jobs:
     needs: regression
     permissions:
       contents: write
+      pull-requests: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout main
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Setup Node.js
@@ -144,37 +148,28 @@ jobs:
           console.log('V7 shadow calibration valid:', report.candidateCount, 'candidates;', ledger.recordCount, 'ledger records');
           NODE
 
-      - name: Publish only V7 shadow research evidence
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config user.name "fenice-v7-shadow-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Stage bounded protected research data handoff
+        run: bash scripts/protected-analytic-handoff.sh stage v7-shadow
 
-          generated_dir="$(mktemp -d)"
-          cp data/shadow-calibration.json "$generated_dir/shadow-calibration.json"
-          cp data/shadow-calibration-ledger.json "$generated_dir/shadow-calibration-ledger.json"
+      - name: Retain verified research handoff
+        uses: actions/upload-artifact@v4
+        with:
+          name: v7-shadow-handoff-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/v7-shadow-handoff/
+          if-no-files-found: error
+          retention-days: 7
 
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git reset --hard origin/main
-            cp "$generated_dir/shadow-calibration.json" data/shadow-calibration.json
-            cp "$generated_dir/shadow-calibration-ledger.json" data/shadow-calibration-ledger.json
-            git add data/shadow-calibration.json data/shadow-calibration-ledger.json
+      - name: Mint scoped Fenice Publisher token
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'workflow_run')
+        id: publisher-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.FENICE_PUBLISHER_APP_ID }}
+          private-key: ${{ secrets.FENICE_PUBLISHER_PRIVATE_KEY }}
+          permission-contents: read
+          permission-pull-requests: write
+      - name: Publish protected research handoff
+        env:
+          GH_TOKEN: ${{ steps.publisher-token.outputs.token }}
+        run: bash scripts/protected-analytic-handoff.sh publish v7-shadow
 
-            if git diff --cached --quiet; then
-              echo "No V7 shadow evidence changes to commit"
-              exit 0
-            fi
-
-            git commit -m "data: refresh V7 shadow calibration evidence"
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-
-            echo "Push race detected, retrying ($attempt/3)"
-            sleep $((attempt * 2))
-          done
-
-          echo "Unable to publish V7 shadow calibration evidence after 3 attempts"
-          exit 1
