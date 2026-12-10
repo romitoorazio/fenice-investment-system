@@ -5,6 +5,7 @@ mode="$1"
 kind="$2"
 case "$kind:$mode" in
   autonomous:stage|autonomous:publish|global-sources:stage|global-sources:publish|quality:open|financial-snapshot:stage|financial-snapshot:publish|europe-universe:stage|europe-universe:publish|world-equity:stage|world-equity:publish|world-equity:restore|v7-shadow:stage|v7-shadow:publish|v7-shadow:restore|official-listing:stage|official-listing:publish|official-listing:restore|foundation:request|terminal:request|dcf:request|v8-observation:stage|v8-observation:publish) ;;
+  world-v7-eod:stage|world-v7-eod:publish|world-v7-eod:restore) ;;
   *) exit 1 ;;
 esac
 test "$GITHUB_REPOSITORY" = "romitoorazio/fenice-investment-system"
@@ -29,6 +30,7 @@ if [[ "$mode" == stage ]]; then
     financial-snapshot) git add -- data/latest-snapshot.json ;;
     europe-universe) git add -- data/europe-instrument-universe.json ;;
     world-equity) git add -- data/world-equity-funnel-status.json ;;
+    world-v7-eod) git add -- data/world-v7-eod-research.json ;;
     v7-shadow) git add -- data/shadow-calibration.json data/shadow-calibration-ledger.json ;;
     official-listing) git add -- data/official-listing-discovery.json ;;
     v8-observation)
@@ -41,7 +43,7 @@ if [[ "$mode" == stage ]]; then
     case "$kind:$p" in
       autonomous:data/latest-snapshot.json|autonomous:data/global-source-health.json|global-sources:data/global-source-health.json) ;;
       financial-snapshot:data/latest-snapshot.json|europe-universe:data/europe-instrument-universe.json) ;;
-      world-equity:data/world-equity-funnel-status.json) ;;
+      world-equity:data/world-equity-funnel-status.json|world-v7-eod:data/world-v7-eod-research.json) ;;
       v7-shadow:data/shadow-calibration.json|v7-shadow:data/shadow-calibration-ledger.json) ;;
       official-listing:data/official-listing-discovery.json) ;;
       v8-observation:data/paper-execution-lab-ledger.json|v8-observation:data/paper-execution-lab-report.json) ;;
@@ -69,12 +71,12 @@ if [[ "$mode" == restore ]]; then
   test "$(wc -c < "$archive/changes.patch")" -le 26214400
   (cd "$archive"; cmp SHA256SUMS <(sha256sum changes.patch provenance))
   cmp "$archive/provenance" <(printf '%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$kind")
-  if [[ "$kind" == v7-shadow || "$kind" == official-listing ]]; then
+  if [[ "$kind" == v7-shadow || "$kind" == official-listing || "$kind" == world-v7-eod ]]; then
     if [[ -s "$archive/changes.patch" ]]; then
       git apply --cached -- "$archive/changes.patch"
       while IFS= read -r -d '' p; do
         case "$kind:$p" in
-          v7-shadow:data/shadow-calibration.json|v7-shadow:data/shadow-calibration-ledger.json|official-listing:data/official-listing-discovery.json) ;;
+          v7-shadow:data/shadow-calibration.json|v7-shadow:data/shadow-calibration-ledger.json|official-listing:data/official-listing-discovery.json|world-v7-eod:data/world-v7-eod-research.json) ;;
           *) echo "::error::ANALYTIC_HANDOFF_SCOPE"; exit 1 ;;
         esac
         test "$(git ls-files -s -- "$p" | cut -d' ' -f1)" = 100644
@@ -105,6 +107,26 @@ if(process.argv[2]==='v7-shadow'){
   if(report.status!=='OFFICIAL_LISTING_RESEARCH_ONLY'||report.safety?.noTrading!==true||
     !Array.isArray(report.events)||report.events.some(e=>e.paperAllowed!==false||e.liveAllowed!==false||
     e.brokerOrderAllowed!==false||e.ipoOfferPrice!==null||e.firstTradeAt!==null))fail();
+}else if(process.argv[2]==='world-v7-eod'){
+  const report=read('world-v7-eod-research.json');
+  const previous=JSON.parse(execFileSync('git',['show','HEAD:data/world-v7-eod-research.json'],{encoding:'utf8'}));
+  const generatedAt=Date.parse(report.generatedAt);
+  const replay=report.historicalReplay,fx=report.fxHistory,crosscheck=report.bamiOfficialCloseCrosscheck;
+  const rawKeys=new Set(['price','open','high','low','close','volume','ohlc','value','html','rawPayload','historicalTrades','pendingPositions']);
+  const hasRawValues=value=>Object.keys(value??{}).some(key=>rawKeys.has(key));
+  if(report.version!==1||report.mode!=='WORLD_V7_EOD_RESEARCH_ONLY'||
+    !(generatedAt>Date.parse(previous.generatedAt)&&generatedAt<=Date.now())||
+    new Date(generatedAt).toISOString()!==report.generatedAt||
+    report.liveTradingAllowed!==false||report.brokerConnectivityAllowed!==false||
+    report.realtimePaperEligible!==false||hasRawValues(report)||
+    !['XMIL','XETR','XTKS'].every(mic=>report.records?.[mic]?.venue===mic)||
+    Object.values(report.records).some(row=>row?.paperFillCount!==0||row.licensedPaperSource!==false||
+      row.liveTradingAllowed===true||row.dataUsedForOrderExecution===true||row.rawPricePublished===true||hasRawValues(row))||
+    replay?.forwardVerifiedPaperFills!==0||replay.liveTradingAllowed!==false||
+    replay.marketDataRightsCertified!==false||replay.realtimePaperEligible!==false||hasRawValues(replay)||
+    fx?.dailyReferenceOnly!==true||fx.pricingExecutionEligible!==false||Object.hasOwn(fx,'rates')||hasRawValues(fx)||
+    crosscheck?.independentPriceReceiptsAdmitted!==0||crosscheck.marketDataRightsCertified!==false||
+    crosscheck.virtualPaperFillEligible!==false||crosscheck.privatePricePublished!==false||hasRawValues(crosscheck))fail();
 }else fail();
 NODE
     exit 0
