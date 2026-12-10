@@ -22,7 +22,8 @@ branch="data/$kind-handoff-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
 archive="$RUNNER_TEMP/$kind-handoff"
 patch_flags=(--cached --binary --no-renames)
 if [[ "$kind" == world-v7-eod ]]; then
-  # Git chooses the default abbreviation based on the checkout's object count.
+  # Full IDs keep V7 patches stable across runner checkouts.
+  # Europe keeps the patch format expected by its separate restore step.
   patch_flags+=(--full-index)
 fi
 if [[ "$mode" == stage ]]; then

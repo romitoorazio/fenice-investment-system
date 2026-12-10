@@ -203,13 +203,14 @@ test('World V7 restores the same patch across different Git abbreviation setting
       GITHUB_REF:'refs/heads/main',GITHUB_SHA:git(collector,['rev-parse','HEAD']),
       GITHUB_RUN_ID:'123',GITHUB_RUN_ATTEMPT:'1',RUNNER_TEMP:temp};
     report.generatedAt=new Date().toISOString();
-    writeFileSync(join(collector,reportPath),JSON.stringify(report,null,2)+'\n');
+    const expected=Buffer.from(JSON.stringify(report,null,2)+'\n');
+    writeFileSync(join(collector,reportPath),expected);
     execFileSync('bash',[handoff,'stage','world-v7-eod'],{cwd:collector,env});
     assert.match(readFileSync(join(temp,'world-v7-eod-handoff','changes.patch'),'utf8'),
       /^index [0-9a-f]{40}\.\.[0-9a-f]{40} 100644$/m);
     execFileSync('bash',[handoff,'restore','world-v7-eod'],{cwd:publisher,env});
     assert.equal(git(publisher,['diff','--cached','--name-only']),reportPath);
-    assert.deepEqual(JSON.parse(git(publisher,['show',':'+reportPath])),report);
+    assert.deepEqual(execFileSync('git',['show',':'+reportPath],{cwd:publisher}),expected);
   }finally{
     rmSync(temp,{recursive:true,force:true});
   }
