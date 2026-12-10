@@ -160,11 +160,15 @@ test('isolated publisher revalidates patch scope, regular file mode and exact di
 
 test('World V7 keeps stale EOD data and pending review out of the PAPER success trigger',()=>{
   const workflow=read('.github/workflows/world-v7-eod-research.yml');
+  const push=workflow.slice(workflow.indexOf('\n  push:\n'),workflow.indexOf('\n  pull_request:\n'));
+  assert.ok(push.includes('scripts/protected-analytic-handoff.sh'));
+  assert.ok(push.includes('scripts/test-protected-analytic-handoff.mjs'));
   const publisher=workflow.slice(workflow.indexOf('\n  publish:\n'));
   assert.match(publisher,/restore world-v7-eod[\s\S]*publish world-v7-eod/);
   assert.doesNotMatch(publisher,/continue-on-error/);
   const shell=read('scripts/protected-analytic-handoff.sh');
   assert.match(shell,/generatedAt>Date\.parse\(previous\.generatedAt\)&&generatedAt<=Date\.now\(\)/);
   assert.match(shell,/replay\?\.forwardVerifiedPaperFills!==0/);
+  assert.match(shell,/crosscheck\.officialCloseCertifiedForPaper!==false\|\|crosscheck\.liveTradingAllowed!==false/);
   assert.match(shell,/ANALYTIC_PROTECTED_PUBLICATION_PENDING[^\n]*\nexit 1\s*$/);
 });

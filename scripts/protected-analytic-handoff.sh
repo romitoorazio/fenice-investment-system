@@ -126,6 +126,7 @@ if(process.argv[2]==='v7-shadow'){
     replay.marketDataRightsCertified!==false||replay.realtimePaperEligible!==false||hasRawValues(replay)||
     fx?.dailyReferenceOnly!==true||fx.pricingExecutionEligible!==false||Object.hasOwn(fx,'rates')||hasRawValues(fx)||
     crosscheck?.independentPriceReceiptsAdmitted!==0||crosscheck.marketDataRightsCertified!==false||
+    crosscheck.officialCloseCertifiedForPaper!==false||crosscheck.liveTradingAllowed!==false||
     crosscheck.virtualPaperFillEligible!==false||crosscheck.privatePricePublished!==false||hasRawValues(crosscheck))fail();
 }else fail();
 NODE
