@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('analytic writers stage and retain research-only handoff before protected push',()=>{
-  for(const [file,kind] of [['fenice-autonomous-analysis','autonomous'],['global-sources','global-sources'],['financial-data-snapshot','financial-snapshot'],['europe-instrument-universe','europe-universe'],['v7-shadow-calibration','v7-shadow'],['official-listing-discovery','official-listing']]){
+  for(const [file,kind] of [['fenice-autonomous-analysis','autonomous'],['global-sources','global-sources'],['financial-data-snapshot','financial-snapshot'],['europe-instrument-universe','europe-universe'],['v7-shadow-calibration','v7-shadow'],['official-listing-discovery','official-listing'],['world-v7-eod-research','world-v7-eod']]){
     const s=read('.github/workflows/'+file+'.yml');
     assert.doesNotMatch(s,/git push[^\n]*HEAD:(?:refs\/heads\/)?main|git reset --hard/);
     const stage=s.indexOf('protected-analytic-handoff.sh stage '+kind);
@@ -17,17 +17,17 @@ test('analytic writers stage and retain research-only handoff before protected p
     const end=headers.find(i=>i>stage)??s.length;
     assert.ok(start!==undefined&&retain<end);
     const writer=s.slice(start,end);
-    if(['v7-shadow','official-listing'].includes(kind)){
+    if(['v7-shadow','official-listing','world-v7-eod'].includes(kind)){
       assert.ok(publish>=end);
       assert.match(writer,/permissions:\s*\n\s+contents: read/);
       assert.doesNotMatch(writer,/contents: write|pull-requests: write/);
       assert.match(writer,/persist-credentials: false/);
       const publisher=s.slice(end);
       assert.match(publisher,/^  publish:\s*$/m);
-      assert.match(publisher,/needs: collect/);
+      assert.match(publisher,kind==='world-v7-eod'?/needs: observe/:/needs: collect/);
       assert.ok(publisher.includes('protected-analytic-handoff.sh restore '+kind));
       assert.match(publisher,/actions\/download-artifact@v4/);
-      assert.doesNotMatch(publisher,/SEC_USER_AGENT|run-shadow-calibration|collect-official-listing/);
+      assert.doesNotMatch(publisher,/SEC_USER_AGENT|ALPHA_VANTAGE_API_KEY|run-world-v7-eod-research|run-shadow-calibration|collect-official-listing/);
     }else if(kind==='europe-universe'){
       const publisherEnd=headers.find(i=>i>end)??s.length;
       assert.ok(publish>=end&&publish<publisherEnd);
@@ -98,7 +98,7 @@ test('Foundation, Terminal and DCF request independent review after protected re
 
 
 test('publisher token is scoped to trusted main publication steps',()=>{
-  const names=["world-equity-funnel","financial-data-snapshot","fenice-autonomous-analysis","europe-instrument-universe","global-sources","valuation","autonomy","terminal","intelligence-quality","paper-execution-lab","v7-shadow-calibration","official-listing-discovery"];
+  const names=["world-equity-funnel","financial-data-snapshot","fenice-autonomous-analysis","europe-instrument-universe","global-sources","valuation","autonomy","terminal","intelligence-quality","paper-execution-lab","v7-shadow-calibration","official-listing-discovery","world-v7-eod-research"];
   for(const name of names){
     const source=read('.github/workflows/'+name+'.yml');
     const mint=source.indexOf('- name: Mint scoped Fenice Publisher token');
@@ -121,21 +121,21 @@ test('publisher token is scoped to trusted main publication steps',()=>{
 
 test('legacy research writers use only exact-base allowlisted files and preserve evidence before review',()=>{
   const shell=read('scripts/protected-analytic-handoff.sh');
-  for(const [kind,files] of [['v7-shadow',['data/shadow-calibration.json','data/shadow-calibration-ledger.json']],['official-listing',['data/official-listing-discovery.json']]]){
+  for(const [kind,files] of [['v7-shadow',['data/shadow-calibration.json','data/shadow-calibration-ledger.json']],['official-listing',['data/official-listing-discovery.json']],['world-v7-eod',['data/world-v7-eod-research.json']]]){
     assert.ok(shell.includes(kind+':stage|'+kind+':publish|'+kind+':restore'));
     assert.ok(shell.includes(kind+') git add -- '+files.join(' ')+' ;;'));
     for(const file of files) assert.ok(shell.includes(kind+':'+file));
   }
-  for(const [name,kind] of [['v7-shadow-calibration','v7-shadow'],['official-listing-discovery','official-listing']]){
+  for(const [name,kind,job] of [['v7-shadow-calibration','v7-shadow','collect'],['official-listing-discovery','official-listing','collect'],['world-v7-eod-research','world-v7-eod','observe']]){
     const source=read('.github/workflows/'+name+'.yml');
-    const [collect,publish]=source.slice(source.indexOf('\n  collect:\n')).split('\n  publish:\n');
+    const [collect,publish]=source.slice(source.indexOf('\n  '+job+':\n')).split('\n  publish:\n');
     assert.ok(collect.includes("github.ref == 'refs/heads/main' && github.event_name != 'pull_request'"));
     assert.ok(collect.includes('ref: ${{ github.sha }}'));
     assert.match(collect,/permissions:\n      contents: read/);
     assert.match(collect,/persist-credentials: false/);
     assert.doesNotMatch(collect,/contents: write|pull-requests: write|FENICE_PUBLISHER_PRIVATE_KEY/);
     assert.match(publish,/permissions:\n      contents: write/);
-    assert.doesNotMatch(publish,/^      pull-requests: write$|SEC_USER_AGENT|run-shadow-calibration|collect-official-listing/m);
+    assert.doesNotMatch(publish,/^      pull-requests: write$|SEC_USER_AGENT|ALPHA_VANTAGE_API_KEY|run-world-v7-eod-research|run-shadow-calibration|collect-official-listing/m);
     assert.ok(publish.includes('protected-analytic-handoff.sh restore '+kind));
     assert.ok(publish.includes('name: '+kind+'-handoff-${{ github.run_id }}-${{ github.run_attempt }}'));
     assert.ok(collect.includes('name: '+kind+'-handoff-${{ github.run_id }}-${{ github.run_attempt }}'));
@@ -156,4 +156,19 @@ test('isolated publisher revalidates patch scope, regular file mode and exact di
   assert.match(restore,/report\.events\.some\(e=>e\.paperAllowed!==false/);
   assert.match(restore,/report\.candidates\.some\(c=>locks\.some/);
   assert.match(read('.github/workflows/official-listing-discovery.yml'),/^concurrency:\n  group: fenice-official-listing-discovery\n  cancel-in-progress: false$/m);
+});
+
+test('World V7 keeps stale EOD data and pending review out of the PAPER success trigger',()=>{
+  const workflow=read('.github/workflows/world-v7-eod-research.yml');
+  const push=workflow.slice(workflow.indexOf('\n  push:\n'),workflow.indexOf('\n  pull_request:\n'));
+  assert.ok(push.includes('scripts/protected-analytic-handoff.sh'));
+  assert.ok(push.includes('scripts/test-protected-analytic-handoff.mjs'));
+  const publisher=workflow.slice(workflow.indexOf('\n  publish:\n'));
+  assert.match(publisher,/restore world-v7-eod[\s\S]*publish world-v7-eod/);
+  assert.doesNotMatch(publisher,/continue-on-error/);
+  const shell=read('scripts/protected-analytic-handoff.sh');
+  assert.match(shell,/generatedAt>Date\.parse\(previous\.generatedAt\)&&generatedAt<=Date\.now\(\)/);
+  assert.match(shell,/replay\?\.forwardVerifiedPaperFills!==0/);
+  assert.match(shell,/crosscheck\.officialCloseCertifiedForPaper!==false\|\|crosscheck\.liveTradingAllowed!==false/);
+  assert.match(shell,/ANALYTIC_PROTECTED_PUBLICATION_PENDING[^\n]*\nexit 1\s*$/);
 });

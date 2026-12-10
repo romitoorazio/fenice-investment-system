@@ -12,6 +12,8 @@ on:
       - "scripts/test-world-v7-yahoo-eod-research.mjs"
       - "scripts/run-world-v7-eod-research.mjs"
       - "scripts/test-world-v7-eod-research.mjs"
+      - "scripts/protected-analytic-handoff.sh"
+      - "scripts/test-protected-analytic-handoff.mjs"
       - "scripts/test-world-v7-daily-historical-replay.mjs"
       - "lib/market/world-v7-daily-historical-replay.mjs"
       - "lib/market/world-v7-ecb-daily-fx.mjs"
@@ -27,6 +29,8 @@ on:
       - "scripts/test-world-v7-yahoo-eod-research.mjs"
       - "scripts/run-world-v7-eod-research.mjs"
       - "scripts/test-world-v7-eod-research.mjs"
+      - "scripts/protected-analytic-handoff.sh"
+      - "scripts/test-protected-analytic-handoff.mjs"
       - "scripts/test-world-v7-daily-historical-replay.mjs"
       - "lib/market/world-v7-daily-historical-replay.mjs"
       - "lib/market/world-v7-ecb-daily-fx.mjs"
@@ -54,6 +58,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
+      - name: Test protected research publication contracts
+        run: node scripts/test-protected-analytic-handoff.mjs
       - name: Prove closed bars and non-lookahead accounting
         run: |
           node scripts/test-world-v7-eod-research.mjs
@@ -63,18 +69,16 @@ jobs:
           node scripts/test-world-v7-ecb-daily-fx.mjs
 
   observe:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 7
     permissions:
-      contents: write
-    env:
-      ALPHA_VANTAGE_API_KEY: ${{ secrets.ALPHA_VANTAGE_API_KEY }}
+      contents: read
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: main
-          fetch-depth: 0
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -86,6 +90,7 @@ jobs:
           node scripts/test-world-v7-ecb-daily-fx.mjs
       - name: Probe three global EOD research venues within 6 API calls
         env:
+          ALPHA_VANTAGE_API_KEY: ${{ secrets.ALPHA_VANTAGE_API_KEY }}
           RESULT: ${{ runner.temp }}/world-v7-eod-report.json
         run: node scripts/run-world-v7-eod-research.mjs --network --venue=ALL --output="$RESULT"
       - name: Verify no OHLC, provider secrets or false fills in public report
@@ -114,18 +119,13 @@ jobs:
                Object.keys(x.historicalReplay||{}).some(k=>["price","open","high","low","close","volume","ohlc","historicalTrades","pendingPositions"].includes(k)))
               process.exit(1);
           '
-      - name: Publish independent metadata only, never quotes or orders
+      - name: Stage bounded EOD research for protected publication
         shell: bash
         env:
           RESULT: ${{ runner.temp }}/world-v7-eod-report.json
         run: |
           set -euo pipefail
-          git config user.name "fenice-world-eod-research"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git reset --hard origin/main
-            node --input-type=module <<'NODE'
+          node --input-type=module <<'NODE'
           import fs from "node:fs";
           const file="data/world-v7-eod-research.json";
           const old=JSON.parse(fs.readFileSync(file,"utf8"));
@@ -156,13 +156,14 @@ jobs:
             realtimePaperEligible:false,liveTradingAllowed:false,brokerConnectivityAllowed:false};
           fs.writeFileSync(file,JSON.stringify(output,null,2)+"\n");
           NODE
-            git add -- data/world-v7-eod-research.json
-            if git diff --cached --quiet; then exit 0; fi
-            git commit -m "data(world-v7): publish sanitized EOD research health"
-            if git push origin HEAD:main; then exit 0; fi
-            sleep "$attempt"
-          done
-          exit 1
+          bash scripts/protected-analytic-handoff.sh stage world-v7-eod
+      - name: Retain verified research handoff
+        uses: actions/upload-artifact@v4
+        with:
+          name: world-v7-eod-handoff-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/world-v7-eod-handoff/
+          retention-days: 7
+          if-no-files-found: error
       - name: Keep finite EOD observation evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -171,3 +172,38 @@ jobs:
           path: ${{ runner.temp }}/world-v7-eod-report.json
           retention-days: 7
           if-no-files-found: ignore
+
+  publish:
+    needs: observe
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact audited base
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Download same-run handoff
+        uses: actions/download-artifact@v4
+        with:
+          name: world-v7-eod-handoff-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/world-v7-eod-handoff/
+      - name: Verify and restore bounded staged handoff
+        run: bash scripts/protected-analytic-handoff.sh restore world-v7-eod
+      - name: Mint scoped Fenice Publisher token
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'workflow_run')
+        id: publisher-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.FENICE_PUBLISHER_APP_ID }}
+          private-key: ${{ secrets.FENICE_PUBLISHER_PRIVATE_KEY }}
+          permission-contents: read
+          permission-pull-requests: write
+      # Pending review stays non-successful for the existing PAPER recovery trigger.
+      - name: Request protected EOD research publication
+        env:
+          GH_TOKEN: ${{ steps.publisher-token.outputs.token }}
+        run: bash scripts/protected-analytic-handoff.sh publish world-v7-eod
