@@ -20,6 +20,11 @@ require_current() {
 }
 branch="data/$kind-handoff-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
 archive="$RUNNER_TEMP/$kind-handoff"
+patch_flags=(--cached --binary --no-renames)
+if [[ "$kind" == world-v7-eod ]]; then
+  # Git chooses the default abbreviation based on the checkout's object count.
+  patch_flags+=(--full-index)
+fi
 if [[ "$mode" == stage ]]; then
   test "$kind" != quality
   test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
@@ -56,7 +61,7 @@ if [[ "$mode" == stage ]]; then
   git diff --cached --check
   node scripts/scan-repository-secrets.mjs
   mkdir "$archive"
-  git diff --cached --binary --no-renames > "$archive/changes.patch"
+  git diff "${patch_flags[@]}" > "$archive/changes.patch"
   test "$(wc -c < "$archive/changes.patch")" -le 26214400
   printf '%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$kind" > "$archive/provenance"
   (cd "$archive"; sha256sum changes.patch provenance > SHA256SUMS)
@@ -82,7 +87,7 @@ if [[ "$mode" == restore ]]; then
         test "$(git ls-files -s -- "$p" | cut -d' ' -f1)" = 100644
       done < <(git diff --cached --no-renames --name-only -z)
       git diff --cached --check
-      cmp "$archive/changes.patch" <(git diff --cached --binary --no-renames)
+      cmp "$archive/changes.patch" <(git diff "${patch_flags[@]}")
     fi
     # Validate exactly the staged bytes, never the unchanged checkout.
     node --input-type=module - "$kind" <<'NODE'
@@ -146,7 +151,7 @@ if [[ "$mode" == publish ]]; then
   test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
   (cd "$archive"; sha256sum -c SHA256SUMS)
   cmp "$archive/provenance" <(printf '%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$kind")
-  cmp "$archive/changes.patch" <(git diff --cached --binary --no-renames)
+  cmp "$archive/changes.patch" <(git diff "${patch_flags[@]}")
   if git diff --cached --quiet; then echo ANALYTIC_HANDOFF_NO_CHANGES; exit 0; fi
   require_current
   # The legacy financial writer is serialized. Retain the fresh artifact, but

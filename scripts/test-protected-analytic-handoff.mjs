@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('analytic writers stage and retain research-only handoff before protected push',()=>{
   for(const [file,kind] of [['fenice-autonomous-analysis','autonomous'],['global-sources','global-sources'],['financial-data-snapshot','financial-snapshot'],['europe-instrument-universe','europe-universe'],['v7-shadow-calibration','v7-shadow'],['official-listing-discovery','official-listing'],['world-v7-eod-research','world-v7-eod']]){
@@ -150,7 +153,7 @@ test('isolated publisher revalidates patch scope, regular file mode and exact di
   assert.match(restore,/sha256sum changes\.patch provenance/);
   assert.match(restore,/git apply --cached[\s\S]*ANALYTIC_HANDOFF_SCOPE/);
   assert.match(restore,/git ls-files -s -- "\$p" \| cut -d' ' -f1\)" = 100644/);
-  assert.match(restore,/cmp "\$archive\/changes.patch" <\(git diff --cached --binary --no-renames\)/);
+  assert.match(restore,/cmp "\$archive\/changes.patch" <\(git diff "\$\{patch_flags\[@\]\}"\)/);
   assert.ok(restore.includes("['show',':data/'+name]"));
   assert.match(restore,/UNSAFE_RESTORED_RESEARCH_HANDOFF/);
   assert.match(restore,/report\.events\.some\(e=>e\.paperAllowed!==false/);
@@ -171,4 +174,43 @@ test('World V7 keeps stale EOD data and pending review out of the PAPER success 
   assert.match(shell,/replay\?\.forwardVerifiedPaperFills!==0/);
   assert.match(shell,/crosscheck\.officialCloseCertifiedForPaper!==false\|\|crosscheck\.liveTradingAllowed!==false/);
   assert.match(shell,/ANALYTIC_PROTECTED_PUBLICATION_PENDING[^\n]*\nexit 1\s*$/);
+});
+
+test('World V7 restores the same patch across different Git abbreviation settings',()=>{
+  const temp=mkdtempSync(join(tmpdir(),'fenice-v7-eod-handoff-'));
+  try{
+    const collector=join(temp,'collector');
+    const publisher=join(temp,'publisher');
+    const handoff='scripts/protected-analytic-handoff.sh';
+    const scanner='scripts/scan-repository-secrets.mjs';
+    const reportPath='data/world-v7-eod-research.json';
+    const report=JSON.parse(read(reportPath));
+    const git=(cwd,args)=>execFileSync('git',args,{cwd,encoding:'utf8'}).trim();
+
+    mkdirSync(join(collector,'scripts'),{recursive:true});
+    mkdirSync(join(collector,'data'));
+    for(const script of [handoff,scanner]) writeFileSync(join(collector,script),read(script));
+    report.generatedAt='2000-01-01T00:00:00.000Z';
+    writeFileSync(join(collector,reportPath),JSON.stringify(report,null,2)+'\n');
+    git(collector,['init','-q']);
+    git(collector,['add','.']);
+    git(collector,['-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','Baseline']);
+    git(temp,['clone','-q',collector,publisher]);
+    git(collector,['config','core.abbrev','7']);
+    git(publisher,['config','core.abbrev','12']);
+
+    const env={...process.env,GITHUB_REPOSITORY:'romitoorazio/fenice-investment-system',
+      GITHUB_REF:'refs/heads/main',GITHUB_SHA:git(collector,['rev-parse','HEAD']),
+      GITHUB_RUN_ID:'123',GITHUB_RUN_ATTEMPT:'1',RUNNER_TEMP:temp};
+    report.generatedAt=new Date().toISOString();
+    writeFileSync(join(collector,reportPath),JSON.stringify(report,null,2)+'\n');
+    execFileSync('bash',[handoff,'stage','world-v7-eod'],{cwd:collector,env});
+    assert.match(readFileSync(join(temp,'world-v7-eod-handoff','changes.patch'),'utf8'),
+      /^index [0-9a-f]{40}\.\.[0-9a-f]{40} 100644$/m);
+    execFileSync('bash',[handoff,'restore','world-v7-eod'],{cwd:publisher,env});
+    assert.equal(git(publisher,['diff','--cached','--name-only']),reportPath);
+    assert.deepEqual(JSON.parse(git(publisher,['show',':'+reportPath])),report);
+  }finally{
+    rmSync(temp,{recursive:true,force:true});
+  }
 });
