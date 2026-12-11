@@ -156,7 +156,7 @@ jobs:
       # branch after its reviewed PR is merged and archived evidence is retained.
       # Never delete an unmerged recovery branch or any protected ref.
       - name: Mint scoped Fenice Publisher token
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'workflow_run')
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'workflow_run') && !(github.event_name == 'schedule' && vars.FENICE_FOUNDATION_RESEARCH_R2_ONLY_ENABLED == 'true')
         id: publisher-token
         uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
         with:
@@ -168,6 +168,10 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ steps.publisher-token.outputs.token }}
+          FOUNDATION_R2_ONLY: ${{ vars.FENICE_FOUNDATION_RESEARCH_R2_ONLY_ENABLED == 'true' }}
+          FOUNDATION_SHADOW_ENABLED: ${{ vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true' }}
+          FOUNDATION_CONSUMPTION_ENABLED: ${{ vars.FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED == 'true' }}
+          FOUNDATION_SHADOW_OUTCOME: ${{ steps.research_shadow.outcome }}
         run: |
           set -euo pipefail
           [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ && "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
@@ -175,6 +179,19 @@ jobs:
           test "$GITHUB_REF" = "refs/heads/main"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          # Opt-in research-only pilot: the already verified R2 publication is
+          # independent of the legacy GitHub data PR. Keep the legacy failure
+          # marker until ALL consumers have migrated. In particular, do not emit
+          # a successful Foundation conclusion that could authorize PAPER.
+          if [[ "${GITHUB_EVENT_NAME:-}" == schedule && "${FOUNDATION_R2_ONLY:-false}" == true ]]; then
+            if [[ "${FOUNDATION_SHADOW_ENABLED:-false}" != true || "${FOUNDATION_CONSUMPTION_ENABLED:-false}" != true || "${FOUNDATION_SHADOW_OUTCOME:-}" != success ]]; then
+              echo "::error::FOUNDATION_R2_ONLY_UNCONFIRMED: no legacy write or PAPER credit"
+              exit 1
+            fi
+            echo "::notice::FOUNDATION_RESEARCH_R2_ONLY_VERIFIED: scheduled research published independently; retained artifact available"
+            echo "::error::FOUNDATION_LEGACY_PUBLICATION_NOT_ATTEMPTED: research-only pilot; legacy consumers not migrated; no PAPER credit"
+            exit 1
+          fi
           branch="data/foundation-handoff-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           existing_branch="$(git ls-remote origin "refs/heads/$branch")"
           test -z "$existing_branch"
