@@ -109,7 +109,7 @@ test('publisher token is scoped to trusted main publication steps',()=>{
     assert.ok(mint>=0&&use>mint,name);
     const step=source.slice(mint,source.indexOf('\n      - name:',mint+1));
     const allowed = "github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'workflow_run')";
-    const expected = name === 'paper-execution-lab' ? allowed + " && (steps.observation.outputs.ready == 'true')" : name==='autonomy' ? allowed + " && !(github.event_name == 'schedule' && vars.FENICE_FOUNDATION_RESEARCH_R2_ONLY_ENABLED == 'true')" : allowed;
+    const expected = name === 'paper-execution-lab' ? allowed + " && (steps.observation.outputs.ready == 'true')" : name==='autonomy' ? allowed + " && !(github.event_name == 'schedule' && (vars.FENICE_FOUNDATION_RESEARCH_R2_ONLY_ENABLED == 'true' || github.event.schedule == '47 1,4,7,10,13,16,19,22 * * *'))" : allowed;
     const conditions = [...step.matchAll(/^        if: (.+)$/gm)].map(match=>match[1].trim());
     assert.deepEqual(conditions,[expected],name + ': exact trusted-event condition');
     assert.doesNotMatch(step,/pull_request/);
@@ -117,7 +117,14 @@ test('publisher token is scoped to trusted main publication steps',()=>{
     assert.match(step,/permission-contents: read/);
     assert.match(step,/permission-pull-requests: write/);
     assert.ok(step.includes('private-key: ${{ secrets.FENICE_PUBLISHER_PRIVATE_KEY }}'),name);
-    assert.doesNotMatch(source,/GH_TOKEN: \$\{\{ github\.token \}\}/);
+    // A separate read-only Terminal job checks the exact upstream attempt.
+    // No default token may be used for publication or in the writer job.
+    const [reader,writer]=name==='terminal'?source.split('\n  terminal:\n'):[null,source];
+    if(reader){
+      assert.match(reader,/foundation_execution:[\s\S]*permissions:\n      contents: read\n      actions: read/);
+      assert.doesNotMatch(reader,/: write|secrets\.|gh pr /m);
+    }
+    assert.doesNotMatch(writer,/GH_TOKEN: \$\{\{ github\.token \}\}/);
   }
 });
 
