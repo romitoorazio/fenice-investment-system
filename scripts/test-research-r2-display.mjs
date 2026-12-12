@@ -87,3 +87,20 @@ cacheClock+=10001;await cached('foundation');assert.equal(cacheCalls,5);
 await cached('foundation',{env});assert.equal(cacheCalls,6);
 cacheEnabled=false;await cached('foundation');assert.equal(cacheCalls,7);
 console.log('PASS research cache: concurrent reuse, clone isolation, expiry, negative cache, producer isolation and explicit bypass');
+
+// Committee reads only a matched verified Foundation/Terminal pair in R2 mode.
+const {readCurrentPublicCommitteeContext}=await import('../lib/ui/fenice-analyst-context-runtime.mjs');
+const diagnosticFoundation={source:'R2_RESEARCH',digest:foundation.b.digest,data:{
+  'intelligence-quality.json':{generatedAt,intelligenceConfidence:86},
+  'global-source-health.json':{generatedAt,totalSources:1,critical:{gate:'GREEN',ready:1,total:1},summary:{healthy:1}}
+}};
+const diagnosticTerminal={source:'R2_RESEARCH',foundationDigest:foundation.b.digest,data:{
+  'investment-committee.json':{generatedAt:terminalAt,executionGate:'WAIT',sourceGate:'GREEN',marketRegime:'TEST',buyCandidateCount:0,allDecisions:[]}
+}};
+const contextOptions={nowMs,env,fetcher:()=>{throw Error('GitHub must not be used');},researchReader:async p=>p==='foundation'?diagnosticFoundation:diagnosticTerminal};
+const context=await readCurrentPublicCommitteeContext(contextOptions);
+assert.equal(context.quality.intelligenceConfidence,86);
+assert.equal(context.committee.executionGate,'WAIT');
+assert.equal(context.sources.critical.ready,1);
+assert.deepEqual(await readCurrentPublicCommitteeContext({...contextOptions,researchReader:async p=>p==='foundation'?diagnosticFoundation:{...diagnosticTerminal,foundationDigest:'b'.repeat(64)}}),{committee:{},quality:{},sources:{}});
+console.log('PASS matched R2 Committee/Quality context and fail-closed mismatch');

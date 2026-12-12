@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {createResearchRunAuthenticator,createResearchShadowStore} from '../lib/intelligence/research-snapshot-r2-shadow.mjs';
 
-import {researchSnapshotFileMaxBytes} from '../lib/intelligence/research-snapshot-contract.mjs';
+import {researchSnapshotFileMaxBytes,FOUNDATION_DIAGNOSTIC_FILES} from '../lib/intelligence/research-snapshot-contract.mjs';
 
 const NAMES=Object.freeze({
   foundation:Object.freeze(['latest-snapshot.json','source-health.json','fundamental-research.json']),
@@ -42,7 +42,9 @@ export async function publishScheduledResearchSnapshot({producer,env=process.env
   const origin=buildScheduledResearchOrigin({producer,env,eventPayload,checkoutSha,generatedAt:new Date(startedReading).toISOString()});
   const files=Object.create(null);
   let earliest=Infinity;
-  for(const name of NAMES[producer]){
+  const names=producer==='foundation'&&env.FENICE_RESEARCH_FOUNDATION_DIAGNOSTICS_ENABLED==='true'
+    ?[...NAMES.foundation,...FOUNDATION_DIAGNOSTIC_FILES]:NAMES[producer];
+  for(const name of names){
     const bytes=await readData(name);
     if(!Buffer.isBuffer(bytes)||bytes.length<2||bytes.length>researchSnapshotFileMaxBytes(name))fail('DATA_SIZE_INVALID');
     try{files[name]=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);}catch{fail('DATA_UTF8_INVALID');}
