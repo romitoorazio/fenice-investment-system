@@ -15,16 +15,8 @@ on:
       - "scripts/test-forward-shadow-benchmark.mjs"
       - "scripts/test-yahoo-regular-research-quote.mjs"
       - ".github/workflows/v7-horizon-shadow-evaluation.yml"
-  schedule:
-    - cron: "22 23 * * 1-5"
-  workflow_run:
-    # Reassess horizon returns after the daily horizon split, NOT after each
-    # intraday Terminal refresh: that duplicate chain exhausted Vercel's
-    # free deployment quota without adding matured 7d/30d evidence.
-    workflows:
-      - Fenice V7 Horizon Split
-    types:
-      - completed
+  # The single daily writer in v7-horizon-split.yml runs all four engines
+  # on one checkout. Keep independent read-only regression and manual checks.
   pull_request:
     paths:
       - "lib/intelligence/horizon-shadow-evaluator.mjs"
@@ -38,7 +30,7 @@ on:
       - ".github/workflows/v7-horizon-shadow-evaluation.yml"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: fenice-v7-shadow-strategy-evaluation
@@ -46,16 +38,13 @@ concurrency:
 
 jobs:
   regression:
-    if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_branch == 'main' &&
-       github.event.workflow_run.repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout tested ref
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
@@ -130,83 +119,3 @@ jobs:
             '7d=', report.matured7d?.sampleSize || 0,
             '30d=', report.matured30d?.sampleSize || 0);
           NODE
-
-  collect:
-    if: >-
-      github.event_name != 'pull_request' &&
-      (github.event_name != 'workflow_run' ||
-       (github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.head_branch == 'main' &&
-        github.event.workflow_run.repository.full_name == github.repository))
-    needs: regression
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout main
-        uses: actions/checkout@v5
-        with:
-          ref: main
-          fetch-depth: 0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 24
-
-      - name: Build forward-only shadow evaluation
-        run: node scripts/run-horizon-shadow-evaluation.mjs
-
-      - name: Validate generated evidence
-        run: |
-          node - <<'NODE'
-          const fs = require('fs');
-          const report = JSON.parse(fs.readFileSync('data/v7-horizon-shadow-evaluation.json', 'utf8'));
-          const ledger = JSON.parse(fs.readFileSync('data/v7-horizon-shadow-evaluation-ledger.json', 'utf8'));
-          if (report.safety?.liveTradingAllowed !== false
-            || report.safety?.paperCertificationEvidenceMutationAllowed !== false
-            || ledger.methodology?.forwardOnly !== true
-            || ledger.methodology?.historicalBackfillAllowed !== false) {
-            throw new Error('Unsafe forward shadow evaluation output');
-          }
-          if (report.forwardBenchmark?.isolation?.liveTradingAllowed !== false
-            || report.forwardBenchmark?.isolation?.feedsPaperCertification !== false
-            || report.forwardBenchmark?.hasRealizedProfit !== false) {
-            throw new Error('Unsafe shadow benchmark report');
-          }
-          console.log('Forward shadow evidence valid:', ledger.recordCount, ledger.sourceState?.selectedNow?.join(',') || 'none');
-          NODE
-
-      - name: Publish only forward shadow evidence
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config user.name "fenice-v7-shadow-eval-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          generated_dir="$(mktemp -d)"
-          cp data/v7-horizon-shadow-evaluation.json "$generated_dir/report.json"
-          cp data/v7-horizon-shadow-evaluation-ledger.json "$generated_dir/ledger.json"
-
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git reset --hard origin/main
-            cp "$generated_dir/report.json" data/v7-horizon-shadow-evaluation.json
-            cp "$generated_dir/ledger.json" data/v7-horizon-shadow-evaluation-ledger.json
-            git add data/v7-horizon-shadow-evaluation.json data/v7-horizon-shadow-evaluation-ledger.json
-
-            if git diff --cached --quiet; then
-              echo "No forward shadow evaluation changes to commit"
-              exit 0
-            fi
-
-            git commit -m "data: refresh V7 forward shadow evaluation"
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-
-            echo "Push race detected, retrying ($attempt/3)"
-            sleep $((attempt * 2))
-          done
-
-          echo "Unable to publish V7 forward shadow evaluation after retries"
-          exit 1

@@ -57,11 +57,11 @@ assert.match(committee,/priceEvidence: committeeSessionResearchQuote\(asset, ter
 assert.match(committee,/NO_VERIFIED_REGULAR_TRADE/);
 assert.match(shadow,/quote\?\.evidenceType !== "YAHOO_REGULAR_TRADE_META_RESEARCH_ONLY"/);
 assert.match(shadow,/Math\.abs\(current - observed\)/);
-// Yahoo research quote guards still run on the Terminal, but the 7d/30d
-// shadow scorecard now runs after the daily Horizon Split (or fallback cron).
-// Re-running it every intraday Terminal refresh caused deployment cascades.
-assert.match(yaml,/Fenice V7 Horizon Split/);
-assert.ok(yaml.includes('cron: "22 23 * * 1-5"'), "Keep daily shadow fallback");
+// The single daily writer must generate the horizon before the evaluation.
+const daily = await readFile(new URL("../.github/workflows/v7-horizon-split.yml",import.meta.url),"utf8");
+assert.match(daily,/run-horizon-split\.mjs\s+node scripts\/run-horizon-shadow-evaluation\.mjs/);
+assert.ok(daily.includes('cron: "7 23 * * 1-5"'));
+assert.doesNotMatch(yaml,/^  (workflow_run|schedule):/m);
 assert.doesNotMatch(yaml,/      - Fenice World Terminal/);
 console.log("FENICE100K Yahoo regular-market quote provenance, V7 isolation and terminal hook: PASS");
 

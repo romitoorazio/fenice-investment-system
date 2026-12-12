@@ -11,19 +11,21 @@ const [shadow,split,promotion,terminal,paper,campaignText] = await Promise.all([
   readFile(new URL("../data/paper-validation-campaign.json",import.meta.url),"utf8"),
 ]);
 const yamlHeader = text => text.split(/\npermissions:\s*\n/)[0];
-const a = yamlHeader(shadow),b=yamlHeader(split),c=yamlHeader(promotion);
-const watcher = a.match(/  workflow_run:\s*\n([\s\S]*?)(?=  pull_request:|  push:|  schedule:|  workflow_dispatch:|\npermissions:)/)?.[1];
-assert.ok(watcher, "Shadow evaluator must retain an upstream completion trigger");
-assert.match(watcher, /Fenice V7 Horizon Split/);
-assert.doesNotMatch(watcher, /Fenice World Terminal/, "Intraday Terminal must not retrigger 7d/30d research");
-assert.match(watcher, /types:\s*\n\s+- completed/);
-assert.match(a, /cron: "22 23 \* \* 1-5"/, "Daily fallback stays available");
-assert.match(a, /workflow_dispatch:/, "Manual repair stays available");
-assert.match(a, /pull_request:/, "Code changes must remain testable");
-assert.match(a, /push:/, "Code changes on main must remain testable");
-assert.match(b, /cron: "7 23 \* \* 1-5"/, "Independent upstream split remains daily");
-assert.match(c, /Fenice V7 Shadow Strategy Evaluation/, "Promotion always follows shadow completion");
-assert.match(c, /cron: "37 23 \* \* 1-5"/, "Promotion fallback remains daily");
+const b=yamlHeader(split);
+const regime=await load("v7-regime-accuracy.yml");
+for(const workflow of [shadow,promotion,regime]){
+  const triggers=yamlHeader(workflow);
+  assert.doesNotMatch(triggers,/^  (schedule|workflow_run):/m);
+  for(const name of ["workflow_dispatch","pull_request","push"])assert.ok(triggers.includes("  "+name+":"));
+  assert.match(workflow,/permissions:\n  contents: read/);
+  assert.doesNotMatch(workflow,/contents: write|git push|git reset|secrets\./);
+}
+assert.equal((b.match(/- cron:/g)||[]).length,1);
+assert.ok(b.includes('cron: "7 23 * * 1-5"'));
+assert.doesNotMatch(b,/workflow_run:|Fenice World Terminal/);
+const writer=split.split("\n  collect:\n")[1];
+const engines=[...writer.matchAll(/^          node scripts\/run-([\w-]+)\.mjs$/gm)].map(m=>m[1]);
+assert.deepEqual(engines,["regime-accuracy","horizon-split","horizon-shadow-evaluation","shadow-promotion-gate"]);
 assert.match(yamlHeader(terminal), /Fenice Foundation/, "Terminal still reacts to Foundation");
 assert.match(yamlHeader(paper), /cron: "35 16 \* \* 0,6"/, "PAPER audit schedule remains unchanged");
 const campaign = JSON.parse(campaignText);
