@@ -8,6 +8,21 @@ on:
     paths:
       - "lib/intelligence/horizon-split.mjs"
       - "scripts/run-horizon-split.mjs"
+      - "scripts/run-regime-accuracy.mjs"
+      - "scripts/run-horizon-shadow-evaluation.mjs"
+      - "scripts/run-shadow-promotion-gate.mjs"
+      - "lib/intelligence/regime-accuracy.mjs"
+      - "lib/intelligence/horizon-shadow-evaluator.mjs"
+      - "lib/intelligence/shadow-promotion-gate.mjs"
+      - "scripts/test-regime-accuracy.mjs"
+      - "scripts/test-yahoo-regular-research-quote.mjs"
+      - "scripts/test-horizon-shadow-evaluation.mjs"
+      - "scripts/test-forward-shadow-benchmark.mjs"
+      - "scripts/test-shadow-promotion-gate.mjs"
+      - "scripts/scan-repository-secrets.mjs"
+      - "lib/intelligence/forward-shadow-benchmark.mjs"
+      - "lib/intelligence/forward-shadow-risk-sensitivity.mjs"
+      - "lib/intelligence/yahoo-regular-research-quote.mjs"
       - "scripts/test-horizon-split.mjs"
       - "scripts/test-v7-horizon-protected-publication.mjs"
       - ".github/workflows/v7-horizon-split.yml"
@@ -17,6 +32,21 @@ on:
     paths:
       - "lib/intelligence/horizon-split.mjs"
       - "scripts/run-horizon-split.mjs"
+      - "scripts/run-regime-accuracy.mjs"
+      - "scripts/run-horizon-shadow-evaluation.mjs"
+      - "scripts/run-shadow-promotion-gate.mjs"
+      - "lib/intelligence/regime-accuracy.mjs"
+      - "lib/intelligence/horizon-shadow-evaluator.mjs"
+      - "lib/intelligence/shadow-promotion-gate.mjs"
+      - "scripts/test-regime-accuracy.mjs"
+      - "scripts/test-yahoo-regular-research-quote.mjs"
+      - "scripts/test-horizon-shadow-evaluation.mjs"
+      - "scripts/test-forward-shadow-benchmark.mjs"
+      - "scripts/test-shadow-promotion-gate.mjs"
+      - "scripts/scan-repository-secrets.mjs"
+      - "lib/intelligence/forward-shadow-benchmark.mjs"
+      - "lib/intelligence/forward-shadow-risk-sensitivity.mjs"
+      - "lib/intelligence/yahoo-regular-research-quote.mjs"
       - "scripts/test-horizon-split.mjs"
       - "scripts/test-v7-horizon-protected-publication.mjs"
       - ".github/workflows/v7-horizon-split.yml"
@@ -25,7 +55,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: fenice-v7-horizon-split
+  group: fenice-v7-horizon-split-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -40,6 +70,14 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: 24
+
+      - name: Test all diagnostic engines before the shared collection
+        run: |
+          node scripts/test-regime-accuracy.mjs
+          node scripts/test-yahoo-regular-research-quote.mjs
+          node scripts/test-horizon-shadow-evaluation.mjs
+          node scripts/test-forward-shadow-benchmark.mjs
+          node scripts/test-shadow-promotion-gate.mjs
 
       - name: Test isolated V7 horizon split engine
         run: node scripts/test-horizon-split.mjs
@@ -83,11 +121,12 @@ jobs:
           NODE
 
   collect:
+    name: Collect daily V7 diagnostics and request review
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: regression
     permissions:
       contents: write
-      pull-requests: write
+      pull-requests: read
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -95,7 +134,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
@@ -113,65 +152,36 @@ jobs:
           test "$GITHUB_REF" = "refs/heads/main"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
-          pending="$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --limit 1000 --json headRefName --jq '[.[] | select(.headRefName | startswith("data/v7-horizon-"))] | length')"
-          test "$pending" = "0" || { echo "::error::V7_HORIZON_PROTECTED_PUBLICATION_PENDING"; exit 1; }
+          pending="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" --jq '.[] | select(.head.repo.full_name=="romitoorazio/fenice-investment-system") | .head.ref')"
+          if grep -Eq '^data/v7-horizon-[1-9][0-9]*-[1-9][0-9]*$' <<< "$pending"; then
+            echo "pending=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::V7_HORIZON_PROTECTED_PUBLICATION_PENDING: existing review, no new collection"
+          else
+            echo "pending=false" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Build V7 horizon split evidence
-        run: node scripts/run-horizon-split.mjs
-
-      - name: Validate generated evidence
+      - name: Build one coherent daily V7 research set
+        if: steps.gate.outputs.pending == 'false'
         run: |
-          node - <<'NODE'
-          const fs = require('fs');
-          const report = JSON.parse(fs.readFileSync('data/v7-horizon-split.json', 'utf8'));
-          if (report.safety?.liveTradingAllowed !== false
-            || report.safety?.paperCertificationEvidenceMutationAllowed !== false
-            || report.safety?.feedsProposalReadiness !== false) {
-            throw new Error('Unsafe V7 horizon split output');
-          }
-          console.log('Horizon split evidence valid:', report.strategicShadowCount, report.strategicShadowSymbols.join(','));
-          NODE
+          set -euo pipefail
+          node scripts/run-regime-accuracy.mjs
+          node scripts/run-horizon-split.mjs
+          node scripts/run-horizon-shadow-evaluation.mjs
+          node scripts/run-shadow-promotion-gate.mjs
 
       - name: Stage exact Horizon evidence for protected publication
+        if: steps.gate.outputs.pending == 'false'
         id: stage
         shell: bash
         run: |
           set -euo pipefail
-          file=data/v7-horizon-split.json
-          if git diff --quiet HEAD -- "$file"; then
+          node scripts/test-v7-horizon-protected-publication.mjs --stage
+          node scripts/scan-repository-secrets.mjs
+          if git diff --cached --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
-          archive="$RUNNER_TEMP/v7-horizon-handoff"
-          mkdir -p "$archive"
-          cp "$file" "$archive/"
-          node --input-type=module - "$archive" <<'NODE'
-          import fs from 'node:fs';
-          import path from 'node:path';
-          import {createHash} from 'node:crypto';
-          import {execFileSync} from 'node:child_process';
-          const hash=b=>createHash('sha256').update(b).digest('hex');
-          const file='v7-horizon-split.json',dir=process.argv[2];
-          const bytes=fs.readFileSync(path.join(dir,file));
-          const report=JSON.parse(bytes);
-          const flags=['modifiesV6DecisionPolicy','queueWritesAllowed','paperCertificationEvidenceMutationAllowed','brokerSubmissionAllowed','liveTradingAllowed','feedsProposalReadiness'];
-          if(report.safety?.diagnosticOnly!==true||flags.some(k=>report.safety?.[k]!==false)||
-            !Array.isArray(report.rows)||report.candidateCount!==report.rows.length)throw Error('UNSAFE_HORIZON_HANDOFF');
-          if(report.rows.some(r=>r.safety?.diagnosticOnly!==true||
-            ['queueWritesAllowed','paperCertificationEvidenceMutationAllowed','brokerSubmissionAllowed','liveTradingAllowed'].some(k=>r.safety?.[k]!==false)||
-            (r.strategic?.researchTranchePlan!=null&&r.strategic.researchTranchePlan.orderCreationAllowed!==false)))throw Error('UNSAFE_HORIZON_ROW');
-          const baseline=execFileSync('git',['show','HEAD:data/'+file]);
-          const inputs=['investment-committee.json','v7-decision-outcomes.json','v7-regime-accuracy.json'].map(name=>({
-            name,sha256:hash(fs.readFileSync('data/'+name))
-          }));
-          fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify({
-            version:1,kind:'V7_HORIZON_PROTECTED_HANDOFF',baseCommit:process.env.GITHUB_SHA,
-            runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,
-            file,sha256:hash(bytes),baseSha256:hash(baseline),size:bytes.length,inputs,
-            diagnosticOnly:true,publicationConfirmed:false,certificationCredit:0,liveTradingAllowed:false
-          },null,2)+'\n');
-          NODE
-          echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Retain recovery copy before protected publication
         if: steps.stage.outputs.changed == 'true'
@@ -182,31 +192,48 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Mint scoped Fenice Publisher token
+        if: steps.stage.outputs.changed == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push')
+        id: publisher-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.FENICE_PUBLISHER_APP_ID }}
+          private-key: ${{ secrets.FENICE_PUBLISHER_PRIVATE_KEY }}
+          permission-contents: read
+          permission-pull-requests: write
       - name: Open protected data-only PR (never merge automatically)
         if: steps.stage.outputs.changed == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.publisher-token.outputs.token }}
         shell: bash
         run: |
           set -euo pipefail
+          [[ -n "$GH_TOKEN" ]]
           [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_RUN_ATTEMPT" =~ ^[0-9]+$ ]]
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
           branch="data/v7-horizon-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          file=data/v7-horizon-split.json
+          node scripts/test-v7-horizon-protected-publication.mjs --verify-index
+          files="$(git diff --cached --name-only --no-renames)"
+          test -n "$files"
+          existing="$(git ls-remote origin "refs/heads/$branch")"
+          test -z "$existing"
           git config user.name "fenice-v7-horizon-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- "$file"
-          test "$(git diff --cached --name-only)" = "$file"
-          git commit -m "data: refresh V7 horizon split evidence"
-          test "$(git diff-tree --no-commit-id --name-only -r HEAD)" = "$file"
+          git commit -m "data: V7 regime, horizons, forward evaluation and promotion gate"
+          test "$(git rev-parse HEAD^)" = "$GITHUB_SHA"
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD)" = "$files"
           # Unique non-main ref; no force, no rewrite and no branch-protection bypass.
           git push origin "HEAD:refs/heads/$branch"
           test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$(git rev-parse HEAD)"
           echo "V7_HORIZON_EVIDENCE_BRANCH=$branch"
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
           gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
-            --title "data: V7 horizon split evidence run $GITHUB_RUN_ID" \
+            --title "data: daily V7 horizon and shadow research run $GITHUB_RUN_ID" \
             --body "Research-only snapshot. Base: $GITHUB_SHA. Source run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID (attempt $GITHUB_RUN_ATTEMPT). Verify archived manifest and current inputs. Approve any waiting Actions runs before merging; if checks are not triggered, an authorized maintainer must arrange the required checks for this exact head. Do not merge until required checks and independent review pass. No execution, PAPER certification, or LIVE authority."
           echo "::notice::V7_HORIZON_CI_APPROVAL_REQUIRED: authorized maintainer must approve any waiting Actions runs or arrange required checks for exact PR head"
-          echo "::error::V7_HORIZON_PROTECTED_PUBLICATION_PENDING: data PR requires independent checks and protected merge"
-          exit 1
+          # Receipt of the request is the only success here. The read-only
+          # validation workflow verifies the six actual data files at merge.
+          gh pr view "$branch" --repo "$GITHUB_REPOSITORY" --json state,isDraft,baseRefName,headRefOid,isCrossRepository |
+            jq -e --arg head "$(git rev-parse HEAD)" '.state=="OPEN" and .isDraft==false and .baseRefName=="main" and .isCrossRepository==false and .headRefOid==$head' >/dev/null
+          echo "::notice::V7_HORIZON_PROTECTED_PUBLICATION_PENDING: review requested, unpublished, no PAPER credit"
+          echo "Review requested for $(git rev-parse HEAD). Publication pending. No trading or certification credit." >> "$GITHUB_STEP_SUMMARY"

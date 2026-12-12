@@ -4,12 +4,26 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/v7-horizon-shadow-evaluation.yml"
+      - ".github/workflows/v7-horizon-split.yml"
+      - ".github/workflows/v7-shadow-promotion-gate.yml"
+      - ".github/workflows/v7-regime-accuracy.yml"
+      - "scripts/test-v7-horizon-protected-publication.mjs"
+      - "data/v7-regime-accuracy*.json"
+      - "data/v7-horizon-*.json"
+      - "data/v7-shadow-promotion-gate.json"
       - "scripts/test-shadow-run-schedule-budget.mjs"
       - ".github/workflows/shadow-scheduling-budget.yml"
   push:
     branches: [main]
     paths:
       - ".github/workflows/v7-horizon-shadow-evaluation.yml"
+      - ".github/workflows/v7-horizon-split.yml"
+      - ".github/workflows/v7-shadow-promotion-gate.yml"
+      - ".github/workflows/v7-regime-accuracy.yml"
+      - "scripts/test-v7-horizon-protected-publication.mjs"
+      - "data/v7-regime-accuracy*.json"
+      - "data/v7-horizon-*.json"
+      - "data/v7-shadow-promotion-gate.json"
       - "scripts/test-shadow-run-schedule-budget.mjs"
       - ".github/workflows/shadow-scheduling-budget.yml"
 permissions:
@@ -20,6 +34,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: "24"
@@ -29,3 +46,7 @@ jobs:
         run: node scripts/test-horizon-shadow-evaluation.mjs
       - name: Preserve matched SPY benchmark regression
         run: node scripts/test-forward-shadow-benchmark.mjs
+      - name: Verify the actual V7 data before and after protected merge
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: node scripts/test-v7-horizon-protected-publication.mjs --check-publication
