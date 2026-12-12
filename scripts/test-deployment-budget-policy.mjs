@@ -19,9 +19,14 @@ assert.equal((header(foundation).match(/- cron:/g)||[]).length,3,"only one bound
 assert.ok(header(foundation).includes('cron: "'+backupCron+'"'));
 assert.ok(foundation.includes("github.event.schedule == '"+backupCron+"'"));
 const publisherGate=foundation.split("- name: Mint scoped Fenice Publisher token")[1].split("id: publisher-token")[0];
-assert.ok(publisherGate.includes("github.event.schedule == '"+backupCron+"'"));
+assert.ok(publisherGate.includes("!(github.event_name == 'schedule' && (vars.FENICE_FOUNDATION_RESEARCH_R2_ONLY_ENABLED == 'true' || github.event.schedule == '47 1,4,7,10,13,16,19,22 * * *'))"));
+const collectHeader=foundation.split("jobs:\n  collect:\n")[1].split("    permissions:")[0];
+assert.ok(collectHeader.includes("if: github.event_name != 'schedule' || github.event.schedule != '47 1,4,7,10,13,16,19,22 * * *' || (vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true' && vars.FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED == 'true')"));
 assert.ok(foundation.includes("FOUNDATION_R2_ONLY: ${{ vars.FENICE_FOUNDATION_RESEARCH_R2_ONLY_ENABLED == 'true' || (github.event_name == 'schedule' && github.event.schedule == '"+backupCron+"') }}"));
-assert.ok(foundation.includes("FOUNDATION_LEGACY_PUBLICATION_NOT_ATTEMPTED"));
+const publication=foundation.split("- name: Commit data history without touching PAPER state")[1];
+assert.ok(publication.indexOf("FOUNDATION_LEGACY_PUBLICATION_NOT_ATTEMPTED")>=0);
+assert.ok(publication.indexOf("FOUNDATION_LEGACY_PUBLICATION_NOT_ATTEMPTED")<publication.indexOf("verify-and-stage"));
+assert.ok(publication.indexOf("FOUNDATION_R2_ONLY_UNCONFIRMED")<publication.indexOf("verify-and-stage"));
 assert.ok(foundation.includes("FOUNDATION_R2_ONLY_UNCONFIRMED"));
 assert.ok(foundation.includes("vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true' && github.event_name == 'schedule'"));
 assert.ok(header(ci).includes('cron: "47 * * * *"'), "Frozen CI schedule must be unchanged");
