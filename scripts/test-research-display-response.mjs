@@ -8,7 +8,7 @@ const freshAlerts={version:2,generatedAt:newAt,alerts:[{id:'one',title:'Alert',d
 const good={source:'R2_RESEARCH',reason:'VERIFIED',data:{'terminal-intelligence.json':freshTerminal,'terminal-alerts.json':freshAlerts}};
 const failed={source:'BUNDLED',reason:'UNAVAILABLE'};
 assert.deepEqual(selectTerminalDisplayPair(good,oldTerminal,oldAlerts),{terminal:freshTerminal,alerts:freshAlerts,source:'R2_RESEARCH'});
-for(const value of [undefined,{...freshAlerts,generatedAt:'2026-12-10T00:00:00.000Z'},{...freshAlerts,alerts:[{}]},{...freshAlerts,alerts:[{...freshAlerts.alerts[0],severity:'invalid'}]},{...freshAlerts,alerts:[{...freshAlerts.alerts[0],generatedAt:'2026-12-13T00:00:00.000Z'}]}]){
+for(const value of [undefined,{...freshAlerts,generatedAt:'2026-12-10T00:00:00.000Z'},{...freshAlerts,alerts:[{}]},{...freshAlerts,alerts:[{...freshAlerts.alerts[0],severity:'invalid'}]},{...freshAlerts,alerts:[{...freshAlerts.alerts[0],generatedAt:'2026-12-13T00:00:00.000Z'}]},{...freshAlerts,version:undefined},{...freshAlerts,alerts:[{...freshAlerts.alerts[0],detail:undefined}]},{...freshAlerts,alerts:[{...freshAlerts.alerts[0],type:'unknown'}]},{...freshAlerts,alerts:[{...freshAlerts.alerts[0],previous:Infinity}]},{...freshAlerts,alerts:[{...freshAlerts.alerts[0],symbol:123}]},{...freshAlerts,alerts:[{...freshAlerts.alerts[0],id:''}]}]){
   assert.deepEqual(selectTerminalDisplayPair({...good,data:{...good.data,'terminal-alerts.json':value}},oldTerminal,oldAlerts),{terminal:oldTerminal,alerts:oldAlerts,source:'BUNDLED'});
 }
 for(const value of [undefined,{...freshTerminal,generatedAt:oldAt.replace('11T','10T')},{...freshTerminal,assets:[{technical:{},valuation:null}]},{...freshTerminal,dataQuality:NaN}]){

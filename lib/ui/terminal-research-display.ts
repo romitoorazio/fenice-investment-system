@@ -35,6 +35,11 @@ export async function loadTerminalAlertsDisplay():Promise<{stored:StoredAlerts;s
   const stored=pair.alerts as StoredAlerts;
   // Only legacy stored alerts may bypass the report build. A fresh R2 pair
   // must pass the same report checks as /api/terminal before being exposed.
-  if(pair.source==='BUNDLED'&&stored.alerts.length)return {stored,source:pair.source,report:null};
-  return loadTerminalResearchDisplay(selection);
+  if(pair.source==='BUNDLED')return {stored,source:pair.source,report:stored.alerts.length?null:buildRuntimeTerminal(terminal as TerminalReport,0)};
+  const selected=await loadTerminalResearchDisplay(selection);
+  // Preserve the pre-migration monitor/guardrail calculation whenever bundled
+  // alerts are empty, even after a failed R2 report build.
+  if(selected.source==='BUNDLED'&&!selected.stored.alerts.length)
+    return {...selected,report:buildRuntimeTerminal(terminal as TerminalReport,0)};
+  return selected;
 }

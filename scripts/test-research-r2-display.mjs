@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {buildResearchSnapshot} from '../lib/intelligence/research-snapshot-contract.mjs';
 import {verifyFoundationInput,foundationInputProof,TERMINAL_FOUNDATION_FILES} from '../lib/intelligence/research-foundation-consumer.mjs';
-import {readResearchDisplayBundle,selectResearchDisplayFile,createResearchDisplayTransport} from '../lib/ui/research-r2-display.mjs';
+import {readResearchDisplayBundle,selectResearchDisplayFile,createResearchDisplayTransport,createCachedResearchDisplayReader} from '../lib/ui/research-r2-display.mjs';
 import {readLatestPublicMissionSnapshot} from '../lib/ui/public-mission-snapshot-runtime.mjs';
 const nowMs=Date.parse('2026-12-12T00:00:00.000Z'), generatedAt='2026-12-11T23:45:00.000Z';
 const env={VERCEL_ENV:'production',FENICE_RESEARCH_VIEW_R2_ENABLED:'true'};
@@ -67,3 +67,21 @@ let githubCalled=false;
 const bad=await readLatestPublicMissionSnapshot({fallback,env,nowMs,researchReader:async()=>({source:'BUNDLED'}),fetcher:()=>{githubCalled=true;throw Error('GitHub must not be used');}});
 assert.equal(bad.source,'BUNDLED');assert.equal(githubCalled,false);
 console.log('PASS research display verified immutable readback, freshness, explicit fallback, read-only isolated credentials and no PAPER authority');
+
+// Exercise the exact production cache factory with deterministic time, no network.
+let cacheClock=nowMs,cacheCalls=0,cacheEnabled=true,cacheFail=false;
+const cached=createCachedResearchDisplayReader({clock:()=>cacheClock,enabled:()=>cacheEnabled,
+  read:async()=>{cacheCalls++;return cacheFail?{source:'BUNDLED',reason:'UNAVAILABLE'}:structuredClone(good);}});
+const [first,second]=await Promise.all([cached('foundation'),cached('foundation')]);
+assert.equal(cacheCalls,1);assert.deepEqual(first,second);
+first.data['latest-snapshot.json'].headline='changed';
+assert.equal((await cached('foundation')).data['latest-snapshot.json'].headline,good.data['latest-snapshot.json'].headline);
+assert.equal(cacheCalls,1);
+cacheClock+=15001;await cached('foundation');assert.equal(cacheCalls,2);
+await cached('terminal');assert.equal(cacheCalls,3);
+cacheClock+=15001;cacheFail=true;assert.equal((await cached('foundation')).source,'BUNDLED');
+assert.equal((await cached('foundation')).source,'BUNDLED');assert.equal(cacheCalls,4);
+cacheClock+=10001;await cached('foundation');assert.equal(cacheCalls,5);
+await cached('foundation',{env});assert.equal(cacheCalls,6);
+cacheEnabled=false;await cached('foundation');assert.equal(cacheCalls,7);
+console.log('PASS research cache: concurrent reuse, clone isolation, expiry, negative cache, producer isolation and explicit bypass');
