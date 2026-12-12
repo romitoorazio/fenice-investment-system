@@ -192,9 +192,9 @@ case "$kind" in
   foundation|terminal|dcf|world-v7-eod|v7-shadow) draft=false ;;
 esac
 verify_request() {
-  gh pr view "$branch" --repo "$GITHUB_REPOSITORY" --json state,isDraft,baseRefName,headRefName,headRefOid,isCrossRepository |
-    jq -e --arg head "$head" --arg branch "$branch" --argjson draft "$draft" '
-      .state=="OPEN" and .isDraft==$draft and .baseRefName=="main" and
+  gh pr view "$branch" --repo "$GITHUB_REPOSITORY" --json state,isDraft,baseRefName,baseRefOid,headRefName,headRefOid,isCrossRepository |
+    jq -e --arg head "$head" --arg base "$GITHUB_SHA" --arg branch "$branch" --argjson draft "$draft" '
+      .state=="OPEN" and .isDraft==$draft and .baseRefName=="main" and .baseRefOid==$base and
       .headRefName==$branch and .isCrossRepository==false and .headRefOid==$head' >/dev/null
 }
 if ! verify_request; then

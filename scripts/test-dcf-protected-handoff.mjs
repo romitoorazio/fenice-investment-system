@@ -18,7 +18,7 @@ try{
   stamp(previous,'2026-01-01T00:00:00.000Z');stamp(candidate,'2026-01-02T00:00:00.000Z');
   candidate.version++;
   assert.equal(dcfChanged(previous,candidate),false);
-  for(const mutate of [r=>r.companies[0].fairValueBase=123.456789,r=>r.companies[0].priceObservedAt='different',
+  for(const mutate of [r=>r.companies[0].fairValueBase=123.456789,r=>r.companies[0].observedAt='different',
       r=>r.foundationInput={digest:'test'},r=>r.source.detail='different']){
     const altered=structuredClone(candidate);mutate(altered);assert.equal(dcfChanged(previous,altered),true);
   }

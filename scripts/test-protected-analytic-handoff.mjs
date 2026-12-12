@@ -237,26 +237,28 @@ case "$*" in
 esac
 `,{mode:0o700});
     writeFileSync(join(temp,'gh'),`#!/bin/bash
+ORIGINAL_ARGS="$*"
 case "$1 $2" in
   "api --paginate") test "$SIM" != error || exit 1; echo "$PENDING" ;;
-  "pr view") test -f "$RECEIPT" || exit 1; echo "$RESULT" ;;
-  "pr create") echo "$*" > "$RECEIPT"; test "$SIM" != failure ;;
+  "pr view") test "$3" = "$EXPECTED_BRANCH" && test "$4" = --repo && test "$5" = "$GITHUB_REPOSITORY" && test "$6" = --json && [[ "$7" == *baseRefOid* ]] || exit 1; test -f "$RECEIPT" || exit 1; echo "$RESULT" ;;
+  "pr create") shift 2; if [[ "$1" == --draft ]]; then shift; fi; test "$1" = --base && test "$2" = main && test "$3" = --head && test "$4" = "$EXPECTED_BRANCH" && test "$5" = --repo && test "$6" = "$GITHUB_REPOSITORY" || exit 1; echo "$ORIGINAL_ARGS" > "$RECEIPT"; test "$SIM" != failure ;;
   *) exit 99 ;;
 esac
 `,{mode:0o700});
     for(const [kind,sim,created,ok] of [
       ['foundation','normal',true,true],['terminal','normal',true,true],['dcf','normal',true,true],
-      ['foundation','mismatch',true,false],['foundation','fork',true,false],['terminal','pending',false,false],
+      ['foundation','mismatch',true,false],['foundation','fork',true,false],
+      ['foundation','closed',true,false],['foundation','wrong-base',true,false],['foundation','wrong-base-oid',true,false],['terminal','pending',false,false],
       ['terminal','expired',true,true],['dcf','error',false,false],['dcf','failure',true,false],
       ['quality','draft',true,false]]){
       const draft=kind==='quality',receipt=join(temp,kind+'-'+sim);
       const pending=[{number:8,draft:false,user:{login:'fenice-publisher[bot]'},head:{repo:{full_name:repo},ref:'data/'+kind+'-handoff-41-1'},
         body:'Base '+base+'; run 41',created_at:new Date(sim==='pending'?Date.now():0).toISOString().replace(/\.\d+Z$/,'Z')}];
-      const result={state:'OPEN',isDraft:draft,baseRefName:'main',headRefName:'data/'+kind+'-handoff-42-1',
+      const result={state:sim==='closed'?'CLOSED':'OPEN',isDraft:draft,baseRefName:sim==='wrong-base'?'other':'main',baseRefOid:sim==='wrong-base-oid'?head:base,headRefName:'data/'+kind+'-handoff-42-1',
         headRefOid:sim==='mismatch'?base:head,isCrossRepository:sim==='fork'};
       const env={PATH:temp+':'+process.env.PATH,RUNNER_TEMP:temp,GITHUB_REPOSITORY:repo,GITHUB_REF:'refs/heads/main',
         GITHUB_SHA:base,GITHUB_RUN_ID:'42',GITHUB_RUN_ATTEMPT:'1',HEAD_OID:head,RECEIPT:receipt,
-        PENDING:JSON.stringify(pending),SIM:sim,RESULT:JSON.stringify(result)};
+        PENDING:JSON.stringify(pending),SIM:sim,RESULT:JSON.stringify(result),EXPECTED_BRANCH:'data/'+kind+'-handoff-42-1'};
       const job=spawnSync('bash',['handoff.sh',draft?'open':'request',kind],{cwd:temp,env,encoding:'utf8'});
       assert.equal(job.status,ok?0:1,kind+sim+job.stderr);
       assert.equal(existsSync(receipt),created,kind+sim+job.stderr);
