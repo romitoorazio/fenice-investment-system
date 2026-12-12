@@ -116,6 +116,13 @@ const eventPayload={action:'completed',workflow_run:prior};
 const args={env,checkoutSha:terminalOrigin.commit,eventPayload,token:'synthetic-fixture-token',fetchImpl,clock:()=>Date.parse(now)};
 const auth=createResearchRunAuthenticator(args);
 assert.equal(await auth(terminalOrigin),true);
+// Normal successful upstream must remain exact, even for one second of skew.
+for(const delta of [-1000,1000]){
+  responses.set(122,{...prior,updated_at:new Date(Date.parse(upstream.completedAt)+delta).toISOString()});
+  assert.equal(await auth(terminalOrigin),false);
+}
+responses.set(122,prior);
+assert.equal(await auth(terminalOrigin),true);
 assert.equal(await createResearchRunAuthenticator({...args,checkoutSha:'c'.repeat(40)})(terminalOrigin),false);
 assert.equal(await createResearchRunAuthenticator({...args,eventPayload:{...eventPayload,workflow_run:{...prior,event:'push'}}})(terminalOrigin),false);
 assert.equal(await auth({...terminalOrigin,upstream:{...upstream,runAttempt:2}}),false);
