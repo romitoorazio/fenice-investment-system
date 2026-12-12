@@ -185,19 +185,53 @@ git fetch --no-tags origin "refs/heads/$branch"
 test "$(git rev-parse FETCH_HEAD)" = "$head"
 require_current
 echo "ANALYTIC_HANDOFF_BRANCH=$branch"
-# Draft only: a separate reviewer must validate freshness, evidence and
-# commit-bound PAPER authority; do not merge or mark the workflow published.
-if ! gh pr view "$branch" --json url,state,isDraft,baseRefName --jq 'select(.state=="OPEN" and .isDraft==true and .baseRefName=="main") | .url' | grep -q '^https://github.com/'; then
+# Only these verified research handoffs can request review immediately.
+# V8 / economic evidence and every other kind keep the independent draft gate.
+draft=true
+case "$kind" in
+  foundation|terminal|dcf|world-v7-eod|v7-shadow) draft=false ;;
+esac
+verify_request() {
+  gh pr view "$branch" --repo "$GITHUB_REPOSITORY" --json state,isDraft,baseRefName,headRefName,headRefOid,isCrossRepository |
+    jq -e --arg head "$head" --arg branch "$branch" --argjson draft "$draft" '
+      .state=="OPEN" and .isDraft==$draft and .baseRefName=="main" and
+      .headRefName==$branch and .isCrossRepository==false and .headRefOid==$head' >/dev/null
+}
+if ! verify_request; then
   review="Independent review of schema, coverage, source rights, current freshness and PAPER authority required. No certification credit or production publication."
   if [[ "$kind" == v8-observation ]]; then
     review="Independently verify the same-session evidence, prior ledger prefix and exact approved V8 core before merging. V8 technical scope only. No credit until protected publication. No economic credit or LIVE authority."
   fi
-  if ! gh pr create --draft --base main --head "$branch" --title "data: $kind handoff $GITHUB_RUN_ID" --body "Base $GITHUB_SHA; run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT; commit $head. $review"; then
-    echo "::error::ANALYTIC_HANDOFF_PR_NOT_CREATED: retained branch requires independent PR"
+  args=(--head "$branch" --repo "$GITHUB_REPOSITORY" --title "data: $kind handoff $GITHUB_RUN_ID" --body "Base $GITHUB_SHA; run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT; commit $head. $review")
+  if [[ "$draft" == true ]]; then
+    if ! gh pr create --draft --base main "${args[@]}"; then
+      echo "::error::ANALYTIC_HANDOFF_PR_NOT_CREATED: retained branch requires independent PR"
+      exit 1
+    fi
+  else
+    # Coalesce duplicate writers on the same input revision only. A stale
+    # request cannot block the next refresh or cause a pending branch rewrite.
+    pending="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" |
+      jq -r --arg repo "$GITHUB_REPOSITORY" --arg prefix "data/$kind-handoff-" --arg base "Base $GITHUB_SHA;" '
+        .[] | select(.draft==false and .user.login=="fenice-publisher[bot]" and
+        .head.repo.full_name==$repo and (.head.ref|startswith($prefix)) and
+        ((.body//"")|startswith($base)) and (.created_at|fromdateiso8601)>now-2700) | .number')"
+    if [[ -n "$pending" ]]; then
+      echo "::error::ANALYTIC_EXISTING_REVIEW_PENDING: same base under review, retained current branch"
+      exit 1
+    fi
+    require_current
+    if ! gh pr create --base main "${args[@]}"; then
+      echo "::error::ANALYTIC_HANDOFF_PR_NOT_CREATED: retained branch requires independent PR"
+      exit 1
+    fi
+  fi
+  if ! verify_request; then
+    echo "::error::ANALYTIC_HANDOFF_PR_UNCONFIRMED: check exact branch, head and independent review"
     exit 1
   fi
 fi
 require_current
 if [[ "$mode" == request ]]; then exit 0; fi
-echo "::error::ANALYTIC_PROTECTED_PUBLICATION_PENDING: draft PR requires independent review; no production publication"
+echo "::error::ANALYTIC_PROTECTED_PUBLICATION_PENDING: PR requires independent review; no production publication"
 exit 1

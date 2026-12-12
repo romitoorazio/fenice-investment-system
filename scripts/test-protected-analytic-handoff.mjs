@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
-import {mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {execFileSync,spawnSync} from 'node:child_process';
+import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
@@ -109,7 +109,7 @@ test('publisher token is scoped to trusted main publication steps',()=>{
     assert.ok(mint>=0&&use>mint,name);
     const step=source.slice(mint,source.indexOf('\n      - name:',mint+1));
     const allowed = "github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'workflow_run')";
-    const expected = name === 'paper-execution-lab' ? allowed + " && (steps.observation.outputs.ready == 'true')" : name==='autonomy' ? allowed + " && !(github.event_name == 'schedule' && (vars.FENICE_FOUNDATION_RESEARCH_R2_ONLY_ENABLED == 'true' || github.event.schedule == '47 1,4,7,10,13,16,19,22 * * *'))" : allowed;
+    const expected = name==='valuation' ? allowed + " && steps.dcf_handoff.outputs.changed == 'true'" : name === 'paper-execution-lab' ? allowed + " && (steps.observation.outputs.ready == 'true')" : name==='autonomy' ? allowed + " && !(github.event_name == 'schedule' && (vars.FENICE_FOUNDATION_RESEARCH_R2_ONLY_ENABLED == 'true' || github.event.schedule == '47 1,4,7,10,13,16,19,22 * * *'))" : allowed;
     const conditions = [...step.matchAll(/^        if: (.+)$/gm)].map(match=>match[1].trim());
     assert.deepEqual(conditions,[expected],name + ': exact trusted-event condition');
     assert.doesNotMatch(step,/pull_request/);
@@ -221,4 +221,50 @@ test('World V7 restores the same patch across different Git abbreviation setting
   }finally{
     rmSync(temp,{recursive:true,force:true});
   }
+});
+
+test('research requests use exact reviewed heads, coalesce recent duplicates and keep other kinds draft',()=>{
+  const temp=mkdtempSync(join(tmpdir(),'fenice-review-'));
+  try{
+    const repo='romitoorazio/fenice-investment-system',base='1'.repeat(40),head='2'.repeat(40);
+    writeFileSync(join(temp,'handoff.sh'),read('scripts/protected-analytic-handoff.sh'));
+    writeFileSync(join(temp,'git'),`#!/bin/bash
+case "$*" in
+  'rev-parse HEAD^'|'ls-remote origin refs/heads/main') echo "$GITHUB_SHA" ;;
+  'rev-parse HEAD'|'rev-parse FETCH_HEAD'|'ls-remote origin refs/heads/data/'*) echo "$HEAD_OID" ;;
+  'fetch --no-tags origin refs/heads/data/'*) ;;
+  *) exit 88 ;;
+esac
+`,{mode:0o700});
+    writeFileSync(join(temp,'gh'),`#!/bin/bash
+case "$1 $2" in
+  "api --paginate") test "$SIM" != error || exit 1; echo "$PENDING" ;;
+  "pr view") test -f "$RECEIPT" || exit 1; echo "$RESULT" ;;
+  "pr create") echo "$*" > "$RECEIPT"; test "$SIM" != failure ;;
+  *) exit 99 ;;
+esac
+`,{mode:0o700});
+    for(const [kind,sim,created,ok] of [
+      ['foundation','normal',true,true],['terminal','normal',true,true],['dcf','normal',true,true],
+      ['foundation','mismatch',true,false],['foundation','fork',true,false],['terminal','pending',false,false],
+      ['terminal','expired',true,true],['dcf','error',false,false],['dcf','failure',true,false],
+      ['quality','draft',true,false]]){
+      const draft=kind==='quality',receipt=join(temp,kind+'-'+sim);
+      const pending=[{number:8,draft:false,user:{login:'fenice-publisher[bot]'},head:{repo:{full_name:repo},ref:'data/'+kind+'-handoff-41-1'},
+        body:'Base '+base+'; run 41',created_at:new Date(sim==='pending'?Date.now():0).toISOString().replace(/\.\d+Z$/,'Z')}];
+      const result={state:'OPEN',isDraft:draft,baseRefName:'main',headRefName:'data/'+kind+'-handoff-42-1',
+        headRefOid:sim==='mismatch'?base:head,isCrossRepository:sim==='fork'};
+      const env={PATH:temp+':'+process.env.PATH,RUNNER_TEMP:temp,GITHUB_REPOSITORY:repo,GITHUB_REF:'refs/heads/main',
+        GITHUB_SHA:base,GITHUB_RUN_ID:'42',GITHUB_RUN_ATTEMPT:'1',HEAD_OID:head,RECEIPT:receipt,
+        PENDING:JSON.stringify(pending),SIM:sim,RESULT:JSON.stringify(result)};
+      const job=spawnSync('bash',['handoff.sh',draft?'open':'request',kind],{cwd:temp,env,encoding:'utf8'});
+      assert.equal(job.status,ok?0:1,kind+sim+job.stderr);
+      assert.equal(existsSync(receipt),created,kind+sim+job.stderr);
+      if(created)assert.equal(readFileSync(receipt,'utf8').includes('--draft'),draft);
+      if(draft)assert.match(job.stdout,/ANALYTIC_PROTECTED_PUBLICATION_PENDING/);
+    }
+    const s=read('scripts/protected-analytic-handoff.sh');
+    assert.match(s,/draft=true\ncase "\$kind" in\n  foundation\|terminal\|dcf\|world-v7-eod\|v7-shadow\) draft=false ;;\nesac/);
+    assert.ok(!s.includes('gh pr ready'));
+  }finally{rmSync(temp,{recursive:true,force:true});}
 });

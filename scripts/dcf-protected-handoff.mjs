@@ -1,5 +1,6 @@
 // Research-only single-file handoff. No market proof, PAPER or broker changes.
 import fs from 'node:fs';
+import {isDeepStrictEqual} from 'node:util';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
@@ -34,6 +35,19 @@ function evidence(root){
   if(!/^100(?:644|755) blob [a-f0-9]{40}\t/.test(tree))die('BASELINE_INVALID');
   return {bytes,entry:{path:file,size:bytes.length,sha256:sha(bytes),baseSha256:sha(git(root,'show','HEAD:'+file))}};
 }
+// A daily verification must never make an identical valuation look newer.
+// Keep observation dates, price timestamps, provenance and every model field.
+export function dcfChanged(base,next){
+  if(!Number.isSafeInteger(base.version)||next.version!==base.version+1)die('VERSION_INVALID');
+  for(const report of [base,next]){
+    const ms=Date.parse(report.generatedAt);
+    if(!Number.isFinite(ms)||new Date(ms).toISOString()!==report.generatedAt||
+       !Array.isArray(report.companies)||report.companies.some(c=>c.calculatedAt!==report.generatedAt))die('CLOCK_INVALID');
+  }
+  if(next.generatedAt<base.generatedAt||Date.parse(next.generatedAt)>Date.now())die('CLOCK_INVALID');
+  const content=({version,generatedAt,companies,...other})=>({...other,companies:companies.map(({calculatedAt,...row})=>row)});
+  return !isDeepStrictEqual(content(base),content(next));
+}
 export function stageDcfHandoff({root,archive,env}){
   root=fs.realpathSync(root);
   const c=context(root,env);
@@ -58,7 +72,12 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
     const [mode,archive]=process.argv.slice(2);
     if(!archive||!path.isAbsolute(archive))die('ARCHIVE_PATH_INVALID');
     const args={root:process.cwd(),archive,env:process.env};
-    if(mode==='stage'){stageDcfHandoff(args);console.log('DCF_HANDOFF_STAGED: 1 file');}
+    if(mode==='stage'){
+      stageDcfHandoff(args);
+      const changed=dcfChanged(JSON.parse(git(args.root,'show','HEAD:'+file)),JSON.parse(read(archive,file)));
+      if(process.env.GITHUB_OUTPUT)fs.appendFileSync(process.env.GITHUB_OUTPUT,'changed='+changed+'\n');
+      console.log(changed?'DCF_HANDOFF_STAGED: 1 file':'DCF_VERIFIED_UNCHANGED: no publication or freshness reset');
+    }
     else if(mode==='verify-and-stage'){
       const archiveRoot=fs.realpathSync(archive);
       verifyDcfHandoff({...args,archive:archiveRoot});
