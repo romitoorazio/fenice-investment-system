@@ -109,7 +109,7 @@ test('publisher token is scoped to trusted main publication steps',()=>{
     assert.ok(mint>=0&&use>mint,name);
     const step=source.slice(mint,source.indexOf('\n      - name:',mint+1));
     const allowed = "github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'workflow_run')";
-    const expected = name === 'paper-execution-lab' ? allowed + " && (steps.observation.outputs.ready == 'true')" : allowed;
+    const expected = name === 'paper-execution-lab' ? allowed + " && (steps.observation.outputs.ready == 'true')" : name==='autonomy' ? allowed + " && !(github.event_name == 'schedule' && vars.FENICE_FOUNDATION_RESEARCH_R2_ONLY_ENABLED == 'true')" : allowed;
     const conditions = [...step.matchAll(/^        if: (.+)$/gm)].map(match=>match[1].trim());
     assert.deepEqual(conditions,[expected],name + ': exact trusted-event condition');
     assert.doesNotMatch(step,/pull_request/);

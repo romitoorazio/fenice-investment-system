@@ -23,7 +23,7 @@ export default async function Home() {
     bundled=true;
   }
   if(bundled)mission.warnings=[...new Set([...mission.warnings,
-    "Snapshot incorporato nel sito: aggiornamento GitHub non verificabile."
+    "Snapshot incorporato nel sito: aggiornamento della ricerca non verificabile."
   ])];
 
   return (

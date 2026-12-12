@@ -1,6 +1,5 @@
 import Link from "next/link";
-import snapshot from "@/data/latest-snapshot.json";
-import type { AutonomySnapshot } from "@/lib/autonomy";
+import {buildFoundationResearchDisplay} from "@/lib/ui/foundation-research-display";
 import { buildEventIntelligence } from "@/lib/event-intelligence";
 
 export const dynamic = "force-dynamic";
@@ -13,8 +12,8 @@ function tone(priority: string) {
   return "border-white/10 bg-white/[0.04] text-slate-300";
 }
 
-export default function EventsPage() {
-  const report = buildEventIntelligence(snapshot as AutonomySnapshot);
+export default async function EventsPage() {
+  const {report,source}=await buildFoundationResearchDisplay(buildEventIntelligence);
 
   return (
     <main className="min-h-screen bg-slate-950 px-4 py-8 text-white sm:px-8">
@@ -28,6 +27,7 @@ export default function EventsPage() {
           <Link href="/discovery" className="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-black">← Scoperte</Link>
         </header>
 
+        <p className="text-xs text-slate-400">Fonte: {source === "R2_RESEARCH" ? "ricerca verificata" : "snapshot incorporato"} · {report.generatedAt}</p>
         <section className="grid gap-3 sm:grid-cols-4">
           {[
             ["Eventi", report.coverage.totalSignals],

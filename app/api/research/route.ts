@@ -1,3 +1,5 @@
+import {buildSelectedResearchDisplay,researchDisplayResponse} from "@/lib/ui/research-display-response.mjs";
+import {readResearchDisplayBundle,selectResearchDisplayFile} from "@/lib/ui/research-r2-display.mjs";
 import research from "@/data/fundamental-research.json";
 import type { FundamentalCompany, FundamentalResearchReport } from "@/lib/research";
 
@@ -79,8 +81,8 @@ function applyStageModel(company: FundamentalCompany): FundamentalCompany {
   };
 }
 
-function buildLiveReport(): FundamentalResearchReport {
-  const report = structuredClone(research) as unknown as FundamentalResearchReport;
+function buildLiveReport(input: unknown = research): FundamentalResearchReport {
+  const report = structuredClone(input) as unknown as FundamentalResearchReport;
   report.companies = report.companies.map(applyStageModel).sort(
     (left, right) => right.scores.overall - left.scores.overall || right.scores.dataCompleteness - left.scores.dataCompleteness,
   );
@@ -101,9 +103,13 @@ function buildLiveReport(): FundamentalResearchReport {
 }
 
 export async function GET() {
-  return Response.json(buildLiveReport(), {
-    headers: {
-      "cache-control": "no-store, max-age=0",
-    },
-  });
+  const bundle=await readResearchDisplayBundle('foundation');
+  const selected=selectResearchDisplayFile(bundle,'fundamental-research.json',research,value=>
+    Array.isArray(value.companies)&&Array.isArray(value.methodology)&&Array.isArray(value.warnings)&&
+    Boolean(value.source)&&Number.isFinite(value.universeSize)&&value.companies.every(c=>
+      typeof c.sector==='string'&&Boolean(c.financials)&&Boolean(c.scores)));
+  const {report,source}=buildSelectedResearchDisplay({bundle,source:selected.source,
+    build:fresh=>buildLiveReport(fresh?selected.value:research),degradeLive:true,
+    log:()=>console.warn('RESEARCH_R2_FUNDAMENTAL_BUILD_FAILED')});
+  return researchDisplayResponse(report,source);
 }

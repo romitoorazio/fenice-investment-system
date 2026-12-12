@@ -1,18 +1,16 @@
-import alerts from "@/data/terminal-alerts.json";
-import terminal from "@/data/terminal-intelligence.json";
-import type { TerminalAlert, TerminalReport } from "@/lib/terminal";
-import { buildRuntimeTerminal } from "@/lib/terminal-runtime";
+import type {TerminalAlert} from "@/lib/terminal";
+import {loadTerminalAlertsDisplay} from "@/lib/ui/terminal-research-display";
+import {researchDisplayResponse} from "@/lib/ui/research-display-response.mjs";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export async function GET() {
-  const stored = alerts as { version: number; generatedAt: string; alerts: TerminalAlert[] };
+  const {stored,report,source}=await loadTerminalAlertsDisplay();
   if (stored.alerts.length) {
-    return Response.json(stored, { headers: { "cache-control": "no-store, max-age=0" } });
+    return researchDisplayResponse(stored,source);
   }
-
-  const report = buildRuntimeTerminal(terminal as TerminalReport, 0);
+  if(!report) return researchDisplayResponse(stored,source,503);
   const fallback: TerminalAlert[] = [
     {
       id: `runtime-monitor-${report.version}`,
@@ -34,8 +32,6 @@ export async function GET() {
     }))),
   ];
 
-  return Response.json(
-    { version: stored.version, generatedAt: report.validatedAt ?? stored.generatedAt, alerts: fallback },
-    { headers: { "cache-control": "no-store, max-age=0" } },
-  );
+  return researchDisplayResponse(
+    {version:stored.version,generatedAt:report.validatedAt??stored.generatedAt,alerts:fallback},source);
 }

@@ -1,16 +1,11 @@
-import terminal from "@/data/terminal-intelligence.json";
-import alerts from "@/data/terminal-alerts.json";
-import type { TerminalAlert, TerminalReport } from "@/lib/terminal";
-import { buildRuntimeTerminal } from "@/lib/terminal-runtime";
-import { applyFinalCapitalPolicy } from "@/lib/capital-policy";
+import {loadTerminalResearchDisplay} from "@/lib/ui/terminal-research-display";
+import {researchDisplayResponse} from "@/lib/ui/research-display-response.mjs";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export async function GET() {
-  const alertCount = (alerts as { alerts: TerminalAlert[] }).alerts.length;
-  const runtime = buildRuntimeTerminal(terminal as TerminalReport, alertCount);
-  const report = applyFinalCapitalPolicy(runtime);
+  const {report,source}=await loadTerminalResearchDisplay();
   const decisions = Object.fromEntries(
     ["ACCUMULA", "MANTIENI", "ATTENDI", "SPECULATIVA", "EVITA"].map((decision) => [
       decision,
@@ -40,7 +35,7 @@ export async function GET() {
     invalidWeightedAssets.length === 0,
   );
 
-  return Response.json({
+  return researchDisplayResponse({
     status: healthy ? "healthy" : "degraded",
     analysisMode: "END_OF_DAY_RESEARCH",
     pricesExecutionEligible: false,
@@ -60,8 +55,5 @@ export async function GET() {
     invalidWeightedAssets,
     weightedAssets,
     alertsCount: report.alertsCount,
-  }, {
-    status: healthy ? 200 : 503,
-    headers: { "cache-control": "no-store, max-age=0" },
-  });
+  },source,healthy?200:503);
 }

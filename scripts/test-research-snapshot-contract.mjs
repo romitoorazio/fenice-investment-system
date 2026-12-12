@@ -505,3 +505,18 @@ assert.equal(foundationConsumptionDiagnostic(Object.assign(Error('RESEARCH_FOUND
 assert.equal(foundationConsumptionDiagnostic(Error('RESEARCH_R2_OBJECT_MISSING_OR_CORRUPT')),'RESEARCH_R2_OBJECT_MISSING_OR_CORRUPT');
 assert.equal(foundationConsumptionDiagnostic(Error('RESEARCH_R2_TRANSPORT_FAILED: sensitive')),'RESEARCH_SHADOW_UNCLASSIFIED');
 console.log('Safe Foundation recovery denial diagnostics: PASS (fixtures only)');
+
+// Rollout accepts the original bundle and the exact expanded diagnostic set.
+const expandedFiles={...files,'global-source-health.json':'{}','intelligence-quality.json':'{}'};
+const expanded=buildResearchSnapshot({origin,files:expandedFiles});
+assert.equal(verifyResearchSnapshot({...expanded,files:expandedFiles}).entries.length,5);
+assert.throws(()=>buildResearchSnapshot({origin,files:{...files,'global-source-health.json':'{}'}}),/FILE_SET/);
+assert.throws(()=>buildResearchSnapshot({origin,files:{...files,'global-source-health.json':'{}','paper-ledger.json':'{}'}}),/FILE_SET/);
+const expandedObjects=new Map([[expanded.key,expanded.body],['research-snapshots/v1/shadow/foundation/latest.json',JSON.stringify({schema:1,digest:expanded.digest})+'\n']]);
+for(const e of expanded.manifest.entries)expandedObjects.set(e.key,expandedFiles[e.name]);
+const expandedStore=createResearchShadowStore({authenticateOrigin:async()=>false,transport:async req=>{
+  assert.equal(req.method,'GET');const body=expandedObjects.get(req.key);
+  return body===undefined?{status:404}:{status:200,etag:'"fixture"',body:Buffer.from(body)};
+}});
+assert.equal((await expandedStore.read('foundation')).snapshot.digest,expanded.digest);
+console.log('PASS backward compatible exact expanded Foundation diagnostic manifest');
