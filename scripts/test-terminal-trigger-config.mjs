@@ -13,7 +13,19 @@ assert.match(
 );
 // A successful workflow conclusion alone is not proof of collection.
 const preflight=workflow.split("  foundation_execution:\n")[1].split("\n  terminal:\n")[0];
-assert.match(preflight,/github\.event\.workflow_run\.conclusion == 'success'/);
+const canonicalConditions=[
+  "github.event_name == 'workflow_run'",
+  "github.event.workflow_run.name == 'Fenice Foundation'",
+  "github.event.workflow_run.workflow_id == 312466084",
+  "github.event.workflow.id == 312466084",
+  "github.event.workflow.path == '.github/workflows/autonomy.yml'",
+  "github.event.workflow_run.conclusion == 'success'",
+  "github.event.workflow_run.head_branch == 'main'",
+  "github.event.workflow_run.head_repository.full_name == github.repository",
+];
+const preflightCondition=preflight.match(/\n    if: >-\n([\s\S]*?)\n    permissions:/)?.[1];
+assert.ok(preflightCondition);
+assert.equal(preflightCondition.trim().replace(/\s+/g," "),canonicalConditions.join(" && "));
 assert.match(preflight,/github\.event\.workflow_run\.head_repository\.full_name == github\.repository/);
 assert.match(preflight,/permissions:\n\s+contents: read\n\s+actions: read/);
 assert.doesNotMatch(preflight,/contents: write|pull-requests: write|secrets\.|create-github-app-token/);
@@ -30,20 +42,22 @@ assert.match(gate,/attempts\/\$UPSTREAM_RUN_ATTEMPT\/jobs/);
 const dir=mkdtempSync(join(tmpdir(),"fenice-foundation-gate-"));
 try {
   const output=join(dir,"output");
+  const apiCalled=join(dir,"api-called");
   const collect={name:"collect",run_id:42,status:"completed",conclusion:"success",
     steps:[{name:"Collect and validate sources",status:"completed",conclusion:"success"}]};
   const payload=jobs=>({total_count:jobs.length,jobs});
-  const run=(fixture,apiFail=false,attempt="2")=>{
+  const run=(fixture,apiFail=false,attempt="2",runId="42")=>{
     writeFileSync(output,"");
+    writeFileSync(apiCalled,"");
     const result=spawnSync("bash",["-c",
-      'gh() { [[ "$1" == api && "$2" == "repos/test/repo/actions/runs/42/attempts/2/jobs?per_page=100" ]] || return 2; [[ "$API_FAIL" != true ]] || return 1; printf "%s" "$FIXTURE"; }\n'+gate
+      'gh() { printf "called" >> "$API_CALLED"; [[ "$1" == api && "$2" == "repos/test/repo/actions/runs/42/attempts/2/jobs?per_page=100" ]] || return 2; [[ "$API_FAIL" != true ]] || return 1; printf "%s" "$FIXTURE"; }\n'+gate
     ],{encoding:"utf8",env:{...process.env,GITHUB_REPOSITORY:"test/repo",GITHUB_OUTPUT:output,
-      UPSTREAM_RUN_ID:"42",UPSTREAM_RUN_ATTEMPT:attempt,FIXTURE:JSON.stringify(fixture),API_FAIL:String(apiFail)}});
+      UPSTREAM_RUN_ID:runId,UPSTREAM_RUN_ATTEMPT:attempt,FIXTURE:JSON.stringify(fixture),API_FAIL:String(apiFail),API_CALLED:apiCalled}});
     assert.ifError(result.error);
-    return {status:result.status,output:readFileSync(output,"utf8")};
+    return {status:result.status,output:readFileSync(output,"utf8"),apiCalled:readFileSync(apiCalled,"utf8")};
   };
-  assert.deepEqual(run(payload([collect])),{status:0,output:"eligible=true\n"});
-  assert.deepEqual(run(payload([{...collect,conclusion:"skipped",steps:[]}])),{status:0,output:"eligible=false\n"});
+  assert.deepEqual(run(payload([collect])),{status:0,output:"eligible=true\n",apiCalled:"called"});
+  assert.deepEqual(run(payload([{...collect,conclusion:"skipped",steps:[]}])),{status:0,output:"eligible=false\n",apiCalled:"called"});
   for(const fixture of [payload([]),payload([collect,collect]),payload([{...collect,run_id:43}]),
     payload([{...collect,status:"in_progress"}]),payload([{...collect,conclusion:"failure"}]),
     payload([{...collect,steps:[]}]),payload([{...collect,steps:[{...collect.steps[0],conclusion:"skipped"}]}]),
@@ -52,9 +66,17 @@ try {
     assert.notEqual(result.status,0);
     assert.equal(result.output,"");
   }
-  for(const result of [run(payload([collect]),true),run(payload([collect]),false,"0")]){
-    assert.notEqual(result.status,0);
-    assert.equal(result.output,"");
+  const apiFailure=run(payload([collect]),true);
+  assert.notEqual(apiFailure.status,0);
+  assert.equal(apiFailure.output,"");
+  assert.equal(apiFailure.apiCalled,"called");
+  // Assert rejection happens before ANY API request, not merely in the mock.
+  for(const invalid of ["0","-1","abc","","42/43"]){
+    for(const result of [run(payload([collect]),false,invalid),run(payload([collect]),false,"2",invalid)]){
+      assert.notEqual(result.status,0);
+      assert.equal(result.output,"");
+      assert.equal(result.apiCalled,"","invalid upstream identifier must be rejected before gh");
+    }
   }
 } finally {rmSync(dir,{recursive:true,force:true});}
 

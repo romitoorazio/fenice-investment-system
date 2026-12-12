@@ -62,6 +62,9 @@ jobs:
     if: >-
       github.event_name == 'workflow_run' &&
       github.event.workflow_run.name == 'Fenice Foundation' &&
+      github.event.workflow_run.workflow_id == 312466084 &&
+      github.event.workflow.id == 312466084 &&
+      github.event.workflow.path == '.github/workflows/autonomy.yml' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository
