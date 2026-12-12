@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import {currentQuote,admissibleQuote,templateTitle,recentNvdUrl,recentNvdRecords,safeStatus,quoteFreshness,nvdResponseComplete} from "./foundation-source-admission.mjs";
+import {readFileSync} from "node:fs";
+import {validateResearchFund,currentQuote,admissibleQuote,templateTitle,recentNvdUrl,recentNvdRecords,safeStatus,quoteFreshness,nvdResponseComplete} from "./foundation-source-admission.mjs";
 function verify(){
  const now=Date.parse("2026-12-07T18:35:00Z");
  const cv=(id,published,vulnStatus="Analyzed")=>({cve:{id,published,vulnStatus}});
@@ -41,3 +42,15 @@ function verify(){
 }
 verify().forEach((value,i)=>assert.equal(value,true,"Foundation source-admission case "+(i+1)));
 console.log("Foundation source admission regressions passed");
+
+const universe=JSON.parse(readFileSync(new URL('../data/global-universe.json',import.meta.url),'utf8'));
+const asOf=Date.parse('2026-12-12T13:00:00Z');
+for(const [symbol,sector] of Object.entries({GLD:'gold',SLV:'silver',CPER:'copper',URA:'uranium'})){
+  assert.equal(universe.instruments.filter(f=>f.symbol===symbol&&f.sector===sector).length,1);
+  const meta={symbol,currency:'USD',exchangeName:'PCX',regularMarketTime:asOf/1000-16*3600,regularMarketPrice:50};
+  validateResearchFund(symbol,meta,asOf);
+  for(const patch of [{symbol:'OTHER'},{exchangeName:'NMS'},{currency:'EUR'},{regularMarketPrice:null},
+    {regularMarketTime:asOf/1000+1},{regularMarketTime:asOf/1000-36*3600-1},{regularMarketTime:undefined}])
+    assert.throws(()=>validateResearchFund(symbol,{...meta,...patch},asOf),/RESEARCH_FUND_QUOTE_UNVERIFIED/);
+}
+console.log('Research fund identity, venue, currency and timestamp checks passed');

@@ -57,6 +57,8 @@ export type WorldRadarResearchView = {
     persistedForecastEvaluation:{issued:number;scored:number;pending:number;brier:number|null;
       researchOnly:true;netReturnCertified:false;executionEligible:false;liveTradingAllowed:false}}>;
     netReturnPct:null;portfolioDrawdownPct:null;strategyPromotionAllowed:false};
+  screening:{coverage:"STALE"|"INSUFFICIENT"|"PARTIAL"|"COMPLETE";
+    status:"INSUFFICIENT_DATA"|"WATCH"|"NO_SETUP_IN_SCREENED_EQUITIES";excluded:number;summary:string};
   momentumCount:number;
   trendCount:number;
   forwardObservations:number;

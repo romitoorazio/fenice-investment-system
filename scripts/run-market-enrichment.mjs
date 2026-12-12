@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {admissibleQuote,quoteFreshness} from './foundation-source-admission.mjs';
+import {admissibleQuote,quoteFreshness,validateResearchFund} from './foundation-source-admission.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const snapshotPath = path.join(root, 'data', 'latest-snapshot.json');
@@ -99,6 +99,7 @@ async function fetchYahooReading(instrument) {
   const result = data?.chart?.result?.[0];
   if (!result) throw new Error(data?.chart?.error?.description || 'Risposta prezzi vuota');
   const meta = result.meta || {};
+  validateResearchFund(symbol,meta);
   const closes = result.indicators?.quote?.[0]?.close || [];
   const finiteCloses = closes.filter(value => Number.isFinite(value));
   const price = Number(meta.regularMarketPrice ?? finiteCloses.at(-1));

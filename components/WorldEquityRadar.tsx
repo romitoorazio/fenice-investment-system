@@ -9,7 +9,7 @@ export default function WorldEquityRadar({evidence}:{evidence:WorldTacticalEvide
         <p className="mt-2 text-sm text-slate-300">2–10 sedute e 2–8 settimane · Indicatori da sedute completate.</p></div>
       <Link href="/opportunita-mondo" className="text-xs font-bold text-emerald-200 underline">Tutti i titoli e le prove →</Link>
     </div>
-    <p className="text-xs text-slate-400">{source}. Aggiornamento: {radar?.terminalAsOf??'non verificato'}.</p>
+    <p className="text-xs text-slate-400">{source}. Aggiornamento: {radar?.terminalAsOf??'non verificato'}. {radar?.screening.summary}</p>
     {radar&&!radar.stale?<>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-sm">
         <p><strong className="text-white">{radar.researchEligible}</strong> azioni esaminabili</p>

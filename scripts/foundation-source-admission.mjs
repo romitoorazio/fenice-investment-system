@@ -13,6 +13,17 @@ export function admissibleQuote(price,change,observedAt,now=Date.now()){
   return Number.isFinite(price)&&price>0&&Number.isFinite(change)&&currentQuote(observedAt,now);
 }
 
+// These are listed USD funds. Never relabel a historical bar or a different
+// instrument as the latest fund quote, or the fund as a spot metal price.
+export function validateResearchFund(symbol,meta,now=Date.now()){
+  if(!['GLD','SLV','CPER','URA'].includes(symbol))return;
+  const time=meta?.regularMarketTime;
+  if(meta?.symbol!==symbol||meta.exchangeName!=='PCX'||meta.currency!=='USD'||
+    !Number.isFinite(meta.regularMarketPrice)||meta.regularMarketPrice<=0||
+    !Number.isSafeInteger(time)||time<=0||time>now/1000||now-time*1000>36*HOUR)
+    throw Error('RESEARCH_FUND_QUOTE_UNVERIFIED');
+}
+
 // Count each candidate symbol once; only complete, current quotes are fresh.
 export function quoteFreshness(markets,now=Date.now()){
   const bySymbol=new Map();

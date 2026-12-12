@@ -138,3 +138,33 @@ assert(strengthView.relativeStrengthResearch.some(r=>r.symbol==="PEER0"&&r.relat
 assert.equal(later.relativeStrengthResearch.length,0);
 assert(page.includes("Forza relativa e accelerazione"));
 assert(page.includes("horizons[h].byRelativeStrength"));
+
+// More opportunities than regional display slots, plus one unusable equity.
+const crowded=structuredClone(strengthTerminal);
+crowded.assets=Array.from({length:15},(_,i)=>{
+ const a=structuredClone(strengthBase);
+ a.symbol="SCREEN"+i;a.price=120;a.riskScore=40;
+ a.technical.indicators={rsi14:55,sma20:110,sma50:100};
+ a.technical.scores={trend:85,dataCompleteness:95};
+ a.technical.returns={oneMonthPercent:6,threeMonthPercent:9};
+ return a;
+});
+crowded.assets.push({...crowded.assets[0],symbol:"MISSING",technical:null});
+const active=run(crowded);
+assert.equal(active.screening.coverage,"PARTIAL");
+assert.equal(active.screening.excluded,1);
+assert.equal(active.screening.status,"WATCH");
+assert.equal(active.momentumCount,15);
+assert.equal(active.trendCount,15);
+assert.ok(active.watchlist.length<active.momentumCount);
+assert.equal(later.screening.status,"INSUFFICIENT_DATA");
+assert.equal(later.screening.coverage,"STALE");
+const empty=run({...crowded,assets:crowded.assets.slice(-1)});
+assert.equal(empty.screening.coverage,"INSUFFICIENT");
+assert.equal(empty.screening.status,"INSUFFICIENT_DATA");
+const quiet=run({...crowded,assets:[{...crowded.assets[0],riskScore:90}]});
+assert.equal(quiet.screening.status,"NO_SETUP_IN_SCREENED_EQUITIES");
+assert.equal(quiet.screening.coverage,"COMPLETE");
+const priority=r=>r.shortAttentionCode==="MOMENTUM_WATCH"?2:r.mediumAttentionCode==="TREND_WATCH"?1:0;
+assert.deepEqual(result.watchlist.map(priority),result.watchlist.map(priority).sort((a,b)=>b-a));
+console.log("PASS full-screen counts, partial, missing, stale and no-setup distinctions");
