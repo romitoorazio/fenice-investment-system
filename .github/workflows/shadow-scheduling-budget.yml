@@ -35,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 2
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -47,4 +47,6 @@ jobs:
       - name: Preserve matched SPY benchmark regression
         run: node scripts/test-forward-shadow-benchmark.mjs
       - name: Verify the actual V7 data before and after protected merge
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
         run: node scripts/test-v7-horizon-protected-publication.mjs --check-publication

@@ -182,18 +182,31 @@ function handoff(stage){
   assert.deepEqual(parse(readFileSync(file)),manifest);
   console.log('V7 validated against the base, prior observations and staged bytes',files.length);
 }
+function publicationBase(env){
+  if(env.GITHUB_EVENT_NAME!=='push')return 'HEAD^'; // first parent of GitHub's PR test merge
+  assert.match(env.PUSH_BEFORE,/^[0-9a-f]{40}$/);
+  assert.notEqual(env.PUSH_BEFORE,'0'.repeat(40));
+  return env.PUSH_BEFORE;
+}
 if(process.argv[2]==='--check-publication'){
-  // For a PR checkout, HEAD^ is the base of GitHub's test merge. On main
-  // it is the previous protected commit. A data-only push never calls collect.
-  const changed=git('diff','--name-only','--no-renames','HEAD^','HEAD','--',...paths).toString().trim();
+  const base=publicationBase(process.env);
+  if(process.env.GITHUB_EVENT_NAME==='push'){
+    assert.equal(git('rev-parse','HEAD').toString().trim(),process.env.GITHUB_SHA);
+    git('merge-base','--is-ancestor',base,'HEAD');
+  }
+  const changed=git('diff','--name-only','--no-renames',base,'HEAD','--',...paths).toString().trim();
   if(changed){
     const read=ref=>paths.map(path=>JSON.parse(git('show',ref+':'+path)));
-    checkSet(read('HEAD'),read('HEAD^'),JSON.parse(git('show','HEAD:data/investment-committee.json')));
+    checkSet(read('HEAD'),read(base),JSON.parse(git('show','HEAD:data/investment-committee.json')));
     console.log('Verified V7 research data on',git('rev-parse','HEAD').toString().trim());
   }
 }else if(process.argv[2]==='--stage'||process.argv[2]==='--verify-index'){
   handoff(process.argv[2]==='--stage');
 }else{
+  assert.equal(publicationBase({GITHUB_EVENT_NAME:'pull_request'}),'HEAD^');
+  assert.equal(publicationBase({GITHUB_EVENT_NAME:'push',PUSH_BEFORE:'b'.repeat(40)}),'b'.repeat(40));
+  for (const before of [undefined,'0'.repeat(40),'HEAD^'])
+    assert.throws(()=>publicationBase({GITHUB_EVENT_NAME:'push',PUSH_BEFORE:before}));
   const snap=(generatedAt,marketRegime,price)=>({generatedAt,marketRegime,
     allDecisions:['SPY','QQQ'].map(symbol=>({symbol,currentPrice:price}))});
   const first=[snap('2026-12-10T18:00:00Z','ATTENDERE',100),snap('2026-12-11T18:00:00Z','ATTENDERE',101)];
