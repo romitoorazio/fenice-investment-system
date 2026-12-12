@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {buildRegimeAccuracyLedger} from '../lib/intelligence/regime-accuracy.mjs';
 import {classifyWorkflowText} from './audit-github-main-writers.mjs';
 const workflow=readFileSync(new URL('../.github/workflows/v7-horizon-split.yml',import.meta.url),'utf8');
 assert.equal(classifyWorkflowText(workflow).directMainPush.length,0);
@@ -59,6 +60,24 @@ const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const off=(record,keys)=>{for(const key of keys)assert.equal(record?.[key],false,key);};
 const noExecution=['executionEligible','paperCertificationEligible','brokerSubmissionAllowed','liveTradingAllowed'];
 const noWrites=['queueWritesAllowed','paperCertificationEvidenceMutationAllowed','brokerSubmissionAllowed','liveTradingAllowed'];
+// Regime history is derived: a later valid snapshot on the same UTC day
+// legitimately revises that day and any checkpoint referring to it.
+function committeeHistory(){
+  return git('ls-files','-z','--','data/committee-history/*.json').toString().split('\0').filter(Boolean)
+    .sort().map(path=>JSON.parse(readFileSync(path)))
+    .filter(row=>row?.generatedAt&&Array.isArray(row.allDecisions));
+}
+function checkRegime(ledger,base,history){
+  const derived=buildRegimeAccuracyLedger(history);
+  assert.deepEqual(ledger.records,derived.records);
+  assert.equal(ledger.recordCount,derived.recordCount);
+  assert.deepEqual(ledger.methodology,derived.methodology);
+  assert.equal(base.recordCount,base.records.length);
+  const versions=new Map(ledger.records.map(row=>[row.observationDate,Date.parse(row.createdAt)]));
+  for(const old of base.records)
+    assert.ok(versions.get(old.observationDate)>=Date.parse(old.createdAt),'lost or regressed regime day');
+}
+// Forward observations keep immutable identities and measured checkpoints.
 function checkHistory(ledger,base){
   assert.ok(Array.isArray(ledger.records)&&Array.isArray(base.records));
   assert.equal(ledger.recordCount,ledger.records.length);
@@ -83,7 +102,7 @@ function checkSet(files,baseline,committee){
   for(const item of [regime,days])off(item.isolation,[...noExecution,'modifiesV6DecisionLedger']);
   assert.equal(regime.methodology.feedsV6CalibrationPolicy,false);
   assert.equal(regime.current.validRegimeDays,days.recordCount);
-  checkHistory(days,baseline[1]);
+  checkRegime(days,baseline[1],committeeHistory());
   checkHistory(ledger,baseline[4]);
   for(const item of [split,report,gate]){
     assert.equal(item.safety.diagnosticOnly,true);
@@ -175,6 +194,16 @@ if(process.argv[2]==='--check-publication'){
 }else if(process.argv[2]==='--stage'||process.argv[2]==='--verify-index'){
   handoff(process.argv[2]==='--stage');
 }else{
+  const snap=(generatedAt,marketRegime,price)=>({generatedAt,marketRegime,
+    allDecisions:['SPY','QQQ'].map(symbol=>({symbol,currentPrice:price}))});
+  const first=[snap('2026-12-10T18:00:00Z','ATTENDERE',100),snap('2026-12-11T18:00:00Z','ATTENDERE',101)];
+  const revised=[...first,snap('2026-12-11T19:00:00Z','VALUTARE',103)];
+  const old=buildRegimeAccuracyLedger(first),updated=buildRegimeAccuracyLedger(revised);
+  assert.notDeepEqual(updated.records[0].checkpoints,old.records[0].checkpoints);
+  checkRegime(updated,old,revised);
+  assert.throws(()=>checkRegime(old,updated,first),/regressed/);
+  assert.throws(()=>checkRegime(old,old,revised));
+  assert.throws(()=>checkRegime(buildRegimeAccuracyLedger(first.slice(1)),old,first.slice(1)),/lost/);
   const prior={id:'a',researchOnly:true,executionEligible:false,paperCertificationEligible:false,
     brokerSubmissionAllowed:false,liveTradingAllowed:false,referencePrice:5,checkpoints:{'7d':{measuredAt:'one'}}};
   const base={recordCount:1,records:[prior]};
