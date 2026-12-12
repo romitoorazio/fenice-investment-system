@@ -55,21 +55,72 @@ on:
 permissions:
   contents: read
 
-# The shared fenice-data-writer group can silently replace a pending
-# Terminal refresh when unrelated data bots run in quick succession, even
-# with cancel-in-progress: false. Isolate the Terminal queue; the
-# exact-main guard prevents stale research replay onto a newer ledger.
-concurrency:
-  group: fenice-world-terminal-writer
-  cancel-in-progress: false
-
 jobs:
+  foundation_execution:
+    # A skipped upstream job can still yield a successful workflow conclusion.
+    # Check the exact attempt before allocating the Terminal writer or minting tokens.
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.name == 'Fenice Foundation' &&
+      github.event.workflow_run.workflow_id == 312466084 &&
+      github.event.workflow.id == 312466084 &&
+      github.event.workflow.path == '.github/workflows/autonomy.yml' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      eligible: ${{ steps.verify.outputs.eligible }}
+    steps:
+      - name: Verify completed Foundation collection
+        id: verify
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_RUN_ID: ${{ github.event.workflow_run.id }}
+          UPSTREAM_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          [[ "$UPSTREAM_RUN_ID" =~ ^[1-9][0-9]*$ && "$UPSTREAM_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          jobs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$UPSTREAM_RUN_ID/attempts/$UPSTREAM_RUN_ATTEMPT/jobs?per_page=100")"
+          collect="$(jq -ce --argjson run "$UPSTREAM_RUN_ID" '
+            select(.total_count == 1 and (.jobs | type == "array" and length == 1))
+            | .jobs[0]
+            | select(.name == "collect" and .run_id == $run and .status == "completed")
+          ' <<< "$jobs")"
+          if jq -e '.conclusion == "skipped"' <<< "$collect" >/dev/null; then
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+            echo "FOUNDATION_COLLECTION_SKIPPED: no Terminal refresh"
+            exit 0
+          fi
+          jq -e '
+            .conclusion == "success" and
+            ([.steps[] | select(.name == "Collect and validate sources")] |
+              length == 1 and .[0].status == "completed" and .[0].conclusion == "success")
+          ' <<< "$collect" >/dev/null
+          echo "eligible=true" >> "$GITHUB_OUTPUT"
+
   terminal:
+    needs: foundation_execution
+    # Keep manual/push refreshes, but require verified execution on workflow_run.
+    if: >-
+      always() && !cancelled() &&
+      ((github.event_name != 'workflow_run' && needs.foundation_execution.result == 'skipped') ||
+       (github.event_name == 'workflow_run' && needs.foundation_execution.result == 'success' &&
+        needs.foundation_execution.outputs.eligible == 'true'))
+    # Only an eligible writer enters this queue; skipped upstream events cannot
+    # displace a pending real refresh. The exact-main guard still applies.
+    concurrency:
+      group: fenice-world-terminal-writer
+      cancel-in-progress: false
     permissions:
       contents: write
       actions: read
       pull-requests: write
-    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
 

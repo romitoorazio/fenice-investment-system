@@ -455,7 +455,10 @@ for(const mode of ['push-failed','readback-mismatch','readback-missing','success
 console.log('Foundation publication shell: stale refs, validation, branch collision, lookup failure and readback fail closed PASS');
 const pilotGuard=handoffShell.indexOf('if [[ "${GITHUB_EVENT_NAME:-}" == schedule');
 assert.ok(pilotGuard>=0&&pilotGuard<handoffShell.indexOf('verify-and-stage'));
-assert.match(foundationWorkflow,/if: github\.ref == 'refs\/heads\/main'[^\n]+!\(github\.event_name == 'schedule' && vars\.FENICE_FOUNDATION_RESEARCH_R2_ONLY_ENABLED == 'true'\)/);
+const publisherTokenGate=foundationWorkflow.split('- name: Mint scoped Fenice Publisher token')[1].split('id: publisher-token')[0];
+assert.ok(publisherTokenGate.includes("if: github.ref == 'refs/heads/main'"));
+assert.ok(publisherTokenGate.includes("!(github.event_name == 'schedule' && (vars.FENICE_FOUNDATION_RESEARCH_R2_ONLY_ENABLED == 'true' || github.event.schedule == '47 1,4,7,10,13,16,19,22 * * *'))"));
+assert.ok(foundationWorkflow.split('jobs:\n  collect:\n')[1].split('    permissions:')[0].includes("if: github.event_name != 'schedule' || github.event.schedule != '47 1,4,7,10,13,16,19,22 * * *' || (vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true' && vars.FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED == 'true')"));
 assert.match(handoffShell,/FOUNDATION_SHADOW_OUTCOME: \$\{\{ steps\.research_shadow\.outcome \}\}/);
 for(const mode of ['pilot-verified','pilot-no-shadow','pilot-no-consumption','pilot-failed','pilot-skipped']){
   const result=runFoundationPublicationStub(mode);
