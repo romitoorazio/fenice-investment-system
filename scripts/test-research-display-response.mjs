@@ -33,8 +33,8 @@ assert.equal(result.report.mode,'live');assert.deepEqual(result.report.warnings,
 assert.throws(()=>buildSelectedResearchDisplay({bundle:failed,source:'BUNDLED',build:()=>{throw Error('broken baseline')}}),/broken baseline/);
 console.log('PASS actual response construction: shared Terminal/alerts selection, atomic fallback, stable diagnostic, source header and research downgrade');
 
-const oldFund={generatedAt:oldAt,companies:[]},newFund={generatedAt:newAt,companies:[{symbol:'TEST',financials:{},scores:{}}]};
+const oldFund={generatedAt:oldAt,companies:[]},newFund={generatedAt:newAt,companies:[{ticker:'TEST',financials:{},scores:{}}]};
 const d='a'.repeat(64),f={source:'R2_RESEARCH',digest:d,data:{'fundamental-research.json':newFund}},t={...good,foundationDigest:d};
-assert.equal(selectDcfDisplayPair(f,t,oldFund,oldTerminal).source,'R2_RESEARCH');
+assert.deepEqual(selectDcfDisplayPair(f,t,oldFund,oldTerminal),{fundamental:newFund,terminal:freshTerminal,source:'R2_RESEARCH'});
 for(const bad of [{...t,foundationDigest:'b'.repeat(64)},{...t,foundationDigest:undefined},{...t,source:'BUNDLED'}])assert.deepEqual(selectDcfDisplayPair(f,bad,oldFund,oldTerminal),{fundamental:oldFund,terminal:oldTerminal,source:'BUNDLED'});
 console.log('PASS DCF exact upstream binding and atomic fallback');

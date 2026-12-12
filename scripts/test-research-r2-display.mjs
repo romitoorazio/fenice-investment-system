@@ -51,7 +51,9 @@ async function terminalFixture(terminalProof=proof,committeeProof=proof,event='w
   for(const entry of b.manifest.entries)f.map.set(entry.key,files[entry.name]);
   return readResearchDisplayBundle('terminal',{env,nowMs,transport:f.send});
 }
-assert.equal((await terminalFixture()).source,'R2_RESEARCH');
+const verifiedTerminal=await terminalFixture();
+assert.equal(verifiedTerminal.source,'R2_RESEARCH');
+assert.equal(verifiedTerminal.foundationDigest,foundation.b.digest);
 for(const wrong of [{...proof,digest:'c'.repeat(64)},{...proof,schema:2},{...proof,entries:[]},{...proof,generatedAt:terminalAt}]){
   assert.equal((await terminalFixture(wrong,wrong)).reason,'CONSUMPTION_UNVERIFIED');
 }
