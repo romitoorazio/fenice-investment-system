@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {buildRegimeAccuracyLedger} from '../lib/intelligence/regime-accuracy.mjs';
+import {regimeReport} from './run-regime-accuracy.mjs';
+import {shadowReport} from './run-horizon-shadow-evaluation.mjs';
+import {buildV7HorizonSplit} from '../lib/intelligence/horizon-split.mjs';
+import {updateForwardShadowLedger} from '../lib/intelligence/horizon-shadow-evaluator.mjs';
+import {buildShadowPromotionGate} from '../lib/intelligence/shadow-promotion-gate.mjs';
 import {classifyWorkflowText} from './audit-github-main-writers.mjs';
 const workflow=readFileSync(new URL('../.github/workflows/v7-horizon-split.yml',import.meta.url),'utf8');
 assert.equal(classifyWorkflowText(workflow).directMainPush.length,0);
@@ -97,12 +102,36 @@ function checkHistory(ledger,base){
     for(const [key,value] of Object.entries(prior.checkpoints))assert.deepEqual(row.checkpoints[key],value);
   }
 }
+// Compare the complete serialized outputs, including new observations, all
+// checkpoints, statistics, scorecards and benchmark pairs. No network calls.
+function replay(files,baseline,committee,decisionOutcomes,history){
+  const [regime,days,split,report,ledger,gate]=files;
+  let previous=0;
+  for(const item of [days,regime,split,ledger,report,gate]){
+    const ms=Date.parse(item.generatedAt);
+    assert.ok(ms>=previous&&ms<=Date.now()&&new Date(ms).toISOString()===item.generatedAt,'invalid generation order');
+    previous=ms;
+  }
+  for(const [i,item] of files.entries())assert.ok(Date.parse(item.generatedAt)>=Date.parse(baseline[i].generatedAt),'generation regressed');
+  const equal=(actual,expected)=>assert.deepEqual(actual,JSON.parse(JSON.stringify(expected)));
+  const derived=buildRegimeAccuracyLedger(history);
+  equal(days,{...derived,generatedAt:days.generatedAt});
+  equal(regime,regimeReport(derived,new Date(regime.generatedAt)));
+  equal(split,{...buildV7HorizonSplit({committee,decisionOutcomes,regimeAccuracy:regime}),generatedAt:split.generatedAt});
+  const now=new Date(ledger.generatedAt);
+  const forward=updateForwardShadowLedger(baseline[4],{horizonReport:split,committee},{now});
+  equal(ledger,forward);
+  equal(report,shadowReport(forward,now));
+  equal(gate,buildShadowPromotionGate(report,{now:new Date(gate.generatedAt)}));
+}
 function checkSet(files,baseline,committee){
   const [regime,days,split,report,ledger,gate]=files;
   for(const item of [regime,days])off(item.isolation,[...noExecution,'modifiesV6DecisionLedger']);
   assert.equal(regime.methodology.feedsV6CalibrationPolicy,false);
   assert.equal(regime.current.validRegimeDays,days.recordCount);
-  checkRegime(days,baseline[1],committeeHistory());
+  const history=committeeHistory();
+  replay(files,baseline,committee,JSON.parse(readFileSync('data/v7-decision-outcomes.json')),history);
+  checkRegime(days,baseline[1],history);
   checkHistory(ledger,baseline[4]);
   for(const item of [split,report,gate]){
     assert.equal(item.safety.diagnosticOnly,true);
@@ -182,6 +211,11 @@ function handoff(stage){
   assert.deepEqual(parse(readFileSync(file)),manifest);
   console.log('V7 validated against the base, prior observations and staged bytes',files.length);
 }
+function isPublication(changed){
+  if(!changed.some(path=>paths.includes(path)))return false;
+  assert.ok(changed.every(path=>paths.includes(path)),'unexpected file in V7 publication');
+  return true;
+}
 function publicationBase(env){
   if(env.GITHUB_EVENT_NAME!=='push')return 'HEAD^'; // first parent of GitHub's PR test merge
   assert.match(env.PUSH_BEFORE,/^[0-9a-f]{40}$/);
@@ -194,8 +228,9 @@ if(process.argv[2]==='--check-publication'){
     assert.equal(git('rev-parse','HEAD').toString().trim(),process.env.GITHUB_SHA);
     git('merge-base','--is-ancestor',base,'HEAD');
   }
-  const changed=git('diff','--name-only','--no-renames',base,'HEAD','--',...paths).toString().trim();
-  if(changed){
+  const changed=git('diff','--name-only','--no-renames','-z',base,'HEAD').toString().split('\0').filter(Boolean);
+  if(isPublication(changed)){
+    for(const path of paths)assert.match(git('ls-tree','HEAD','--',path).toString(),/^100644 blob /);
     const read=ref=>paths.map(path=>JSON.parse(git('show',ref+':'+path)));
     checkSet(read('HEAD'),read(base),JSON.parse(git('show','HEAD:data/investment-committee.json')));
     console.log('Verified V7 research data on',git('rev-parse','HEAD').toString().trim());
@@ -207,6 +242,10 @@ if(process.argv[2]==='--check-publication'){
   assert.equal(publicationBase({GITHUB_EVENT_NAME:'push',PUSH_BEFORE:'b'.repeat(40)}),'b'.repeat(40));
   for (const before of [undefined,'0'.repeat(40),'HEAD^'])
     assert.throws(()=>publicationBase({GITHUB_EVENT_NAME:'push',PUSH_BEFORE:before}));
+  assert.equal(isPublication(paths),true);
+  assert.equal(isPublication(['scripts/run-horizon-split.mjs']),false);
+  assert.throws(()=>isPublication([paths[0],'data/other.json']));
+  assert.throws(()=>isPublication([paths[0],'scripts/run-horizon-split.mjs']));
   const snap=(generatedAt,marketRegime,price)=>({generatedAt,marketRegime,
     allDecisions:['SPY','QQQ'].map(symbol=>({symbol,currentPrice:price}))});
   const first=[snap('2026-12-10T18:00:00Z','ATTENDERE',100),snap('2026-12-11T18:00:00Z','ATTENDERE',101)];
@@ -217,6 +256,18 @@ if(process.argv[2]==='--check-publication'){
   assert.throws(()=>checkRegime(old,updated,first),/regressed/);
   assert.throws(()=>checkRegime(old,old,revised));
   assert.throws(()=>checkRegime(buildRegimeAccuracyLedger(first.slice(1)),old,first.slice(1)),/lost/);
+  const now=new Date(),at=now.toISOString(),committee={generatedAt:at,allDecisions:[]};
+  const days={...updated,generatedAt:at},regime=regimeReport(days,now);
+  const split={...buildV7HorizonSplit({committee,decisionOutcomes:{},regimeAccuracy:regime}),generatedAt:at};
+  const ledger=updateForwardShadowLedger({records:[]},{horizonReport:split,committee},{now});
+  const report=shadowReport(ledger,now),gate=buildShadowPromotionGate(report,{now});
+  const sample=JSON.parse(JSON.stringify([regime,days,split,report,ledger,gate]));
+  const verify=files=>replay(files,sample,committee,{},revised);
+  verify(sample);
+  for(const change of [f=>f[0].horizons['1session'].sampleSize++,f=>f[4].records.push({id:'fabricated'}),
+    f=>f[3].matured7d.sampleSize++,f=>f[2].candidateCount++,f=>f[5].state='UNSUPPORTED']){
+    const forged=structuredClone(sample);change(forged);assert.throws(()=>verify(forged));
+  }
   const prior={id:'a',researchOnly:true,executionEligible:false,paperCertificationEligible:false,
     brokerSubmissionAllowed:false,liveTradingAllowed:false,referencePrice:5,checkpoints:{'7d':{measuredAt:'one'}}};
   const base={recordCount:1,records:[prior]};
