@@ -41,6 +41,14 @@ assert(r2Job,'R2 must report a distinct job result');
 assert.match(r2Job,/FENICE_R2_PROSPECTIVE_ENABLED: "true"/);
 assert.match(r2Job,/steps\.ci_recovery\.outputs\.should_invoke == 'true'/);
 assert.match(r2Job,/scripts\/check-one-global-hourly-ci-recovery\.mjs/);
+// Only the exact explicitly read-only operator release is excluded; scheduled recovery remains unchanged.
+assert.match(r2Job,/id: release_scope/);
+assert.ok(r2Job.includes("github.event.workflow_run.name == 'Fenice Production Deploy' && github.event.workflow_run.event == 'push'"));
+assert.ok(r2Job.includes('github.event.workflow_run.head_sha'));
+assert.ok(r2Job.includes('contents/.ops/vercel-deploy-request.json?ref=$RELEASE_SHA'));
+assert.ok(r2Job.includes("steps.release_scope.outputs.research_only != 'true'"));
+assert.ok(r2Job.indexOf('id: release_scope') < r2Job.indexOf('id: ci_recovery'));
+assert.ok(r2Job.includes('RESEARCH_ONLY_RELEASE_NO_PAPER_RECOVERY'));
 assert.match(r2Job,/id-token: write/);
 assert(r2Job.includes("if: github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Fenice World Terminal'"));
 assert(r2Job.includes('actions/runs/$TERMINAL_RUN_ID/jobs?filter=latest'));

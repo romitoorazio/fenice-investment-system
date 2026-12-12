@@ -426,9 +426,25 @@ jobs:
             ($steps | index("Confirm scheduled Foundation Terminal publication for PAPER") != null)' <<< "$jobs_json")"
           [[ "$verified" == true || "$verified" == false ]]
           echo "verified=$verified" >> "$GITHUB_OUTPUT"
+      - name: Exclude explicitly research-only operator releases from PAPER recovery
+        id: release_scope
+        if: github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Fenice Production Deploy' && github.event.workflow_run.event == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          request="$(gh api "/repos/$GITHUB_REPOSITORY/contents/.ops/vercel-deploy-request.json?ref=$RELEASE_SHA" --jq .content | base64 --decode)"
+          jq -e 'type == "object" and ((has("researchReadOnlyRelease") | not) or (.researchReadOnlyRelease | type == "boolean"))' <<< "$request" >/dev/null
+          research_only="$(jq -r '.researchReadOnlyRelease // false' <<< "$request")"
+          echo "research_only=$research_only" >> "$GITHUB_OUTPUT"
+          if [[ "$research_only" == true ]]; then
+            echo "RESEARCH_ONLY_RELEASE_NO_PAPER_RECOVERY"
+          fi
       - name: Bound scheduled independent recovery to existing exchange-local postclose windows
         id: ci_recovery
-        if: github.event_name != 'workflow_dispatch' || inputs.journal_status_read_only != true
+        if: (github.event_name != 'workflow_dispatch' || inputs.journal_status_read_only != true) && steps.release_scope.outputs.research_only != 'true'
         env:
           FENICE_WORKFLOW_EVENT: ${{ github.event_name }}
           FENICE_UPSTREAM_WORKFLOW: ${{ github.event.workflow_run.name }}
