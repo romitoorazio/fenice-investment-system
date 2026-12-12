@@ -7,9 +7,15 @@ import {readResearchDisplayBundle} from "./research-r2-display.mjs";
 import {selectTerminalDisplayPair,buildSelectedResearchDisplay} from "./research-display-response.mjs";
 
 // A single selection and validation policy for the Terminal report and alert list.
-export async function loadTerminalResearchDisplay(){
+type StoredAlerts={version:number;generatedAt:string;alerts:TerminalAlert[]};
+async function loadPair(){
   const bundle=await readResearchDisplayBundle('terminal');
   const pair=selectTerminalDisplayPair(bundle,terminal,alerts);
+  return {bundle,pair};
+}
+type Selection=Awaited<ReturnType<typeof loadPair>>;
+export async function loadTerminalResearchDisplay(selection?:Selection){
+  const {bundle,pair}=selection??await loadPair();
   const build=(fresh:boolean)=>{
     const stored=(fresh?pair.alerts:alerts) as {version:number;generatedAt:string;alerts:TerminalAlert[]};
     return applyFinalCapitalPolicy(buildRuntimeTerminal(
@@ -19,4 +25,16 @@ export async function loadTerminalResearchDisplay(){
     log:()=>console.warn('RESEARCH_R2_TERMINAL_BUILD_FAILED')});
   const stored=(selected.source==='R2_RESEARCH'?pair.alerts:alerts) as {version:number;generatedAt:string;alerts:TerminalAlert[]};
   return {...selected,stored};
+}
+
+// Keep the stored alert path independent of report computation. Empty alerts
+// use the same validated pair and fail-closed report fallback as Terminal.
+export async function loadTerminalAlertsDisplay():Promise<{stored:StoredAlerts;source:'R2_RESEARCH'|'BUNDLED';report:TerminalReport|null}>{
+  const selection=await loadPair();
+  const {pair}=selection;
+  const stored=pair.alerts as StoredAlerts;
+  // Only legacy stored alerts may bypass the report build. A fresh R2 pair
+  // must pass the same report checks as /api/terminal before being exposed.
+  if(pair.source==='BUNDLED'&&stored.alerts.length)return {stored,source:pair.source,report:null};
+  return loadTerminalResearchDisplay(selection);
 }

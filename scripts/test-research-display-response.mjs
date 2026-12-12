@@ -2,14 +2,17 @@ import assert from 'node:assert/strict';
 import {selectTerminalDisplayPair,buildSelectedResearchDisplay,researchDisplayResponse,DISPLAY_FALLBACK_WARNING} from '../lib/ui/research-display-response.mjs';
 const oldAt='2026-12-11T19:00:00.000Z',newAt='2026-12-11T23:45:00.000Z';
 const oldTerminal={generatedAt:oldAt,assets:[],portfolio:[],dataQuality:50};
-const oldAlerts={generatedAt:oldAt,alerts:[]};
+const oldAlerts={version:1,generatedAt:oldAt,alerts:[]};
 const freshTerminal={...oldTerminal,generatedAt:newAt,dataQuality:90};
-const freshAlerts={generatedAt:newAt,alerts:[{id:'one',title:'Alert'}]};
+const freshAlerts={version:2,generatedAt:newAt,alerts:[{id:'one',title:'Alert',detail:'Example',generatedAt:newAt,severity:'informazione',type:'segnale'}]};
 const good={source:'R2_RESEARCH',reason:'VERIFIED',data:{'terminal-intelligence.json':freshTerminal,'terminal-alerts.json':freshAlerts}};
 const failed={source:'BUNDLED',reason:'UNAVAILABLE'};
 assert.deepEqual(selectTerminalDisplayPair(good,oldTerminal,oldAlerts),{terminal:freshTerminal,alerts:freshAlerts,source:'R2_RESEARCH'});
-for(const value of [undefined,{...freshAlerts,generatedAt:'2026-12-10T00:00:00.000Z'},{...freshAlerts,alerts:[{}]}]){
+for(const value of [undefined,{...freshAlerts,generatedAt:'2026-12-10T00:00:00.000Z'},{...freshAlerts,alerts:[{}]},{...freshAlerts,alerts:[{...freshAlerts.alerts[0],severity:'invalid'}]},{...freshAlerts,alerts:[{...freshAlerts.alerts[0],generatedAt:'2026-12-13T00:00:00.000Z'}]}]){
   assert.deepEqual(selectTerminalDisplayPair({...good,data:{...good.data,'terminal-alerts.json':value}},oldTerminal,oldAlerts),{terminal:oldTerminal,alerts:oldAlerts,source:'BUNDLED'});
+}
+for(const value of [undefined,{...freshTerminal,generatedAt:oldAt.replace('11T','10T')},{...freshTerminal,assets:[{technical:{},valuation:null}]},{...freshTerminal,dataQuality:NaN}]){
+  assert.deepEqual(selectTerminalDisplayPair({...good,data:{...good.data,'terminal-intelligence.json':value}},oldTerminal,oldAlerts),{terminal:oldTerminal,alerts:oldAlerts,source:'BUNDLED'});
 }
 const build=fresh=>({mode:'live',warnings:[],alertsCount:fresh?1:0});
 let result=buildSelectedResearchDisplay({bundle:good,source:'R2_RESEARCH',build});

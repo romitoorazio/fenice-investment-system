@@ -1,15 +1,16 @@
 import type {TerminalAlert} from "@/lib/terminal";
-import {loadTerminalResearchDisplay} from "@/lib/ui/terminal-research-display";
+import {loadTerminalAlertsDisplay} from "@/lib/ui/terminal-research-display";
 import {researchDisplayResponse} from "@/lib/ui/research-display-response.mjs";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export async function GET() {
-  const {stored,report,source}=await loadTerminalResearchDisplay();
+  const {stored,report,source}=await loadTerminalAlertsDisplay();
   if (stored.alerts.length) {
     return researchDisplayResponse(stored,source);
   }
+  if(!report) return researchDisplayResponse(stored,source,503);
   const fallback: TerminalAlert[] = [
     {
       id: `runtime-monitor-${report.version}`,
