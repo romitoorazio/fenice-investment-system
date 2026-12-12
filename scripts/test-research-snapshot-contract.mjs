@@ -163,9 +163,23 @@ recoveryJobs={...baselineJobs,jobs:[{...baselineJobs.jobs[0],steps:fullSteps.map
 assert.equal(await diagnosed(terminalOrigin),false);
 assert.equal(safeDenials.pop(),'RESEARCH_AUTH_UPSTREAM_STEP_OUTCOME');
 recoveryJobs=baselineJobs;
-responses.set(122,{...failedPrior,updated_at:'2026-12-01T18:58:01Z'});
+// Observed GitHub event/attempt reporting difference: exactly one second.
+for(const delta of [-1000,1000]){
+  responses.set(122,{...failedPrior,updated_at:new Date(Date.parse(upstream.completedAt)+delta).toISOString()});
+  assert.equal(await diagnosed(terminalOrigin),true);
+  assert.deepEqual(safeDenials,[]);
+}
+for(const delta of [-2000,2000,120000]){
+  responses.set(122,{...failedPrior,updated_at:new Date(Date.parse(upstream.completedAt)+delta).toISOString()});
+  assert.equal(await diagnosed(terminalOrigin),false);
+  assert.equal(safeDenials.pop(),'RESEARCH_AUTH_UPSTREAM_ATTEMPT_CLOCK');
+}
+// Even within the one-second allowance, no completion after downstream start.
+responses.set(125,{...currentRun,path:'.github/workflows/research-terminal-legacy-recovery.yml',run_started_at:upstream.completedAt});
+responses.set(122,{...failedPrior,updated_at:new Date(Date.parse(upstream.completedAt)+1000).toISOString()});
 assert.equal(await diagnosed(terminalOrigin),false);
 assert.equal(safeDenials.pop(),'RESEARCH_AUTH_UPSTREAM_ATTEMPT_CLOCK');
+responses.set(125,{...currentRun,path:'.github/workflows/research-terminal-legacy-recovery.yml'});
 responses.set(122,failedPrior);
 assert.equal(await createResearchRunAuthenticator({...recoveryArgs,fetchImpl:async()=>{throw Error('untrusted-private-response');},onDenied:code=>safeDenials.push(code)})(terminalOrigin),false);
 assert.equal(safeDenials.pop(),'RESEARCH_AUTH_REQUEST_OR_RESPONSE_INVALID');
