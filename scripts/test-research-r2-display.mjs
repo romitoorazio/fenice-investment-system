@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import {buildResearchSnapshot} from '../lib/intelligence/research-snapshot-contract.mjs';
+import {verifyFoundationInput,foundationInputProof,TERMINAL_FOUNDATION_FILES} from '../lib/intelligence/research-foundation-consumer.mjs';
 import {readResearchDisplayBundle,selectResearchDisplayFile,createResearchDisplayTransport} from '../lib/ui/research-r2-display.mjs';
 import {readLatestPublicMissionSnapshot} from '../lib/ui/public-mission-snapshot-runtime.mjs';
 const nowMs=Date.parse('2026-12-12T00:00:00.000Z'), generatedAt='2026-12-11T23:45:00.000Z';
 const env={VERCEL_ENV:'production',FENICE_RESEARCH_VIEW_R2_ENABLED:'true'};
-const latest={generatedAt,mode:'live',headline:'Research R2',pulse:{opportunity:50,risk:30},markets:[],providers:[],macro:[],discoveries:[],warnings:[]};
+const latest={generatedAt,dataQuality:87,mode:'live',headline:'Research R2',pulse:{opportunity:50,risk:30},markets:[],providers:[],macro:[],discoveries:[],warnings:[]};
 const fallback={...latest,generatedAt:'2026-12-11T19:00:00.000Z',headline:'Bundled'};
 const origin={producer:'foundation',commit:'a'.repeat(40),runId:123,runAttempt:1,event:'schedule',generatedAt};
 function fixture(stamp=generatedAt){
@@ -29,13 +30,40 @@ assert.equal((await readResearchDisplayBundle('foundation',{env,nowMs,transport:
 assert.equal((await readResearchDisplayBundle('foundation',{env,nowMs,transport:async()=>{throw Error('private data');}})).reason,'UNAVAILABLE');
 assert.throws(()=>createResearchDisplayTransport(env),/CONFIG_REQUIRED/);
 const cfg={...env,R2_RESEARCH_VIEW_ENDPOINT:'https://'+('a'.repeat(32))+'.r2.cloudflarestorage.com',R2_RESEARCH_VIEW_BUCKET_NAME:'fenice-research',R2_RESEARCH_VIEW_ACCESS_KEY_ID:'view',R2_RESEARCH_VIEW_SECRET_ACCESS_KEY:'view-secret'};
-assert.throws(()=>createResearchDisplayTransport({...cfg,R2_ACCESS_KEY_ID:'view'}),/NOT_ISOLATED/);
+for(const prefix of ['R2','R2_BACKUP','R2_RESEARCH','R2_FREE_RADAR']){
+  assert.throws(()=>createResearchDisplayTransport({...cfg,[prefix+'_ACCESS_KEY_ID']:'view'}),/NOT_ISOLATED/);
+  assert.throws(()=>createResearchDisplayTransport({...cfg,[prefix+'_SECRET_ACCESS_KEY']:'view-secret'}),/NOT_ISOLATED/);
+}
+assert.equal((await readResearchDisplayBundle('foundation',{env,nowMs})).reason,'CONFIG_REQUIRED');
+assert.equal((await readResearchDisplayBundle('foundation',{env:{...cfg,R2_ACCESS_KEY_ID:'view'},nowMs})).reason,'CONFIG_NOT_ISOLATED');
+const upstream={runId:123,runAttempt:1,commit:origin.commit,event:'schedule',completedAt:'2026-12-11T23:47:00.000Z'};
+const terminalAt='2026-12-11T23:50:00.000Z';
+const foundation=fixture();
+const foundationFiles=Object.fromEntries(foundation.b.manifest.entries.map(e=>[e.name,foundation.map.get(e.key)]));
+const proof=foundationInputProof(verifyFoundationInput({...foundation.b,files:foundationFiles},foundation.b.digest,{upstream,now:Date.parse(terminalAt)}),TERMINAL_FOUNDATION_FILES);
+async function terminalFixture(terminalProof=proof,committeeProof=proof,event='workflow_run'){
+  const f=fixture();
+  const names=['terminal-intelligence.json','terminal-alerts.json','terminal-state.json','investment-committee.json','calibration-analysis.json'];
+  const files=Object.fromEntries(names.map(name=>[name,JSON.stringify({generatedAt:terminalAt,...(name===names[0]?{foundationInput:terminalProof}:name===names[3]?{foundationInput:committeeProof}:{})})]));
+  const b=buildResearchSnapshot({origin:{producer:'terminal',commit:'b'.repeat(40),runId:124,runAttempt:1,event,generatedAt:terminalAt,...(event==='workflow_run'?{upstream}:{})},files});
+  f.map.set(b.key,b.body);
+  f.map.set('research-snapshots/v1/shadow/terminal/latest.json',JSON.stringify({schema:1,digest:b.digest})+'\n');
+  for(const entry of b.manifest.entries)f.map.set(entry.key,files[entry.name]);
+  return readResearchDisplayBundle('terminal',{env,nowMs,transport:f.send});
+}
+assert.equal((await terminalFixture()).source,'R2_RESEARCH');
+for(const wrong of [{...proof,digest:'c'.repeat(64)},{...proof,schema:2},{...proof,entries:[]},{...proof,generatedAt:terminalAt}]){
+  assert.equal((await terminalFixture(wrong,wrong)).reason,'CONSUMPTION_UNVERIFIED');
+}
+assert.equal((await terminalFixture(proof,{...proof,entries:[]})).reason,'CONSUMPTION_UNVERIFIED');
+assert.equal((await terminalFixture(proof,proof,'schedule')).reason,'ORIGIN_INVALID');
 const send=createResearchDisplayTransport(cfg);
 await assert.rejects(send({method:'PUT',key:'research-snapshots/v1/shadow/foundation/latest.json'}),/READ_ONLY_METHOD_REQUIRED/);
 await assert.rejects(send({method:'GET',key:'economic-lab/v1/ledger.json'}),/KEY_INVALID/);
 await assert.rejects(send({method:'GET',key:'free-intelligence/v1/'+'a'.repeat(64)+'.json'}),/KEY_INVALID/);
 const read=await readLatestPublicMissionSnapshot({fallback,env,nowMs,researchReader:async()=>good,fetcher:()=>{throw Error('GitHub must not be used');}});
 assert.equal(read.source,'R2_RESEARCH');
-const bad=await readLatestPublicMissionSnapshot({fallback,env,nowMs,researchReader:async()=>({source:'BUNDLED'}),fetcher:()=>{throw Error('GitHub must not be used');}});
-assert.equal(bad.source,'BUNDLED');
+let githubCalled=false;
+const bad=await readLatestPublicMissionSnapshot({fallback,env,nowMs,researchReader:async()=>({source:'BUNDLED'}),fetcher:()=>{githubCalled=true;throw Error('GitHub must not be used');}});
+assert.equal(bad.source,'BUNDLED');assert.equal(githubCalled,false);
 console.log('PASS research display verified immutable readback, freshness, explicit fallback, read-only isolated credentials and no PAPER authority');

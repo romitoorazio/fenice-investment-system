@@ -110,9 +110,9 @@ export async function GET() {
   let source=selected.source;
   let report;
   try { report=buildLiveReport(selected.value); }
-  catch { source='BUNDLED'; report=buildLiveReport(); }
+  catch { console.warn('RESEARCH_R2_FUNDAMENTAL_BUILD_FAILED'); source='BUNDLED'; report=buildLiveReport(); }
   if(source==='BUNDLED'&&bundle.reason!=='DISABLED'){
-    report.warnings=[...new Set([...report.warnings,"Snapshot incorporato: aggiornamento R2 non verificabile."])];
+    report.warnings=[...new Set([...report.warnings,"Snapshot incorporato: aggiornamento della ricerca non disponibile o non utilizzabile."])];
     if(report.mode==='live')report.mode='partial';
   }
   return Response.json(report, {

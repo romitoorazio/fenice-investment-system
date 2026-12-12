@@ -20,9 +20,9 @@ export async function GET() {
     ((fresh?selectedAlerts.value:alerts) as {alerts:TerminalAlert[]}).alerts.length));
   let report;
   try {report=build(source==='R2_RESEARCH');}
-  catch {source='BUNDLED';report=build(false);}
+  catch {console.warn('RESEARCH_R2_TERMINAL_BUILD_FAILED');source='BUNDLED';report=build(false);}
   if(source==='BUNDLED'&&bundle.reason!=='DISABLED')
-    report.warnings=[...new Set([...(report.warnings??[]),"Snapshot incorporato: aggiornamento R2 non verificabile."])];
+    report.warnings=[...new Set([...(report.warnings??[]),"Snapshot incorporato: aggiornamento della ricerca non disponibile o non utilizzabile."])];
   return Response.json(report, {
     headers: {
       "x-fenice-research-source":source,
