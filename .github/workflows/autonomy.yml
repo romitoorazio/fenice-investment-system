@@ -14,6 +14,9 @@ on:
     # Research snapshots do not need to commit hourly on the Vercel Hobby quota.
     - cron: "17 */3 * * *"
     - cron: "37 5 * * *"
+    # Offset backup: independent research-only publication when primary cron delivery is missed.
+    # Keep the existing primary and daily schedules; never grant legacy/PAPER provenance.
+    - cron: "47 1,4,7,10,13,16,19,22 * * *"
   push:
     branches: [main]
     paths:
@@ -157,7 +160,7 @@ jobs:
       # branch after its reviewed PR is merged and archived evidence is retained.
       # Never delete an unmerged recovery branch or any protected ref.
       - name: Mint scoped Fenice Publisher token
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'workflow_run') && !(github.event_name == 'schedule' && vars.FENICE_FOUNDATION_RESEARCH_R2_ONLY_ENABLED == 'true')
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'workflow_run') && !(github.event_name == 'schedule' && (vars.FENICE_FOUNDATION_RESEARCH_R2_ONLY_ENABLED == 'true' || github.event.schedule == '47 1,4,7,10,13,16,19,22 * * *'))
         id: publisher-token
         uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
         with:
@@ -169,7 +172,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ steps.publisher-token.outputs.token }}
-          FOUNDATION_R2_ONLY: ${{ vars.FENICE_FOUNDATION_RESEARCH_R2_ONLY_ENABLED == 'true' }}
+          FOUNDATION_R2_ONLY: ${{ vars.FENICE_FOUNDATION_RESEARCH_R2_ONLY_ENABLED == 'true' || (github.event_name == 'schedule' && github.event.schedule == '47 1,4,7,10,13,16,19,22 * * *') }}
           FOUNDATION_SHADOW_ENABLED: ${{ vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true' }}
           FOUNDATION_CONSUMPTION_ENABLED: ${{ vars.FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED == 'true' }}
           FOUNDATION_SHADOW_OUTCOME: ${{ steps.research_shadow.outcome }}
