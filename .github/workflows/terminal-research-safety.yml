@@ -28,6 +28,8 @@ jobs:
         run: node scripts/test-research-snapshot-contract.mjs
       - name: Verify read-only R2 research display and explicit fallback
         run: node scripts/test-research-r2-display.mjs
+      - name: Verify actual research response fallback and source headers
+        run: node scripts/test-research-display-response.mjs
       - name: Verified Foundation consumption and fail-closed provenance
         run: node scripts/test-research-foundation-consumer.mjs
       - name: Test isolated Research R2 provider diagnostic offline

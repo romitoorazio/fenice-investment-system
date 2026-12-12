@@ -1,3 +1,4 @@
+import {buildSelectedResearchDisplay,researchDisplayResponse} from "@/lib/ui/research-display-response.mjs";
 import {readResearchDisplayBundle,selectResearchDisplayFile} from "@/lib/ui/research-r2-display.mjs";
 import research from "@/data/fundamental-research.json";
 import type { FundamentalCompany, FundamentalResearchReport } from "@/lib/research";
@@ -107,18 +108,8 @@ export async function GET() {
     Array.isArray(value.companies)&&Array.isArray(value.methodology)&&Array.isArray(value.warnings)&&
     Boolean(value.source)&&Number.isFinite(value.universeSize)&&value.companies.every(c=>
       typeof c.sector==='string'&&Boolean(c.financials)&&Boolean(c.scores)));
-  let source=selected.source;
-  let report;
-  try { report=buildLiveReport(selected.value); }
-  catch { console.warn('RESEARCH_R2_FUNDAMENTAL_BUILD_FAILED'); source='BUNDLED'; report=buildLiveReport(); }
-  if(source==='BUNDLED'&&bundle.reason!=='DISABLED'){
-    report.warnings=[...new Set([...report.warnings,"Snapshot incorporato: aggiornamento della ricerca non disponibile o non utilizzabile."])];
-    if(report.mode==='live')report.mode='partial';
-  }
-  return Response.json(report, {
-    headers: {
-      "x-fenice-research-source":source,
-      "cache-control": "no-store, max-age=0",
-    },
-  });
+  const {report,source}=buildSelectedResearchDisplay({bundle,source:selected.source,
+    build:fresh=>buildLiveReport(fresh?selected.value:research),degradeLive:true,
+    log:()=>console.warn('RESEARCH_R2_FUNDAMENTAL_BUILD_FAILED')});
+  return researchDisplayResponse(report,source);
 }
