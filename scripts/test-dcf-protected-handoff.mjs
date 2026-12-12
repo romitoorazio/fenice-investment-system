@@ -5,7 +5,7 @@ import os from 'node:os';
 import {createHash} from 'node:crypto';
 import {execFileSync,spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {stageDcfHandoff,verifyDcfHandoff} from './dcf-protected-handoff.mjs';
+import {dcfChanged,stageDcfHandoff,verifyDcfHandoff} from './dcf-protected-handoff.mjs';
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'fenice-dcf-'));
 try{
   const root=path.join(dir,'repo'),archive=path.join(dir,'archive'),file='data/dcf-analysis.json';
@@ -13,6 +13,17 @@ try{
   const git=(...args)=>execFileSync('git',args,{cwd:root,stdio:['ignore','pipe','pipe']});
   git('init','-q');git('config','user.name','fixture');git('config','user.email','fixture@example.invalid');
   const report=JSON.parse(fs.readFileSync(new URL('../data/dcf-analysis.json',import.meta.url),'utf8'));
+  const previous=structuredClone(report),candidate=structuredClone(report);
+  const stamp=(r,at)=>{r.generatedAt=at; for(const c of r.companies)c.calculatedAt=at;};
+  stamp(previous,'2026-01-01T00:00:00.000Z');stamp(candidate,'2026-01-02T00:00:00.000Z');
+  candidate.version++;
+  assert.equal(dcfChanged(previous,candidate),false);
+  for(const mutate of [r=>r.companies[0].fairValueBase=123.456789,r=>r.companies[0].observedAt='different',
+      r=>r.foundationInput={digest:'test'},r=>r.source.detail='different']){
+    const altered=structuredClone(candidate);mutate(altered);assert.equal(dcfChanged(previous,altered),true);
+  }
+  assert.throws(()=>dcfChanged(previous,{...candidate,version:previous.version}),/VERSION/);
+  assert.throws(()=>dcfChanged(previous,{...candidate,generatedAt:'invalid'}),/CLOCK/);
   const write=(p,v)=>fs.writeFileSync(path.join(root,p),JSON.stringify(v)+'\n');
   write(file,report);write('data/paper-state.json',{locked:true});git('add','.');git('commit','-qm','base');
   const env={GITHUB_REPOSITORY:'romitoorazio/fenice-investment-system',GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'push',GITHUB_RUN_ID:'1',GITHUB_RUN_ATTEMPT:'1',GITHUB_SHA:git('rev-parse','HEAD').toString().trim()};
@@ -41,6 +52,9 @@ try{
   git('reset','--',file);
   fs.writeFileSync(path.join(archive,file),'tampered');assert.throws(()=>verifyDcfHandoff(args),/INTEGRITY_MISMATCH/);
   const workflow=fs.readFileSync(new URL('../.github/workflows/valuation.yml',import.meta.url),'utf8');
+  assert.doesNotMatch(workflow.split('concurrency:')[0],/data\/(fundamental-research|terminal-intelligence)\.json/);
+  assert.match(JSON.parse(fs.readFileSync(new URL('../package.json',import.meta.url))).scripts.terminal,/run-dcf-engine\.mjs/);
+  assert.equal(workflow.split("steps.dcf_handoff.outputs.changed == 'true'").length-1,3);
   assert.doesNotMatch(workflow,/git reset --hard/);
   const pushes=workflow.split('\n').filter(line=>/^\s*git push\s/.test(line));
   assert.deepEqual(pushes.map(line=>line.trim()),['git push origin "HEAD:refs/heads/$branch"']);

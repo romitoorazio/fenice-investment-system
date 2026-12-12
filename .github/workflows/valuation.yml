@@ -14,8 +14,8 @@ on:
       - "components/DcfEngine.tsx"
       - "app/api/dcf/**"
       - "app/valuation/**"
-      - "data/fundamental-research.json"
-      - "data/terminal-intelligence.json"
+      # Terminal already rebuilds DCF with the matching Foundation bundle.
+      # Neither half of that handoff should start a competing standalone writer.
       - "package.json"
       - ".github/workflows/valuation.yml"
 
@@ -92,9 +92,9 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/dcf-protected-handoff.mjs stage "$RUNNER_TEMP/dcf-handoff"
-          echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Retain verified DCF handoff before publication
+        if: steps.dcf_handoff.outputs.changed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: dcf-handoff-${{ github.run_id }}-${{ github.run_attempt }}
@@ -103,7 +103,7 @@ jobs:
           retention-days: 7
 
       - name: Mint scoped Fenice Publisher token
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'workflow_run')
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'workflow_run') && steps.dcf_handoff.outputs.changed == 'true'
         id: publisher-token
         uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
         with:
@@ -112,6 +112,7 @@ jobs:
           permission-contents: read
           permission-pull-requests: write
       - name: Commit DCF analysis
+        if: steps.dcf_handoff.outputs.changed == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ steps.publisher-token.outputs.token }}
