@@ -766,16 +766,29 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DEPLOY_RUN_ID: ${{ github.event.workflow_run.id }}
+          DEPLOY_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
-          [[ "$DEPLOY_RUN_ID" =~ ^[0-9]+$ ]]
-          gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$DEPLOY_RUN_ID/jobs?filter=latest&per_page=100" | jq -e '
-            [.jobs[] | select(.name == "deploy" and .conclusion == "success") | .steps[] |
-              select(.conclusion == "success") | .name] as $steps |
-            ($steps | index("Verify production alias points to the new Fenice deployment") != null) and
-            ($steps | index("Verify current broker read-only production endpoint") != null)' >/dev/null
+          [[ "$DEPLOY_RUN_ID" =~ ^[1-9][0-9]*$ && "$DEPLOY_ATTEMPT" =~ ^[1-9][0-9]*$ && "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]]
+          # A scheduled duplicate or a release withheld by the exact-SHA
+          # guard finishes successfully without deploying. Neither may run AI.
+          verified="$(gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$DEPLOY_RUN_ID/attempts/$DEPLOY_ATTEMPT/jobs?per_page=100" |
+            jq -er --arg sha "$DEPLOY_SHA" --argjson run "$DEPLOY_RUN_ID" '
+              select(.total_count == 1 and (.jobs|length) == 1) | .jobs[0]
+              | select(.run_id == $run and .head_sha == $sha and .name == "deploy" and .conclusion == "success")
+              | [.steps[] | select(.name == "Verify production alias points to the new Fenice deployment"
+                              or .name == "Verify current broker read-only production endpoint")] as $checks
+              | select(($checks | map(.name) | unique | length) == 2 and ($checks|length) == 2)
+              | [.steps[] | select(.name == "Create exact Fenice production deployment through Vercel API") | .conclusion] as $create
+              | if $create == ["success"] and all($checks[]; .conclusion == "success") then "true"
+                elif $create == ["skipped"] and all($checks[]; .conclusion == "skipped") then "false"
+                else error("INCOMPLETE_DEPLOY_PROOF") end')"
+          [[ "$verified" == true || "$verified" == false ]]
+          echo "verified=$verified" >> "$GITHUB_OUTPUT"
+          if [[ "$verified" == false ]]; then echo "NO_DEPLOYMENT_AI_PREFLIGHT_SKIPPED"; fi
       - name: Verify R2 budget and model metadata without generation
-        if: steps.confirmed.conclusion == 'success'
+        if: steps.confirmed.outputs.verified == 'true'
         env:
           FENICE_R2_AI_BUDGET_PREFLIGHT: "true"
         run: node scripts/invoke-one-global-cloud-signal-cycle.mjs

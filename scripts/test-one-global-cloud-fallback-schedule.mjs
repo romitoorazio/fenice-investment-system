@@ -1,5 +1,6 @@
 /** Safety contract: R2 retries on trusted origins; historical Blob explicitly read-only. */
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {isLegacyWorldAiResearchWindow,isWorldAiResearchWeekday,worldAiResearchSlot} from '../lib/ai/fenice-world-ai-slots.mts';
 import {newOneGlobalEodPaperLedger} from '../lib/trading/one-global-eod-paper.mjs';
@@ -162,3 +163,30 @@ assert(backup);
 assert.match(backup,/backupCurrent\(\)/);
 assert.match(backup,/verifyIndependentBackup\(saved\.digest\)/);
 assert.doesNotMatch(backup,/runAuthorizedR2PaperCycle|compareAndSwap|initialize\(/);
+
+// Exercise the actual shell on exact-attempt job receipts, including no-op deploys.
+const deployGate=workflow.split('  cloud-ai-budget-preflight:\n')[1];
+assert.ok(deployGate.includes("if: steps.confirmed.outputs.verified == 'true'"));
+const probe=deployGate.split('id: confirmed\n')[1].split('        run: |\n')[1]
+  .split('\n      - name:')[0].split('\n').map(line=>line.slice(10)).join('\n');
+const deployNames=['Create exact Fenice production deployment through Vercel API',
+  'Verify production alias points to the new Fenice deployment','Verify current broker read-only production endpoint'];
+const checkDeploy=(states,changes={})=>{
+  const sha='a'.repeat(40);
+  const job={run_id:42,head_sha:sha,name:'deploy',conclusion:'success',
+    steps:states.map((conclusion,i)=>({name:deployNames[i],conclusion})),...changes};
+  return spawnSync('bash',['-c',
+    'GITHUB_OUTPUT=$(mktemp); trap \'cat "$GITHUB_OUTPUT"; rm -f "$GITHUB_OUTPUT"\' EXIT; gh() { [[ "$2" == "/repos/test/repo/actions/runs/42/attempts/2/jobs?per_page=100" ]] || return 1; echo "$FIXTURE"; }\n'+probe],
+    {encoding:'utf8',env:{PATH:process.env.PATH,GITHUB_REPOSITORY:'test/repo',
+      DEPLOY_SHA:sha,DEPLOY_RUN_ID:'42',DEPLOY_ATTEMPT:'2',FIXTURE:JSON.stringify({total_count:1,jobs:[job]})}});
+};
+const deployed=['success','success','success'];
+const yes=checkDeploy(deployed),no=checkDeploy(['skipped','skipped','skipped']);
+assert.equal(yes.status,0,yes.stderr);assert.match(yes.stdout,/^verified=true$/m);
+assert.equal(no.status,0,no.stderr);assert.match(no.stdout,/^verified=false$/m);
+for(const attempt of [checkDeploy(['skipped','success','success']),checkDeploy(['success','skipped','skipped']),checkDeploy(['success','skipped','success']),
+  checkDeploy([]),checkDeploy(deployed,{head_sha:'b'.repeat(40)}),checkDeploy(deployed,{run_id:43})]){
+  assert.notEqual(attempt.status,0);
+  assert.doesNotMatch(attempt.stdout,/verified=true/);
+}
+console.log('Deployment AI gate verified, no-op skipped, partial or mismatched proof rejected');
