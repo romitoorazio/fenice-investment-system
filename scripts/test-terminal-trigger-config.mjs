@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const workflow = readFileSync(".github/workflows/terminal.yml", "utf8");
 
@@ -8,11 +11,52 @@ assert.match(
   /workflow_run:\n\s+workflows: \["Fenice Foundation"\]\n\s+types: \[completed\]\n\s+branches: \[main\]/,
   "World Terminal must refresh after a successful Foundation workflow",
 );
-assert.match(
-  workflow,
-  /if: \$\{\{ github\.event_name != 'workflow_run' \|\| github\.event\.workflow_run\.conclusion == 'success' \}\}/,
-  "failed or cancelled Foundation runs must not refresh World Terminal",
-);
+// A successful workflow conclusion alone is not proof of collection.
+const preflight=workflow.split("  foundation_execution:\n")[1].split("\n  terminal:\n")[0];
+assert.match(preflight,/github\.event\.workflow_run\.conclusion == 'success'/);
+assert.match(preflight,/github\.event\.workflow_run\.head_repository\.full_name == github\.repository/);
+assert.match(preflight,/permissions:\n\s+contents: read\n\s+actions: read/);
+assert.doesNotMatch(preflight,/contents: write|pull-requests: write|secrets\.|create-github-app-token/);
+const writerHeader=workflow.split("\n  terminal:\n")[1].split("\n    steps:")[0];
+assert.match(writerHeader,/needs: foundation_execution/);
+assert.match(writerHeader,/always\(\) && !cancelled\(\)/);
+assert.match(writerHeader,/github\.event_name != 'workflow_run' && needs\.foundation_execution\.result == 'skipped'/);
+assert.match(writerHeader,/github\.event_name == 'workflow_run' && needs\.foundation_execution\.result == 'success' &&\s+needs\.foundation_execution\.outputs\.eligible == 'true'/);
+assert.match(writerHeader,/concurrency:\n\s+group: fenice-world-terminal-writer/);
+assert.doesNotMatch(workflow,/^concurrency:/m,"ineligible upstream events must not enter the writer queue");
+
+const gate=preflight.split("        run: |\n")[1].split("\n").map(line=>line.slice(10)).join("\n");
+assert.match(gate,/attempts\/\$UPSTREAM_RUN_ATTEMPT\/jobs/);
+const dir=mkdtempSync(join(tmpdir(),"fenice-foundation-gate-"));
+try {
+  const output=join(dir,"output");
+  const collect={name:"collect",run_id:42,status:"completed",conclusion:"success",
+    steps:[{name:"Collect and validate sources",status:"completed",conclusion:"success"}]};
+  const payload=jobs=>({total_count:jobs.length,jobs});
+  const run=(fixture,apiFail=false,attempt="2")=>{
+    writeFileSync(output,"");
+    const result=spawnSync("bash",["-c",
+      'gh() { [[ "$1" == api && "$2" == "repos/test/repo/actions/runs/42/attempts/2/jobs?per_page=100" ]] || return 2; [[ "$API_FAIL" != true ]] || return 1; printf "%s" "$FIXTURE"; }\n'+gate
+    ],{encoding:"utf8",env:{...process.env,GITHUB_REPOSITORY:"test/repo",GITHUB_OUTPUT:output,
+      UPSTREAM_RUN_ID:"42",UPSTREAM_RUN_ATTEMPT:attempt,FIXTURE:JSON.stringify(fixture),API_FAIL:String(apiFail)}});
+    assert.ifError(result.error);
+    return {status:result.status,output:readFileSync(output,"utf8")};
+  };
+  assert.deepEqual(run(payload([collect])),{status:0,output:"eligible=true\n"});
+  assert.deepEqual(run(payload([{...collect,conclusion:"skipped",steps:[]}])),{status:0,output:"eligible=false\n"});
+  for(const fixture of [payload([]),payload([collect,collect]),payload([{...collect,run_id:43}]),
+    payload([{...collect,status:"in_progress"}]),payload([{...collect,conclusion:"failure"}]),
+    payload([{...collect,steps:[]}]),payload([{...collect,steps:[{...collect.steps[0],conclusion:"skipped"}]}]),
+    {total_count:2,jobs:[collect]},{}]) {
+    const result=run(fixture);
+    assert.notEqual(result.status,0);
+    assert.equal(result.output,"");
+  }
+  for(const result of [run(payload([collect]),true),run(payload([collect]),false,"0")]){
+    assert.notEqual(result.status,0);
+    assert.equal(result.output,"");
+  }
+} finally {rmSync(dir,{recursive:true,force:true});}
 
 assert.doesNotMatch(
   workflow,
