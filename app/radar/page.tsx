@@ -1,6 +1,5 @@
 import Link from "next/link";
-import snapshot from "@/data/latest-snapshot.json";
-import type { AutonomySnapshot } from "@/lib/autonomy";
+import {buildFoundationResearchDisplay} from "@/lib/ui/foundation-research-display";
 import { buildMissionControl } from "@/lib/mission";
 import WorldEquityRadar from "@/components/WorldEquityRadar";
 import FeniceRadarResearchLeads from "@/components/FeniceRadarResearchLeads";
@@ -66,8 +65,8 @@ function dominantDriver(breakdown: Record<string, number>) {
 
 export default async function RadarPage() {
   const worldEvidence=await getWorldTacticalEvidence();
-  const data = snapshot as AutonomySnapshot;
-  const mission = buildMissionControl(data);
+  const {report:selection,source}=await buildFoundationResearchDisplay(data=>({data,mission:buildMissionControl(data)}));
+  const {data,mission}=selection;
   const markets = data.markets.filter((item) => item.classification !== "stablecoin");
   const regions = topCounts(markets.map((item) => item.region ?? "Non classificata"));
   const sectors = topCounts(markets.map((item) => item.sector ?? item.assetClass));
@@ -113,6 +112,7 @@ export default async function RadarPage() {
 
         <WorldEquityRadar evidence={worldEvidence}/>
         <FeniceRadarResearchLeads/>
+        <p className="text-xs text-slate-400">Fonte quadro multi asset: {source === "R2_RESEARCH" ? "ricerca verificata" : "snapshot incorporato"} · {data.generatedAt}</p>
         <p className="text-sm text-slate-400">Le metriche seguenti descrivono il feed multi asset: includono criptovalute e sono separate dal radar azionario mondiale qui sopra.</p>
 
         <section className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">

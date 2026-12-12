@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {selectTerminalDisplayPair,buildSelectedResearchDisplay,researchDisplayResponse,DISPLAY_FALLBACK_WARNING} from '../lib/ui/research-display-response.mjs';
+import {selectDcfDisplayPair,selectTerminalDisplayPair,buildSelectedResearchDisplay,researchDisplayResponse,DISPLAY_FALLBACK_WARNING} from '../lib/ui/research-display-response.mjs';
 const oldAt='2026-12-11T19:00:00.000Z',newAt='2026-12-11T23:45:00.000Z';
 const oldTerminal={generatedAt:oldAt,assets:[],portfolio:[],dataQuality:50};
 const oldAlerts={version:1,generatedAt:oldAt,alerts:[]};
@@ -32,3 +32,9 @@ result=buildSelectedResearchDisplay({bundle:{...failed,reason:'DISABLED'},source
 assert.equal(result.report.mode,'live');assert.deepEqual(result.report.warnings,[]);
 assert.throws(()=>buildSelectedResearchDisplay({bundle:failed,source:'BUNDLED',build:()=>{throw Error('broken baseline')}}),/broken baseline/);
 console.log('PASS actual response construction: shared Terminal/alerts selection, atomic fallback, stable diagnostic, source header and research downgrade');
+
+const oldFund={generatedAt:oldAt,companies:[]},newFund={generatedAt:newAt,companies:[{symbol:'TEST',financials:{},scores:{}}]};
+const d='a'.repeat(64),f={source:'R2_RESEARCH',digest:d,data:{'fundamental-research.json':newFund}},t={...good,foundationDigest:d};
+assert.equal(selectDcfDisplayPair(f,t,oldFund,oldTerminal).source,'R2_RESEARCH');
+for(const bad of [{...t,foundationDigest:'b'.repeat(64)},{...t,foundationDigest:undefined},{...t,source:'BUNDLED'}])assert.deepEqual(selectDcfDisplayPair(f,bad,oldFund,oldTerminal),{fundamental:oldFund,terminal:oldTerminal,source:'BUNDLED'});
+console.log('PASS DCF exact upstream binding and atomic fallback');
