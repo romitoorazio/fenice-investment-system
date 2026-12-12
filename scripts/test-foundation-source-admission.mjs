@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {validateResearchFund,currentQuote,admissibleQuote,templateTitle,recentNvdUrl,recentNvdRecords,safeStatus,quoteFreshness,nvdResponseComplete} from "./foundation-source-admission.mjs";
+import {withoutStoredFunds,validateResearchFund,currentQuote,admissibleQuote,templateTitle,recentNvdUrl,recentNvdRecords,safeStatus,quoteFreshness,nvdResponseComplete} from "./foundation-source-admission.mjs";
 function verify(){
  const now=Date.parse("2026-12-07T18:35:00Z");
  const cv=(id,published,vulnStatus="Analyzed")=>({cve:{id,published,vulnStatus}});
@@ -49,7 +49,13 @@ for(const [symbol,sector] of Object.entries({GLD:'gold',SLV:'silver',CPER:'coppe
   assert.equal(universe.instruments.filter(f=>f.symbol===symbol&&f.sector===sector).length,1);
   const meta={symbol,currency:'USD',exchangeName:'PCX',regularMarketTime:asOf/1000-16*3600,regularMarketPrice:50};
   validateResearchFund(symbol,meta,asOf);
-  for(const patch of [{symbol:'OTHER'},{exchangeName:'NMS'},{currency:'EUR'},{regularMarketPrice:null},
+  for(const now of [NaN,Infinity,-Infinity,null])assert.throws(()=>validateResearchFund(symbol,meta,now));
+  assert.throws(()=>validateResearchFund(symbol,null,asOf));
+  validateResearchFund(symbol,{...meta,regularMarketTime:asOf/1000-36*3600},asOf);
+  const old={symbol:' '+symbol.toLowerCase()+' ',price:50,observedAt:new Date(asOf).toISOString()};
+  assert.deepEqual(withoutStoredFunds([old,{...old,symbol},{symbol:'SPY'}]),[{symbol:'SPY'}]);
+  for(const patch of [{regularMarketPrice:0},{regularMarketPrice:-1},{regularMarketTime:asOf/1000-0.1},
+    {regularMarketTime:asOf},{regularMarketTime:0},{symbol:'OTHER'},{exchangeName:'NMS'},{currency:'EUR'},{regularMarketPrice:null},
     {regularMarketTime:asOf/1000+1},{regularMarketTime:asOf/1000-36*3600-1},{regularMarketTime:undefined}])
     assert.throws(()=>validateResearchFund(symbol,{...meta,...patch},asOf),/RESEARCH_FUND_QUOTE_UNVERIFIED/);
 }

@@ -76,7 +76,7 @@ export default async function GlobalOpportunitiesPage(){
         </div>
         <p className="text-xs text-slate-400" aria-label="Fonte e data del radar">
           Fonte: {latest.source}. Snapshot mondiale: {radar?.terminalAsOf??"non verificato"}.
-          La classifica usa dati giornalieri. Gli alert intraday sono separati. {radar?.screening.summary}
+          La classifica usa dati giornalieri. Gli alert intraday sono separati. Classifica e alert non sono prezzi eseguibili. {radar?.screening.summary}
         </p>
         {radar?<>
           <div className="grid gap-3 sm:grid-cols-4">
