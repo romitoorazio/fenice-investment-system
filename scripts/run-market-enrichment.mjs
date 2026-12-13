@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {admissibleQuote,historicalYahooClose,quoteFreshness,withoutStoredFunds,validateResearchFund} from './foundation-source-admission.mjs';
+import {admissibleQuote,historicalYahooClose,retainHistoricalClose,quoteFreshness,withoutStoredFunds,validateResearchFund} from './foundation-source-admission.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const snapshotPath = path.join(root, 'data', 'latest-snapshot.json');
@@ -90,17 +90,6 @@ function scoreCrypto(item) {
     score: Math.round(clamp(base + clamp(change, -8, 8) * 1.1, 22, ceiling)),
     risk: Math.round(clamp(Math.max(riskFloor, Number(item.risk) || riskFloor), 45, 95)),
   };
-}
-
-function retainHistoricalClose(closes, close) {
-  const closedAt = Date.parse(close?.sessionClosedAt);
-  if (!close?.symbol || close.researchOnly !== true || close.paperEligible !== false ||
-      !Number.isFinite(close.price) || close.price <= 0 || !Number.isFinite(closedAt) || closedAt > Date.now()) return;
-  const prior = closes.get(close.symbol);
-  const priorClosedAt = Date.parse(prior?.sessionClosedAt);
-  if (!prior || closedAt > priorClosedAt || (closedAt === priorClosedAt && close.observedAt && !prior.observedAt)) {
-    closes.set(close.symbol, close);
-  }
 }
 
 async function fetchYahooReading(instrument, historicalCloses) {
@@ -246,7 +235,7 @@ for (const close of Array.isArray(snapshot.historicalMarketCloses) ? snapshot.hi
   retainHistoricalClose(historicalCloses, close);
 }
 const { readings, failures } = await collectTraditional(historicalCloses);
-snapshot.historicalMarketCloses = universe.map(({ symbol }) => historicalCloses.get(symbol)).filter(Boolean);
+snapshot.historicalMarketCloses = [...historicalCloses.values()].sort((a,b) => a.symbol.localeCompare(b.symbol));
 // A persisted quote has no exchange proof. Only this collection's verified
 // Yahoo response may introduce a research fund into normalization.
 snapshot.markets=withoutStoredFunds(snapshot.markets).concat(readings);

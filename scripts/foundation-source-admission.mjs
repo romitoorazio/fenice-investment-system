@@ -53,7 +53,7 @@ export function historicalYahooClose(symbol,result,now=Date.now()){
     sessionClosedAt,researchOnly:true,paperEligible:false};
   const price=meta.regularMarketPrice;
   if(meta.regularMarketTime===latest.end&&Number.isFinite(price)&&price>0){
-    return {...historical,price,observedAt:sessionClosedAt};
+    return {...historical,price,priceSemantics:'REGULAR_MARKET_PRICE_AT_SESSION_END',observedAt:sessionClosedAt};
   }
 
   // During the next session the quote is current, while the last full bar
@@ -65,7 +65,19 @@ export function historicalYahooClose(symbol,result,now=Date.now()){
   if(barStart<latest.start)return null;
   const index=timestamp.indexOf(barStart),close=closes[index];
   if(index<0||index!==timestamp.lastIndexOf(barStart)||!Number.isFinite(close)||close<=0)return null;
-  return {...historical,price:close,barStartedAt:new Date(barStart*1000).toISOString()};
+  return {...historical,price:close,priceSemantics:'FINAL_15_MINUTE_BAR_CLOSE',barStartedAt:new Date(barStart*1000).toISOString()};
+}
+
+export function retainHistoricalClose(closes,close,now=Date.now()){
+  const closedAt=Date.parse(close?.sessionClosedAt);
+  if(!close?.symbol||close.researchOnly!==true||close.paperEligible!==false||
+    !Number.isFinite(close.price)||close.price<=0||!Number.isFinite(closedAt)||
+    !Number.isFinite(now)||closedAt>now)return;
+  const prior=closes.get(close.symbol);
+  const priorClosedAt=Date.parse(prior?.sessionClosedAt);
+  if(!prior||closedAt>priorClosedAt||(closedAt===priorClosedAt&&close.observedAt&&!prior.observedAt)){
+    closes.set(close.symbol,close);
+  }
 }
 
 // Count each candidate symbol once; only complete, current quotes are fresh.

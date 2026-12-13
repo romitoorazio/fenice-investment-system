@@ -4,7 +4,7 @@ import {copyFileSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} fr
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {pathToFileURL} from "node:url";
-import {withoutStoredFunds,validateResearchFund,currentQuote,admissibleQuote,historicalYahooClose,templateTitle,recentNvdUrl,recentNvdRecords,safeStatus,quoteFreshness,nvdResponseComplete,internetSignalKey} from "./foundation-source-admission.mjs";
+import {withoutStoredFunds,validateResearchFund,currentQuote,admissibleQuote,historicalYahooClose,retainHistoricalClose,templateTitle,recentNvdUrl,recentNvdRecords,safeStatus,quoteFreshness,nvdResponseComplete,internetSignalKey} from "./foundation-source-admission.mjs";
 function verify(){
  const now=Date.parse("2026-12-07T18:35:00Z");
  const cv=(id,published,vulnStatus="Analyzed")=>({cve:{id,published,vulnStatus}});
@@ -88,7 +88,8 @@ const fridayMeta={symbol:"GLD",currency:"USD",exchangeName:"PCX",dataGranularity
   regularMarketPrice:50,regularMarketTime:friday.end,currentTradingPeriod:{regular:friday}};
 const historical=historicalYahooClose("GLD",{meta:fridayMeta},weekend);
 assert.deepEqual(historical,{symbol:"GLD",currency:"USD",source:"Yahoo Finance chart fallback",
-  sessionClosedAt:fridayClose,researchOnly:true,paperEligible:false,price:50,observedAt:fridayClose});
+  sessionClosedAt:fridayClose,researchOnly:true,paperEligible:false,price:50,
+  priceSemantics:"REGULAR_MARKET_PRICE_AT_SESSION_END",observedAt:fridayClose});
 assert.equal(admissibleQuote(historical.price,0,historical.observedAt,weekend),false);
 assert.equal(quoteFreshness([{...historical,changePercent:0}],weekend).fresh,0);
 assert.throws(()=>validateResearchFund("GLD",fridayMeta,weekend),/RESEARCH_FUND_QUOTE_UNVERIFIED/);
@@ -109,11 +110,26 @@ assert.equal(historicalAfterOpen.sessionClosedAt,fridayClose);
 assert.equal(historicalAfterOpen.barStartedAt,"2026-12-11T20:45:00.000Z");
 assert.equal(historicalAfterOpen.observedAt,undefined);
 assert.equal(historicalAfterOpen.price,50);
+assert.equal(historicalAfterOpen.priceSemantics,"FINAL_15_MINUTE_BAR_CLOSE");
 assert.equal(historicalAfterOpen.paperEligible,false);
 assert.equal(historicalYahooClose("GLD",{...chart,timestamp:[friday.end-1800,monday.start]},reopened),null);
 assert.equal(historicalYahooClose("GLD",{...chart,meta:{...mondayMeta,dataGranularity:"1d"}},reopened),null);
 validateResearchFund("GLD",mondayMeta,reopened);
 assert.equal(admissibleQuote(mondayMeta.regularMarketPrice,1,mondayQuoteAt,reopened),true);
+
+const archive=new Map();
+retainHistoricalClose(archive,historicalAfterOpen,reopened);
+assert.equal(archive.get("GLD"),historicalAfterOpen);
+retainHistoricalClose(archive,historical,reopened);
+retainHistoricalClose(archive,historicalAfterOpen,reopened);
+assert.equal(archive.get("GLD"),historical);
+const mondayClose=new Date(monday.end*1000).toISOString();
+const nextClose={...historical,price:51,observedAt:mondayClose,sessionClosedAt:mondayClose};
+retainHistoricalClose(archive,nextClose,reopened);
+assert.equal(archive.get("GLD"),historical);
+retainHistoricalClose(archive,nextClose,monday.end*1000);
+retainHistoricalClose(archive,historical,monday.end*1000);
+assert.equal(archive.get("GLD"),nextClose);
 console.log('Weekend close archive, original timestamps and reopening admission passed');
 
 const rebuildRoot=mkdtempSync(join(tmpdir(),"fenice-foundation-history-"));
