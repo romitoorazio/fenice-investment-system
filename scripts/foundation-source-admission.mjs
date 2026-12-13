@@ -50,6 +50,19 @@ export function templateTitle(title){
   return /^\s*formatting instructions for (?:the )?workshop\b/i.test(String(title||"").replace(/\s+/g," ").trim());
 }
 
+const arxivDiscoveryId = /^arxiv-(?:ai-)?\d+-/i;
+const arxivAbstract = /^https?:\/\/(?:www\.|export\.)?arxiv\.org\/abs\/(\d{4}\.\d{4,5}|[a-z][a-z.-]*\/\d{7})(?:v[1-9]\d*)?\/?(?:[?#].*)?$/i;
+
+export function internetSignalKey(item) {
+  // Both arXiv collectors use local IDs. Only their own records share a
+  // paper identity, so discussion threads that link to a paper stay distinct.
+  if (arxivDiscoveryId.test(item.id) && typeof item.url === "string") {
+    const paperId = item.url.match(arxivAbstract)?.[1];
+    if (paperId) return `arxiv-paper:${paperId.toLowerCase()}`;
+  }
+  return String(item.id || `${item.category}:${item.title}`).toLowerCase();
+}
+
 export function recentNvdUrl(endpoint,now=Date.now()){
   if(typeof endpoint!=="string"||!/^https:\/\/services\.nvd\.nist\.gov\/rest\/json\/cves\/2\.0\?resultsPerPage=\d+$/.test(endpoint)||!Number.isFinite(now))throw Error("NVD_RECENCY_ENDPOINT_INVALID");
   return endpoint.replace(/resultsPerPage=\d+$/, "resultsPerPage=2000")+"&pubStartDate="+encodeURIComponent(new Date(now-WINDOW).toISOString())+"&pubEndDate="+encodeURIComponent(new Date(now).toISOString());

@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { selectRecentClinicalResearch } from "./clinical-research-discovery.mjs";
-import {templateTitle,recentNvdUrl,recentNvdRecords,safeStatus,nvdResponseComplete} from "./foundation-source-admission.mjs";
+import {internetSignalKey,templateTitle,recentNvdUrl,recentNvdRecords,safeStatus,nvdResponseComplete} from "./foundation-source-admission.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const catalogPath = path.join(root, "data", "internet-source-catalog.json");
@@ -236,7 +236,7 @@ async function parallelMap(items, worker, concurrency) {
 function dedupeSignals(items) {
   const seen = new Set();
   return items.filter((item) => {
-    const key = String(item.id || `${item.category}:${item.title}`).toLowerCase();
+    const key = internetSignalKey(item);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {withoutStoredFunds,validateResearchFund,currentQuote,admissibleQuote,templateTitle,recentNvdUrl,recentNvdRecords,safeStatus,quoteFreshness,nvdResponseComplete} from "./foundation-source-admission.mjs";
+import {withoutStoredFunds,validateResearchFund,currentQuote,admissibleQuote,templateTitle,recentNvdUrl,recentNvdRecords,safeStatus,quoteFreshness,nvdResponseComplete,internetSignalKey} from "./foundation-source-admission.mjs";
 function verify(){
  const now=Date.parse("2026-12-07T18:35:00Z");
  const cv=(id,published,vulnStatus="Analyzed")=>({cve:{id,published,vulnStatus}});
@@ -42,6 +42,22 @@ function verify(){
 }
 verify().forEach((value,i)=>assert.equal(value,true,"Foundation source-admission case "+(i+1)));
 console.log("Foundation source admission regressions passed");
+
+const catalogPaper = {
+  id: "arxiv-ai-0-2026-12-10T18:59:59Z",
+  url: "https://arxiv.org/abs/2612.17347v1",
+};
+const osintPaper = {
+  id: "arxiv-0-2026-12-10T18:59:59Z",
+  url: "http://arxiv.org/abs/2612.17347v1",
+};
+assert.equal(internetSignalKey(catalogPaper), internetSignalKey(osintPaper));
+assert.equal(internetSignalKey({ ...osintPaper, url: "https://arxiv.org/abs/2612.17347v2" }), internetSignalKey(catalogPaper));
+assert.notEqual(internetSignalKey({ ...osintPaper, url: "https://arxiv.org/abs/2612.17341v1" }), internetSignalKey(catalogPaper));
+assert.equal(internetSignalKey({ ...osintPaper, url: "https://export.arxiv.org/abs/hep-th/9901001v2" }), "arxiv-paper:hep-th/9901001");
+assert.equal(internetSignalKey({ ...catalogPaper, id: "hn-123" }), "hn-123");
+assert.equal(internetSignalKey({ ...catalogPaper, url: "https://arxiv.org.example/abs/2612.17347v1" }), catalogPaper.id.toLowerCase());
+assert.equal(internetSignalKey({ category: "NEWS", title: "Headline" }), "news:headline");
 
 const universe=JSON.parse(readFileSync(new URL('../data/global-universe.json',import.meta.url),'utf8'));
 const asOf=Date.parse('2026-12-12T13:00:00Z');
