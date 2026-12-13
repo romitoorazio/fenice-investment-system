@@ -29,6 +29,45 @@ export function validateResearchFund(symbol,meta,now=Date.now()){
     throw Error('RESEARCH_FUND_QUOTE_UNVERIFIED');
 }
 
+// Archive a completed regular-session close independently of live quote admission.
+export function historicalYahooClose(symbol,result,now=Date.now()){
+  const {meta,timestamp,indicators}=result??{};
+  if(!Number.isFinite(now)||!symbol||meta?.symbol!==symbol||
+    typeof meta.currency!=='string'||!/^[A-Z]{3}$/.test(meta.currency)||
+    typeof meta.exchangeName!=='string'||!meta.exchangeName||
+    (researchFunds.has(symbol)&&(meta.exchangeName!=='PCX'||meta.currency!=='USD')))return null;
+
+  const periods=meta.tradingPeriods?.regular??meta.tradingPeriods;
+  const sessions=[meta.currentTradingPeriod?.regular,...(Array.isArray(periods)?periods.flat():[])];
+  let latest;
+  for(const session of sessions){
+    const {start,end}=session??{};
+    if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<=0||
+      end<=start||(end-start)*1000>18*HOUR||end*1000>now)continue;
+    if(!latest||end>latest.end)latest=session;
+  }
+  if(!latest)return null;
+
+  const sessionClosedAt=new Date(latest.end*1000).toISOString();
+  const historical={symbol,currency:meta.currency,source:'Yahoo Finance chart fallback',
+    sessionClosedAt,researchOnly:true,paperEligible:false};
+  const price=meta.regularMarketPrice;
+  if(meta.regularMarketTime===latest.end&&Number.isFinite(price)&&price>0){
+    return {...historical,price,observedAt:sessionClosedAt};
+  }
+
+  // During the next session the quote is current, while the last full bar
+  // of the completed session still has its original provider bucket time.
+  const closes=indicators?.quote?.[0]?.close;
+  if(meta.dataGranularity!=='15m'||!Array.isArray(timestamp)||!Array.isArray(closes)||
+    closes.length!==timestamp.length)return null;
+  const barStart=latest.end-15*60;
+  if(barStart<latest.start)return null;
+  const index=timestamp.indexOf(barStart),close=closes[index];
+  if(index<0||index!==timestamp.lastIndexOf(barStart)||!Number.isFinite(close)||close<=0)return null;
+  return {...historical,price:close,barStartedAt:new Date(barStart*1000).toISOString()};
+}
+
 // Count each candidate symbol once; only complete, current quotes are fresh.
 export function quoteFreshness(markets,now=Date.now()){
   const bySymbol=new Map();

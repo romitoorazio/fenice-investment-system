@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {withoutStoredFunds,validateResearchFund,currentQuote,admissibleQuote,templateTitle,recentNvdUrl,recentNvdRecords,safeStatus,quoteFreshness,nvdResponseComplete,internetSignalKey} from "./foundation-source-admission.mjs";
+import {withoutStoredFunds,validateResearchFund,currentQuote,admissibleQuote,historicalYahooClose,templateTitle,recentNvdUrl,recentNvdRecords,safeStatus,quoteFreshness,nvdResponseComplete,internetSignalKey} from "./foundation-source-admission.mjs";
 function verify(){
  const now=Date.parse("2026-12-07T18:35:00Z");
  const cv=(id,published,vulnStatus="Analyzed")=>({cve:{id,published,vulnStatus}});
@@ -76,3 +76,38 @@ for(const [symbol,sector] of Object.entries({GLD:'gold',SLV:'silver',CPER:'coppe
     assert.throws(()=>validateResearchFund(symbol,{...meta,...patch},asOf),/RESEARCH_FUND_QUOTE_UNVERIFIED/);
 }
 console.log('Research fund identity, venue, currency and timestamp checks passed');
+
+const fridayClose="2026-12-11T21:00:00.000Z";
+const friday={start:Date.parse("2026-12-11T14:30:00Z")/1000,end:Date.parse(fridayClose)/1000};
+const weekend=Date.parse("2026-12-13T17:00:00Z");
+const fridayMeta={symbol:"GLD",currency:"USD",exchangeName:"PCX",dataGranularity:"15m",
+  regularMarketPrice:50,regularMarketTime:friday.end,currentTradingPeriod:{regular:friday}};
+const historical=historicalYahooClose("GLD",{meta:fridayMeta},weekend);
+assert.deepEqual(historical,{symbol:"GLD",currency:"USD",source:"Yahoo Finance chart fallback",
+  sessionClosedAt:fridayClose,researchOnly:true,paperEligible:false,price:50,observedAt:fridayClose});
+assert.equal(admissibleQuote(historical.price,0,historical.observedAt,weekend),false);
+assert.equal(quoteFreshness([{...historical,changePercent:0}],weekend).fresh,0);
+assert.throws(()=>validateResearchFund("GLD",fridayMeta,weekend),/RESEARCH_FUND_QUOTE_UNVERIFIED/);
+assert.equal(historicalYahooClose("GLD",{meta:fridayMeta},friday.end*1000-1),null);
+for(const patch of [{symbol:"SLV"},{exchangeName:"NMS"},{currency:"EUR"},
+  {regularMarketTime:friday.start+1},{regularMarketPrice:0}]){
+  assert.equal(historicalYahooClose("GLD",{meta:{...fridayMeta,...patch}},weekend),null);
+}
+
+const monday={start:Date.parse("2026-12-14T14:30:00Z")/1000,end:Date.parse("2026-12-14T21:00:00Z")/1000};
+const mondayQuoteAt="2026-12-14T14:31:00.000Z";
+const reopened=Date.parse(mondayQuoteAt)+1000;
+const mondayMeta={...fridayMeta,regularMarketPrice:51,regularMarketTime:Date.parse(mondayQuoteAt)/1000,
+  tradingPeriods:[[friday],[monday]],currentTradingPeriod:{regular:monday}};
+const chart={meta:mondayMeta,timestamp:[friday.end-900,monday.start],indicators:{quote:[{close:[50,51]}]}};
+const historicalAfterOpen=historicalYahooClose("GLD",chart,reopened);
+assert.equal(historicalAfterOpen.sessionClosedAt,fridayClose);
+assert.equal(historicalAfterOpen.barStartedAt,"2026-12-11T20:45:00.000Z");
+assert.equal(historicalAfterOpen.observedAt,undefined);
+assert.equal(historicalAfterOpen.price,50);
+assert.equal(historicalAfterOpen.paperEligible,false);
+assert.equal(historicalYahooClose("GLD",{...chart,timestamp:[friday.end-1800,monday.start]},reopened),null);
+assert.equal(historicalYahooClose("GLD",{...chart,meta:{...mondayMeta,dataGranularity:"1d"}},reopened),null);
+validateResearchFund("GLD",mondayMeta,reopened);
+assert.equal(admissibleQuote(mondayMeta.regularMarketPrice,1,mondayQuoteAt,reopened),true);
+console.log('Weekend close archive, original timestamps and reopening admission passed');
