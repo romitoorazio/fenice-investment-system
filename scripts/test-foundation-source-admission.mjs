@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {execFileSync} from "node:child_process";
+import {copyFileSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {pathToFileURL} from "node:url";
 import {withoutStoredFunds,validateResearchFund,currentQuote,admissibleQuote,historicalYahooClose,templateTitle,recentNvdUrl,recentNvdRecords,safeStatus,quoteFreshness,nvdResponseComplete,internetSignalKey} from "./foundation-source-admission.mjs";
 function verify(){
  const now=Date.parse("2026-12-07T18:35:00Z");
@@ -111,3 +115,25 @@ assert.equal(historicalYahooClose("GLD",{...chart,meta:{...mondayMeta,dataGranul
 validateResearchFund("GLD",mondayMeta,reopened);
 assert.equal(admissibleQuote(mondayMeta.regularMarketPrice,1,mondayQuoteAt,reopened),true);
 console.log('Weekend close archive, original timestamps and reopening admission passed');
+
+const rebuildRoot=mkdtempSync(join(tmpdir(),"fenice-foundation-history-"));
+try{
+  mkdirSync(join(rebuildRoot,"scripts"));
+  mkdirSync(join(rebuildRoot,"data"));
+  for(const file of ["run-autonomy.mjs","alpha-vantage-ipo-calendar.mjs","foundation-source-admission.mjs"]){
+    copyFileSync(new URL(file,import.meta.url),join(rebuildRoot,"scripts",file));
+  }
+  const snapshotPath=join(rebuildRoot,"data","latest-snapshot.json");
+  writeFileSync(snapshotPath,JSON.stringify({historicalMarketCloses:[historical]}));
+  const collector=pathToFileURL(join(rebuildRoot,"scripts","run-autonomy.mjs")).href;
+  execFileSync(process.execPath,["--input-type=module","--eval",`
+    globalThis.fetch=async()=>{throw Error("offline fixture");};
+    await import(process.argv[1]);
+  `,collector],{env:{},timeout:10000});
+  const rebuilt=JSON.parse(readFileSync(snapshotPath,"utf8"));
+  assert.deepEqual(rebuilt.historicalMarketCloses,[historical]);
+  assert.deepEqual(rebuilt.markets,[]);
+}finally{
+  rmSync(rebuildRoot,{recursive:true,force:true});
+}
+console.log('Foundation snapshot rebuild preserves the historical close during a provider outage');
