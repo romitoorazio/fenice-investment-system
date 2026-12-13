@@ -94,7 +94,7 @@ try {
 }
 
 
-/* Independent fallback: real provider quota fixture, bounded request-only plan,
+/* Independent fallback: real provider skip notices, bounded request-only plan,
    no model calls, no authorization by a PR author or untrusted comment. */
 import {reviewFallbackPlan,routeIndependentReview} from "./route-independent-review.mjs";
 const routerRepo={full_name:"romitoorazio/fenice-investment-system",private:false};
@@ -112,6 +112,33 @@ assert.equal(plan.head,routerHead);assert.equal(plan.mergeAllowed,false);assert.
 assert.match(plan.body,/^@cubic-dev-ai review this PR/);
 const quotaReply={...quotaComment,body:"<!-- This is an auto-generated reply by CodeRabbit -->\n<!-- CodeRabbit review command invocation: v2:fixture -->\n<details>\n<summary>Action not completed</summary>\n\nReview rate limited.\n</details>"};
 assert.equal(reviewFallbackPlan({...routerEvent,comment:quotaReply},routerPr,[quotaReply],[],routerTime).action,"REQUEST_CUBIC");
+const foundationSkip = {
+  ...quotaComment,
+  body: "<!-- coderabbit-ai-generated:v1 -->\n"
+    + "<!-- This is an auto-generated comment: skip review by coderabbit.ai -->\n\n"
+    + "> [!IMPORTANT]\n> ## Review skipped\n> \n> Bot user detected.",
+};
+const foundationEvent = { ...routerEvent, comment: foundationSkip };
+const foundationPr = {
+  ...routerPr,
+  head: { ...routerPr.head, ref: "data/foundation-handoff-49074202999-1" },
+  user: { login: "fenice-publisher[bot]", type: "Bot" },
+};
+assert.deepEqual(
+  reviewFallbackPlan(foundationEvent, foundationPr, [foundationSkip], [], routerTime),
+  plan,
+);
+for (const [pr, comment] of [
+  [routerPr, foundationSkip],
+  [{ ...foundationPr, head: { ...foundationPr.head, ref: "data/terminal-handoff-49074202999-1" } }, foundationSkip],
+  [{ ...foundationPr, user: { ...foundationPr.user, type: "User" } }, foundationSkip],
+  [foundationPr, { ...foundationSkip, body: foundationSkip.body.replace("Bot user detected.", "Review paused.") }],
+  [foundationPr, { ...foundationSkip, user: { ...rabbit, type: "User" } }],
+  [foundationPr, { ...foundationSkip, created_at: new Date(routerTime - 3600000).toISOString() }],
+  [foundationPr, quotaComment],
+]) {
+  assert.equal(reviewFallbackPlan(foundationEvent, pr, [comment], [], routerTime).action, "SKIP");
+}
 for(const body of ["Review rate limited.","<!-- coderabbit-ai-generated:v1 -->\nReview rate limited.","<!-- This is an auto-generated reply by CodeRabbit -->\nReview finished."]){
   const invalid={...quotaComment,body};
   assert.equal(reviewFallbackPlan({...routerEvent,comment:invalid},routerPr,[invalid],[],routerTime).action,"SKIP");
@@ -162,4 +189,4 @@ const failedWrite=fakeGithub({failPost:true});
 await assert.rejects(routeIndependentReview(routerEvent,"fixture-token",failedWrite.fetcher,()=>routerTime),/GITHUB_REQUEST_FAILED/);
 assert.equal(failedWrite.requests.filter(c=>c.opts.method==="POST").length,1);
 assert.equal(failedWrite.requests.filter(c=>c.opts.method==="GET").length,6);
-console.log("PASS independent review fallback: authenticated rate-limit evidence, no duplicate, no merge permissions, changed head fail closed");
+console.log("PASS independent review fallback: authenticated quota and Foundation bot-skip notices, no duplicate, no merge permissions, changed head fail closed");
