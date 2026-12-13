@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
-import {withoutStoredFunds,validateResearchFund,currentQuote,admissibleQuote,templateTitle,recentNvdUrl,recentNvdRecords,safeStatus,quoteFreshness,nvdResponseComplete,internetSignalKey} from "./foundation-source-admission.mjs";
+import {execFileSync} from "node:child_process";
+import {copyFileSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {pathToFileURL} from "node:url";
+import {withoutStoredFunds,validateResearchFund,currentQuote,admissibleQuote,historicalYahooClose,retainHistoricalClose,templateTitle,recentNvdUrl,recentNvdRecords,safeStatus,quoteFreshness,nvdResponseComplete,internetSignalKey} from "./foundation-source-admission.mjs";
 function verify(){
  const now=Date.parse("2026-12-07T18:35:00Z");
  const cv=(id,published,vulnStatus="Analyzed")=>({cve:{id,published,vulnStatus}});
@@ -76,3 +80,76 @@ for(const [symbol,sector] of Object.entries({GLD:'gold',SLV:'silver',CPER:'coppe
     assert.throws(()=>validateResearchFund(symbol,{...meta,...patch},asOf),/RESEARCH_FUND_QUOTE_UNVERIFIED/);
 }
 console.log('Research fund identity, venue, currency and timestamp checks passed');
+
+const fridayClose="2026-12-11T21:00:00.000Z";
+const friday={start:Date.parse("2026-12-11T14:30:00Z")/1000,end:Date.parse(fridayClose)/1000};
+const weekend=Date.parse("2026-12-13T17:00:00Z");
+const fridayMeta={symbol:"GLD",currency:"USD",exchangeName:"PCX",dataGranularity:"15m",
+  regularMarketPrice:50,regularMarketTime:friday.end,currentTradingPeriod:{regular:friday}};
+const historical=historicalYahooClose("GLD",{meta:fridayMeta},weekend);
+assert.deepEqual(historical,{symbol:"GLD",currency:"USD",source:"Yahoo Finance chart fallback",
+  sessionClosedAt:fridayClose,researchOnly:true,paperEligible:false,price:50,
+  priceSemantics:"REGULAR_MARKET_PRICE_AT_SESSION_END",observedAt:fridayClose});
+assert.equal(admissibleQuote(historical.price,0,historical.observedAt,weekend),false);
+assert.equal(quoteFreshness([{...historical,changePercent:0}],weekend).fresh,0);
+assert.throws(()=>validateResearchFund("GLD",fridayMeta,weekend),/RESEARCH_FUND_QUOTE_UNVERIFIED/);
+assert.equal(historicalYahooClose("GLD",{meta:fridayMeta},friday.end*1000-1),null);
+for(const patch of [{symbol:"SLV"},{exchangeName:"NMS"},{currency:"EUR"},
+  {regularMarketTime:friday.start+1},{regularMarketPrice:0}]){
+  assert.equal(historicalYahooClose("GLD",{meta:{...fridayMeta,...patch}},weekend),null);
+}
+
+const monday={start:Date.parse("2026-12-14T14:30:00Z")/1000,end:Date.parse("2026-12-14T21:00:00Z")/1000};
+const mondayQuoteAt="2026-12-14T14:31:00.000Z";
+const reopened=Date.parse(mondayQuoteAt)+1000;
+const mondayMeta={...fridayMeta,regularMarketPrice:51,regularMarketTime:Date.parse(mondayQuoteAt)/1000,
+  tradingPeriods:[[friday],[monday]],currentTradingPeriod:{regular:monday}};
+const chart={meta:mondayMeta,timestamp:[friday.end-900,monday.start],indicators:{quote:[{close:[50,51]}]}};
+const historicalAfterOpen=historicalYahooClose("GLD",chart,reopened);
+assert.equal(historicalAfterOpen.sessionClosedAt,fridayClose);
+assert.equal(historicalAfterOpen.barStartedAt,"2026-12-11T20:45:00.000Z");
+assert.equal(historicalAfterOpen.observedAt,undefined);
+assert.equal(historicalAfterOpen.price,50);
+assert.equal(historicalAfterOpen.priceSemantics,"FINAL_15_MINUTE_BAR_CLOSE");
+assert.equal(historicalAfterOpen.paperEligible,false);
+assert.equal(historicalYahooClose("GLD",{...chart,timestamp:[friday.end-1800,monday.start]},reopened),null);
+assert.equal(historicalYahooClose("GLD",{...chart,meta:{...mondayMeta,dataGranularity:"1d"}},reopened),null);
+validateResearchFund("GLD",mondayMeta,reopened);
+assert.equal(admissibleQuote(mondayMeta.regularMarketPrice,1,mondayQuoteAt,reopened),true);
+
+const archive=new Map();
+retainHistoricalClose(archive,historicalAfterOpen,reopened);
+assert.equal(archive.get("GLD"),historicalAfterOpen);
+retainHistoricalClose(archive,historical,reopened);
+retainHistoricalClose(archive,historicalAfterOpen,reopened);
+assert.equal(archive.get("GLD"),historical);
+const mondayClose=new Date(monday.end*1000).toISOString();
+const nextClose={...historical,price:51,observedAt:mondayClose,sessionClosedAt:mondayClose};
+retainHistoricalClose(archive,nextClose,reopened);
+assert.equal(archive.get("GLD"),historical);
+retainHistoricalClose(archive,nextClose,monday.end*1000);
+retainHistoricalClose(archive,historical,monday.end*1000);
+assert.equal(archive.get("GLD"),nextClose);
+console.log('Weekend close archive, original timestamps and reopening admission passed');
+
+const rebuildRoot=mkdtempSync(join(tmpdir(),"fenice-foundation-history-"));
+try{
+  mkdirSync(join(rebuildRoot,"scripts"));
+  mkdirSync(join(rebuildRoot,"data"));
+  for(const file of ["run-autonomy.mjs","alpha-vantage-ipo-calendar.mjs","foundation-source-admission.mjs"]){
+    copyFileSync(new URL(file,import.meta.url),join(rebuildRoot,"scripts",file));
+  }
+  const snapshotPath=join(rebuildRoot,"data","latest-snapshot.json");
+  writeFileSync(snapshotPath,JSON.stringify({historicalMarketCloses:[historical]}));
+  const collector=pathToFileURL(join(rebuildRoot,"scripts","run-autonomy.mjs")).href;
+  execFileSync(process.execPath,["--input-type=module","--eval",`
+    globalThis.fetch=async()=>{throw Error("offline fixture");};
+    await import(process.argv[1]);
+  `,collector],{env:{},timeout:10000});
+  const rebuilt=JSON.parse(readFileSync(snapshotPath,"utf8"));
+  assert.deepEqual(rebuilt.historicalMarketCloses,[historical]);
+  assert.deepEqual(rebuilt.markets,[]);
+}finally{
+  rmSync(rebuildRoot,{recursive:true,force:true});
+}
+console.log('Foundation snapshot rebuild preserves the historical close during a provider outage');

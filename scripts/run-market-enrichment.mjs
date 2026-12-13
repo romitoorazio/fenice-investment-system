@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {admissibleQuote,quoteFreshness,withoutStoredFunds,validateResearchFund} from './foundation-source-admission.mjs';
+import {admissibleQuote,historicalYahooClose,retainHistoricalClose,quoteFreshness,withoutStoredFunds,validateResearchFund} from './foundation-source-admission.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const snapshotPath = path.join(root, 'data', 'latest-snapshot.json');
@@ -92,12 +92,13 @@ function scoreCrypto(item) {
   };
 }
 
-async function fetchYahooReading(instrument) {
+async function fetchYahooReading(instrument, historicalCloses) {
   const { symbol, name, assetClass, region, sector, themes } = instrument;
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=15m&range=5d&events=div%2Csplits`;
   const data = await fetchJson(url);
   const result = data?.chart?.result?.[0];
   if (!result) throw new Error(data?.chart?.error?.description || 'Risposta prezzi vuota');
+  retainHistoricalClose(historicalCloses, historicalYahooClose(symbol, result));
   const meta = result.meta || {};
   validateResearchFund(symbol,meta);
   const closes = result.indicators?.quote?.[0]?.close || [];
@@ -130,13 +131,13 @@ async function fetchYahooReading(instrument) {
   };
 }
 
-async function collectTraditional() {
+async function collectTraditional(historicalCloses) {
   const readings = [];
   const failures = [];
   const batchSize = 6;
   for (let index = 0; index < universe.length; index += batchSize) {
     const batch = universe.slice(index, index + batchSize);
-    const results = await Promise.allSettled(batch.map(instrument => fetchYahooReading(instrument)));
+    const results = await Promise.allSettled(batch.map(instrument => fetchYahooReading(instrument, historicalCloses)));
     results.forEach((result, offset) => {
       const symbol = batch[offset]?.symbol || 'unknown';
       if (result.status === 'fulfilled') readings.push(result.value);
@@ -229,7 +230,12 @@ snapshot.providers = Array.isArray(snapshot.providers) ? snapshot.providers : []
 snapshot.markets = Array.isArray(snapshot.markets) ? snapshot.markets : [];
 snapshot.warnings = Array.isArray(snapshot.warnings) ? snapshot.warnings : [];
 
-const { readings, failures } = await collectTraditional();
+const historicalCloses = new Map();
+for (const close of Array.isArray(snapshot.historicalMarketCloses) ? snapshot.historicalMarketCloses : []) {
+  retainHistoricalClose(historicalCloses, close);
+}
+const { readings, failures } = await collectTraditional(historicalCloses);
+snapshot.historicalMarketCloses = [...historicalCloses.values()].sort((a,b) => a.symbol.localeCompare(b.symbol));
 // A persisted quote has no exchange proof. Only this collection's verified
 // Yahoo response may introduce a research fund into normalization.
 snapshot.markets=withoutStoredFunds(snapshot.markets).concat(readings);

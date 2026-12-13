@@ -469,6 +469,7 @@ async function main() {
     pulse,
     providers: providers.sort((a, b) => a.name.localeCompare(b.name)),
     markets: markets.sort((a, b) => b.score - a.score).slice(0, 80),
+    ...(Array.isArray(previous?.historicalMarketCloses) ? { historicalMarketCloses: previous.historicalMarketCloses } : {}),
     macro,
     discoveries,
     warnings: [...new Set(warnings)].slice(0, 30),
