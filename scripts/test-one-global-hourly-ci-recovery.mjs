@@ -148,6 +148,13 @@ const wrongRun=makeJobs(r2Steps);wrongRun.jobs[1].run_id=43;
 assert.equal(verifiesJobs(wrongRun),false);
 const skipped=makeJobs(r2Steps);skipped.jobs[1].steps[1].conclusion='skipped';
 assert.equal(verifiesJobs(skipped),false);
+// Exercise status independently of conclusion: incomplete steps must never authorize recovery.
+for(const status of ['in_progress','queued']){
+  const incomplete=makeJobs(r2Steps);
+  incomplete.jobs[1].steps[1].status=status;
+  assert.equal(incomplete.jobs[1].steps[1].conclusion,'success');
+  assert.equal(verifiesJobs(incomplete),false,status);
+}
 assert(r2Job.includes('echo "verified=$verified" >> "$GITHUB_OUTPUT"'));
 assert(r2Job.includes('[[ "$verified" == true || "$verified" == false ]]'));
 assert(r2Job.includes("FENICE_TERMINAL_PUBLICATION_VERIFIED: ${{ steps.terminal_provenance.outputs.verified }}"));
