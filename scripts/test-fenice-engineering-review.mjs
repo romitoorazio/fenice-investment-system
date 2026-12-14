@@ -117,6 +117,8 @@ const handoffPr={...routerPr,user:{login:"fenice-publisher[bot]",type:"Bot"},
   head:{...routerPr.head,ref:"data/global-sources-handoff-42-1"}};
 const skipEvent={...routerEvent,comment:skippedPublisher};
 assert.equal(reviewFallbackPlan(skipEvent,handoffPr,[skippedPublisher],[],routerTime).action,"REQUEST_CUBIC");
+assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,head:{...handoffPr.head,ref:"data/world-v7-eod-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"REQUEST_CUBIC");
+assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,draft:true,head:{...handoffPr.head,ref:"data/world-v7-eod-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"SKIP");
 assert.equal(reviewFallbackPlan(skipEvent,routerPr,[skippedPublisher],[],routerTime).action,"SKIP");
 assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,head:{...handoffPr.head,ref:"data/v8-observation-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"SKIP");
 for(const body of ["Review rate limited.","<!-- coderabbit-ai-generated:v1 -->\nReview rate limited.","<!-- This is an auto-generated reply by CodeRabbit -->\nReview finished."]){
