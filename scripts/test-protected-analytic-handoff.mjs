@@ -49,6 +49,10 @@ test('analytic writers stage and retain research-only handoff before protected p
     }else assert.ok(publish<end);
     assert.ok(writer.includes("ref: ${{ github.sha }}"));
     assert.ok(writer.includes("github.ref == 'refs/heads/main'"));
+    if(kind==='strategies'){
+      assert.match(s,/group: fenice-strategy-lab-writer\n  cancel-in-progress: false/);
+      assert.ok(writer.indexOf('Require exact current main for strategy analysis')<writer.indexOf('Run out of sample strategy tests'));
+    }
   }
   const s=read('scripts/protected-analytic-handoff.sh');
   assert.ok(s.includes('branch="data/$kind-handoff-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"'));
