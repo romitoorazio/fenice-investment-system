@@ -94,7 +94,12 @@ export async function invokeStrategyCycle({env=process.env,fetcher=fetch,log=con
       ||(report.state==='NO_NEW_VIRTUAL_FILLS'&&report.newFills!==0)
       ||(report.state==='VIRTUAL_FILLS_COMMITTED_PRIVATE'&&!(Number.isSafeInteger(report.newFills)&&report.newFills>0)))
       throw Error('REPORT');
+    const recordedWait=report.decision==='ATTENDERE'&&report.state==='NO_NEW_VIRTUAL_FILLS'&&
+      report.eodState==='NO_QUALIFIED_PLAN'&&typeof report.decisionReceipt==='string'&&
+      /^[a-f0-9]{64}$/.test(report.decisionReceipt);
+    if((report.decision!==undefined||report.decisionReceipt!==undefined)&&!recordedWait)throw Error('REPORT');
     const safe={state:report.state,newFills:report.newFills,
+      ...(recordedWait?{decision:report.decision,decisionReceipt:report.decisionReceipt}:{}),
       ...(['OUTSIDE_POST_CLOSE_WINDOW','NO_QUALIFIED_PLAN','CLOSE_EVIDENCE_UNAVAILABLE','PLAN_RECORDED','FILL_COMMITTED'].includes(report.eodState)
         ?{eodState:report.eodState}:{}),
       ...(['VERIFIED','MISSING'].includes(report.marketRegistryState)?{marketRegistryState:report.marketRegistryState}:{}),

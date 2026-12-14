@@ -30,6 +30,11 @@ assert.equal(await invokeStrategyCycle({...args,fetcher:fetchFor({state:'PRIVATE
 assert.equal(await invokeStrategyCycle({...args,fetcher:fetchFor({state:'FORGED',newFills:0,...flags})}),1);
 assert.equal(await invokeStrategyCycle({...args,fetcher:fetchFor({state:'NO_NEW_VIRTUAL_FILLS',newFills:1,...flags})}),1);
 assert.equal(await invokeStrategyCycle({...args,fetcher:fetchFor({state:'NO_NEW_VIRTUAL_FILLS',newFills:0,...flags,padding:'z'.repeat(3000)})}),1);
+const waitReport={state:'NO_NEW_VIRTUAL_FILLS',newFills:0,eodState:'NO_QUALIFIED_PLAN',
+  decision:'ATTENDERE',decisionReceipt:'c'.repeat(64),...flags};
+assert.equal(await invokeStrategyCycle({...args,fetcher:fetchFor(waitReport)}),0);
+assert.equal(JSON.parse(logs.at(-1)).decisionReceipt,waitReport.decisionReceipt);
+assert.equal(await invokeStrategyCycle({...args,fetcher:fetchFor({...waitReport,decisionReceipt:'invalid'})}),1);
 assert(errors.some(x=>x.includes('CYCLE_REPORT_HTTP_OTHER')));
 assert(!JSON.stringify({logs,errors}).includes('z'.repeat(100)));
 console.log('PASS fixed scheduled invoker scope, allowlist, bounded report and exit codes.');

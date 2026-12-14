@@ -47,6 +47,13 @@ const missing=await handlePrivateStrategyCycle(req(),{...args,runEodCycle,
   registryReader:()=>({read:async()=>{throw Error('R2_PROSPECTIVE_STRATEGY_REGISTRY_MISSING');}})});
 assert.equal(missing.status,200);
 assert.deepEqual(await missing.json(),{state:'NO_NEW_VIRTUAL_FILLS',newFills:0,eodState:'PLAN_RECORDED',marketRegistryState:'MISSING',...flags});
+const decisionReceipt='c'.repeat(64);
+const recorded=await handlePrivateStrategyCycle(req(),{...args,
+  runEodCycle:async()=>({state:'NO_NEW_VIRTUAL_FILLS',newFills:0,eodState:'NO_QUALIFIED_PLAN',decisionReceipt,...flags}),
+  registryReader:()=>({read:async()=>{throw Error('R2_PROSPECTIVE_STRATEGY_REGISTRY_MISSING');}})});
+assert.equal(recorded.status,200);
+assert.deepEqual(await recorded.json(),{state:'NO_NEW_VIRTUAL_FILLS',newFills:0,eodState:'NO_QUALIFIED_PLAN',
+  decision:'ATTENDERE',decisionReceipt,marketRegistryState:'MISSING',...flags});
 const invalid=await handlePrivateStrategyCycle(req(),{...args,runEodCycle,
   registryReader:()=>({read:async()=>{throw Error('R2_PROSPECTIVE_STRATEGY_REGISTRY_INVALID');}})});
 assert.equal(invalid.status,409);assert.equal((await invalid.json()).state,'PRIVATE_REGISTRY_INVALID');
