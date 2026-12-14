@@ -55,6 +55,15 @@ assert.match(writer, /existing="\$\(git ls-remote --heads origin "refs\/heads\/\
 assert.equal((writer.match(/git ls-remote --heads origin refs\/heads\/main/g)||[]).length,2);
 assert.match(writer, /ENGINEERING_EVIDENCE_HANDOFF_STALE/);
 assert.match(writer, /ENGINEERING_EVIDENCE_PUBLICATION_PENDING/);
+// Staging can exit early without a branch. Only a verified head may mint a
+// publisher token and request review, never approve or merge.
+assert.match(writer, /echo "head=\$\(git rev-parse HEAD\)" >> "\$GITHUB_OUTPUT"/);
+assert.equal(writer.match(/if: steps\.stage\.outputs\.head != ''/g)?.length, 2);
+assert.match(writer, /permission-contents: read\s+permission-pull-requests: write/);
+assert.match(writer, /git diff --name-only --no-renames "\$BASE" "\$HEAD_SHA"\)" == data\/engineering-validation-evidence\.json/);
+assert.match(writer, /gh pr create [^\n]*--base main --head "\$branch"/);
+assert.match(writer, /\.isCrossRepository==false[\s\S]*\.baseRefOid==\$base[\s\S]*\.headRefOid==\$head/);
+assert.doesNotMatch(writer, /gh pr (?:merge|review)|--auto-merge|permission-contents: write/);
 const archiveStep = workflow.split("- name: Archive generated engineering evidence for protected handoff\n")[1]?.split("\n      - name:")[0];
 assert.ok(archiveStep, "exact generated evidence must survive a rejected publication");
 assert.match(archiveStep, /if: steps\.applicability\.outputs\.eligible == 'true' && steps\.publication\.outputs\.publish == 'true'/);
