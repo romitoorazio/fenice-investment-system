@@ -30,6 +30,11 @@ assert.equal(await invokeStrategyCycle({...args,fetcher:fetchFor({state:'PRIVATE
 assert.equal(await invokeStrategyCycle({...args,fetcher:fetchFor({state:'FORGED',newFills:0,...flags})}),1);
 assert.equal(await invokeStrategyCycle({...args,fetcher:fetchFor({state:'NO_NEW_VIRTUAL_FILLS',newFills:1,...flags})}),1);
 assert.equal(await invokeStrategyCycle({...args,fetcher:fetchFor({state:'NO_NEW_VIRTUAL_FILLS',newFills:0,...flags,padding:'z'.repeat(3000)})}),1);
+const waitReport={state:'NO_NEW_VIRTUAL_FILLS',newFills:0,eodState:'NO_QUALIFIED_PLAN',
+  decision:'ATTENDERE',decisionReceipt:'c'.repeat(64),...flags};
+assert.equal(await invokeStrategyCycle({...args,fetcher:fetchFor(waitReport)}),0);
+assert.equal(JSON.parse(logs.at(-1)).decisionReceipt,waitReport.decisionReceipt);
+assert.equal(await invokeStrategyCycle({...args,fetcher:fetchFor({...waitReport,decisionReceipt:'invalid'})}),1);
 assert(errors.some(x=>x.includes('CYCLE_REPORT_HTTP_OTHER')));
 assert(!JSON.stringify({logs,errors}).includes('z'.repeat(100)));
 console.log('PASS fixed scheduled invoker scope, allowlist, bounded report and exit codes.');
@@ -68,3 +73,27 @@ assert.equal(assessStrategyScheduleRecovery({...preflight,directRuns:[{...recent
 assert.equal(assessStrategyScheduleRecovery({...preflight,directRuns:undefined}).allowed,false);
 assert.equal(assessStrategyScheduleRecovery({...preflight,directRuns:[{...recentDirect,event:'push'}]}).allowed,false);
 console.log('PASS bounded scheduled recovery: exact repo, workflow, SHA, event, first attempt, UTC window and direct delivery guard.');
+
+
+const terminalEvent={...event,workflow:{id:320401895,path:'.github/workflows/terminal.yml'},
+  workflow_run:{...event.workflow_run,id:42,name:'Fenice World Terminal',workflow_id:320401895,
+    event:'workflow_run',display_title:'Terminal Research R2'}};
+const terminalJob={name:'terminal',run_id:42,status:'completed',conclusion:'success',steps:[
+  'Require R2 input for an R2-only Foundation run','Preserve the research-only publication result'
+].map(name=>({name,status:'completed',conclusion:'success'}))};
+const terminalJobs={total_count:2,jobs:[{name:'foundation_execution'},terminalJob]};
+const terminalPreflight={...preflight,event:terminalEvent,terminalJobs};
+assert.equal(assessStrategyScheduleRecovery(terminalPreflight).allowed,true);
+for(const workflow of [{...terminalEvent.workflow,id:1},{...terminalEvent.workflow,path:'.github/workflows/other.yml'}])
+  assert.equal(assessStrategyScheduleRecovery({...terminalPreflight,event:{...terminalEvent,workflow}}).allowed,false);
+assert.equal(assessStrategyScheduleRecovery({...terminalPreflight,event:{...terminalEvent,
+  workflow_run:{...terminalEvent.workflow_run,workflow_id:1}}}).allowed,false);
+assert.equal(assessStrategyScheduleRecovery({...terminalPreflight,sourceCommit:'b'.repeat(40),
+  directRuns:[recentDirect]}).reason,'STRATEGY_RECOVERY_DIRECT_CRON_ALREADY_DELIVERED');
+for(const badJob of [{...terminalJob,run_id:43},{...terminalJob,steps:[]},
+  {...terminalJob,steps:terminalJob.steps.map(step=>({...step,conclusion:'skipped'}))}]){
+  assert.equal(assessStrategyScheduleRecovery({...terminalPreflight,
+    terminalJobs:{...terminalJobs,jobs:[terminalJobs.jobs[0],badJob]}}).allowed,false);
+}
+assert.equal(assessStrategyScheduleRecovery({...terminalPreflight,directRuns:[recentDirect]}).allowed,false);
+assert.equal(assessStrategyScheduleRecovery({...terminalPreflight,terminalJobs:null}).allowed,false);

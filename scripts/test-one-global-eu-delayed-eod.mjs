@@ -1064,6 +1064,30 @@ assert.throws(()=>refreshExistingEuRights({...reviewArgs,existing:{
     }});
   assert.equal((await cycle()).state,'OPERATING_AUTHORITY_MISSING');
   await createR2StrategyOperatingAuthorityStore(options).create(owner);
+  const waitCommittee={...committee,foundationCommit:'c'.repeat(40),
+    executionGate:'ATTENDERE',buyCandidateCount:0,allDecisions:[]};
+  const workflow={eventName:'schedule',runId:'1234',sourceCommit:'a'.repeat(40)};
+  const waiting=(fields={})=>runPrivateStrategyEodCycle({...options,committee:waitCommittee,
+    instruments:[instrument],workflow,verifyWaitProvenance:async()=>true,...fields});
+  const initial=await store.read();
+  assert.equal((await waiting({verifyWaitProvenance:async()=>false})).decisionReceipt,undefined);
+  assert.equal((await waiting({workflow:{...workflow,eventName:'workflow_dispatch'}})).decisionReceipt,undefined);
+  assert.equal((await waiting({committee:{...waitCommittee,researchOnly:true}})).decisionReceipt,undefined);
+  assert.equal((await waiting({committee:{...waitCommittee,generatedAt:'2026-11-14T17:00:00.000Z'}})).decisionReceipt,undefined);
+  const wait=await waiting();
+  assert.match(wait.decisionReceipt,/^[a-f0-9]{64}$/);
+  assert.equal(wait.newFills,0);
+  assert.equal((await waiting()).decisionReceipt,wait.decisionReceipt);
+  assert.equal((await store.read()).etag,initial.etag);
+  const waitKey='strategy-paper-5000/decisions/1234.json';
+  const recordedWait=records.get(waitKey);
+  const evidence=JSON.parse(recordedWait.body);
+  assert.equal(evidence.decision,'ATTENDERE');
+  assert.equal(evidence.ledgerTip,initial.record.ledger.lastHash);
+  assert.equal(evidence.sourceCommit,workflow.sourceCommit);
+  records.set(waitKey,{...recordedWait,body:Buffer.from(JSON.stringify({...evidence,sourceCommit:'d'.repeat(40)}))});
+  await assert.rejects(waiting(),/STRATEGY_WAIT_READBACK_UNCONFIRMED/);
+  records.set(waitKey,recordedWait);
   const precommit=await cycle();
   assert.equal(precommit.eodState,'PLAN_RECORDED');
   assert.equal(precommit.newFills,0);

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {handlePrivateStrategyCycle,readStrategyCycleInputs} from '../lib/trading/one-global-strategy-cycle-http.mjs';
+import {handlePrivateStrategyCycle,readStrategyCycleInputs,verifyStrategyWaitProvenance} from '../lib/trading/one-global-strategy-cycle-http.mjs';
 const release='a'.repeat(40),source='b'.repeat(40);
 const env={VERCEL_ENV:'production',VERCEL_GIT_COMMIT_SHA:release};
 const flags={certificationCredit:0,brokerConnectivityAllowed:false,liveTradingAllowed:false};
@@ -47,6 +47,18 @@ const missing=await handlePrivateStrategyCycle(req(),{...args,runEodCycle,
   registryReader:()=>({read:async()=>{throw Error('R2_PROSPECTIVE_STRATEGY_REGISTRY_MISSING');}})});
 assert.equal(missing.status,200);
 assert.deepEqual(await missing.json(),{state:'NO_NEW_VIRTUAL_FILLS',newFills:0,eodState:'PLAN_RECORDED',marketRegistryState:'MISSING',...flags});
+const decisionReceipt='c'.repeat(64);
+const recorded=await handlePrivateStrategyCycle(req(),{...args,
+  runEodCycle:async()=>({state:'NO_NEW_VIRTUAL_FILLS',newFills:0,eodState:'NO_QUALIFIED_PLAN',decisionReceipt,...flags}),
+  registryReader:()=>({read:async()=>{throw Error('R2_PROSPECTIVE_STRATEGY_REGISTRY_MISSING');}})});
+assert.equal(recorded.status,200);
+assert.deepEqual(await recorded.json(),{state:'NO_NEW_VIRTUAL_FILLS',newFills:0,eodState:'NO_QUALIFIED_PLAN',
+  decision:'ATTENDERE',decisionReceipt,marketRegistryState:'MISSING',...flags});
+const invalidReceipt=await handlePrivateStrategyCycle(req(),{...args,
+  runEodCycle:async()=>({state:'NO_NEW_VIRTUAL_FILLS',newFills:0,eodState:'NO_QUALIFIED_PLAN',
+    decisionReceipt:[decisionReceipt],...flags}),
+  registryReader:()=>({read:async()=>{throw Error('R2_PROSPECTIVE_STRATEGY_REGISTRY_MISSING');}})});
+assert.equal(invalidReceipt.status,409);
 const invalid=await handlePrivateStrategyCycle(req(),{...args,runEodCycle,
   registryReader:()=>({read:async()=>{throw Error('R2_PROSPECTIVE_STRATEGY_REGISTRY_INVALID');}})});
 assert.equal(invalid.status,409);assert.equal((await invalid.json()).state,'PRIVATE_REGISTRY_INVALID');
@@ -60,4 +72,38 @@ const inputs=await readStrategyCycleInputs(source,async url=>{
 });
 assert.equal(seen.length,3);assert.deepEqual(inputs,{committee:{allDecisions:[]},instruments:[]});
 await assert.rejects(readStrategyCycleInputs('main',async()=>{throw Error('unexpected network');}),/STRATEGY_INPUT_INVALID/);
+const foundationCommit='d'.repeat(40);
+const foundation={generatedAt:'2026-12-14T15:00:00.000Z',version:39};
+const terminal={generatedAt:'2026-12-14T15:10:00.000Z',mode:'research',
+  worldResearch:{brokerOrdersAllowed:false,paperEligible:0},guardrails:{violations:[]}};
+const canonical={foundationCommit,foundationGeneratedAt:foundation.generatedAt,
+  terminalGeneratedAt:terminal.generatedAt,generatedAt:'2026-12-14T15:11:00.000Z',allDecisions:[]};
+const proofRoot='https://raw.githubusercontent.com/romitoorazio/fenice-investment-system/';
+const proofUrls={
+  committee:proofRoot+source+'/data/investment-committee.json',
+  terminal:proofRoot+source+'/data/terminal-intelligence.json',
+  foundation:proofRoot+source+'/data/latest-snapshot.json',
+  claimed:proofRoot+foundationCommit+'/data/latest-snapshot.json'
+};
+const proofRequests=[];
+const proofFetch=async url=>{
+  proofRequests.push(url);
+  if(url===proofUrls.committee)return Response.json(canonical);
+  if(url===proofUrls.terminal)return Response.json(terminal);
+  if(url===proofUrls.foundation||url===proofUrls.claimed)return Response.json(foundation);
+  throw Error('unexpected revision or path');
+};
+assert.equal(await verifyStrategyWaitProvenance(source,canonical,proofFetch),true);
+assert.deepEqual([...proofRequests].sort(),Object.values(proofUrls).sort());
+const largeSnapshotFetch=bytes=>async url=>
+  url===proofUrls.foundation||url===proofUrls.claimed
+    ?Response.json({...foundation,padding:'x'.repeat(bytes)}):proofFetch(url);
+assert.equal(await verifyStrategyWaitProvenance(source,canonical,largeSnapshotFetch(3_605_296)),true);
+assert.equal(await verifyStrategyWaitProvenance(source,canonical,largeSnapshotFetch(5_000_001)),false);
+assert.equal(await verifyStrategyWaitProvenance(source,{...canonical,foundationCommit:'e'.repeat(40)},proofFetch),false);
+assert.equal(await verifyStrategyWaitProvenance(source,{...canonical,foundationGeneratedAt:terminal.generatedAt},proofFetch),false);
+assert.equal(await verifyStrategyWaitProvenance(source,{...canonical,researchOnly:true},proofFetch),false);
+assert.equal(await verifyStrategyWaitProvenance(source,canonical,async url=>url.includes('/'+foundationCommit+'/')?
+  Response.json({...foundation,version:38}):proofFetch(url)),false);
+assert.equal(await verifyStrategyWaitProvenance(source,canonical,async()=>{throw Error('unavailable');}),false);
 console.log('PASS scheduled private strategy boundary: authenticated bodyless call, pinned data, private registry, sanitized no-fill report.');

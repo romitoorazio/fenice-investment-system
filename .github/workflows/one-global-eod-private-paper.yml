@@ -388,7 +388,8 @@ jobs:
          github.event.workflow_run.name == 'Fenice World V7 EOD Research' ||
          (github.event.workflow_run.name == 'Fenice World Terminal' && github.event.workflow_run.event == 'workflow_run') ||
          ((github.event.workflow_run.name == 'Fenice Production CI' ||
-           github.event.workflow_run.name == 'Fenice Foundation' ||
+           (github.event.workflow_run.name == 'Fenice Foundation' &&
+            github.event.workflow_run.display_title != 'Foundation Research R2') ||
            github.event.workflow_run.name == 'Fenice ONE GLOBAL — Unified PAPER Evidence' ||
            github.event.workflow_run.name == 'Fenice World Market Collection') &&
           github.event.workflow_run.event == 'schedule'))))
@@ -417,13 +418,32 @@ jobs:
           TERMINAL_RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
-          [[ "$TERMINAL_RUN_ID" =~ ^[0-9]+$ ]]
-          jobs_json="$(gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$TERMINAL_RUN_ID/jobs?filter=latest&per_page=100")"
-          verified="$(jq -r '
-            [.jobs[] | select(.name == "terminal" and .conclusion == "success") | .steps[] |
-              select(.conclusion == "success") | .name] as $steps |
-            ($steps | index("Commit terminal intelligence without touching PAPER state") != null) and
-            ($steps | index("Confirm scheduled Foundation Terminal publication for PAPER") != null)' <<< "$jobs_json")"
+          [[ "$TERMINAL_RUN_ID" =~ ^[1-9][0-9]*$ ]]
+          if ! jq -e --arg repo "$GITHUB_REPOSITORY" '
+            .action == "completed" and .repository.full_name == $repo and
+            .workflow.id == 320401895 and .workflow.path == ".github/workflows/terminal.yml" and
+            (.workflow_run | .workflow_id == 320401895 and .name == "Fenice World Terminal" and
+              .event == "workflow_run" and .run_attempt == 1 and .status == "completed" and
+              .conclusion == "success" and .head_branch == "main" and .head_repository.full_name == $repo)
+            ' "$GITHUB_EVENT_PATH" >/dev/null; then
+            echo "verified=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          title="$(jq -r '.workflow_run.display_title' "$GITHUB_EVENT_PATH")"
+          jobs_json="$(gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$TERMINAL_RUN_ID/attempts/1/jobs?per_page=100")"
+          verified="$(jq -r --arg title "$title" --argjson run "$TERMINAL_RUN_ID" '
+            [.jobs[] | select(.name == "terminal" and .conclusion == "success") |
+              select(.run_id == $run and .status == "completed")] as $jobs |
+            [$jobs[] | .steps[] | select(.conclusion == "success" and .status == "completed") | .name] as $steps |
+            (.total_count == 2 and (.jobs | length) == 2 and
+              ([.jobs[] | select(.name == "terminal")] | length) == 1 and ($jobs | length) == 1) and
+            (if $title == "Terminal Research R2" then
+              ($steps | map(select(. == "Require R2 input for an R2-only Foundation run")) | length) == 1 and
+              ($steps | map(select(. == "Preserve the research-only publication result")) | length) == 1
+            else
+              ($steps | index("Commit terminal intelligence without touching PAPER state") != null) and
+              ($steps | index("Confirm scheduled Foundation Terminal publication for PAPER") != null)
+            end)' <<< "$jobs_json")"
           [[ "$verified" == true || "$verified" == false ]]
           echo "verified=$verified" >> "$GITHUB_OUTPUT"
       - name: Exclude explicitly research-only operator releases from PAPER recovery

@@ -3,9 +3,9 @@ on:
   schedule:
     - cron: '17,47 13-21 * * 1-5'
   workflow_dispatch:
-  # Reuse an existing scheduled producer; never consume its artifacts.
+  # Scheduled upstream completions are wake-up signals only.
   workflow_run:
-    workflows: ['Fenice World Market Collection']
+    workflows: ['Fenice World Market Collection', 'Fenice World Terminal']
     types: [completed]
     branches: [main]
   pull_request:
@@ -50,12 +50,16 @@ jobs:
       (github.event_name == 'schedule' ||
        (github.event_name == 'workflow_dispatch' && github.actor == 'romitoorazio') ||
        (github.event_name == 'workflow_run' &&
-        github.event.workflow_run.name == 'Fenice World Market Collection' &&
-        github.event.workflow_run.event == 'schedule' &&
+        ((github.event.workflow_run.name == 'Fenice World Market Collection' &&
+          github.event.workflow_run.workflow_id == 406966348 &&
+          github.event.workflow_run.event == 'schedule') ||
+         (github.event.workflow_run.name == 'Fenice World Terminal' &&
+          github.event.workflow_run.workflow_id == 320401895 &&
+          github.event.workflow_run.event == 'workflow_run' &&
+          github.event.workflow_run.display_title == 'Terminal Research R2')) &&
         github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.head_branch == 'main' &&
         github.event.workflow_run.head_repository.full_name == github.repository &&
-        github.event.workflow_run.workflow_id == 406966348 &&
         github.event.workflow_run.run_attempt == 1))
     permissions:
       contents: read
@@ -81,15 +85,23 @@ jobs:
         if: github.event_name == 'workflow_run'
         env:
           GH_TOKEN: ${{ github.token }}
+          UPSTREAM_RUN_ID: ${{ github.event.workflow_run.id }}
+          UPSTREAM_WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
         run: |
           set -euo pipefail
           # Only sanitized scheduling metadata from the fixed workflow API.
           # Fail closed if delivery history is unavailable.
           gh api '/repos/romitoorazio/fenice-investment-system/actions/workflows/one-global-strategy-paper-cycle.yml/runs?event=schedule&branch=main&per_page=20' > "$RUNNER_TEMP/strategy-schedule-history.json"
+          if [[ "$UPSTREAM_WORKFLOW_ID" == 320401895 ]]; then
+            [[ "$UPSTREAM_RUN_ID" =~ ^[1-9][0-9]*$ ]]
+            gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$UPSTREAM_RUN_ID/attempts/1/jobs?per_page=100" > "$RUNNER_TEMP/strategy-terminal-jobs.json"
+          fi
           node --input-type=module <<'NODE'
-          import { readFileSync, appendFileSync } from 'node:fs';
+          import { existsSync, readFileSync, appendFileSync } from 'node:fs';
           import { assessStrategyScheduleRecovery } from './scripts/invoke-one-global-strategy-cycle.mjs';
+          const terminalJobsPath = process.env.RUNNER_TEMP + '/strategy-terminal-jobs.json';
           const result = assessStrategyScheduleRecovery({
+            terminalJobs: existsSync(terminalJobsPath) ? JSON.parse(readFileSync(terminalJobsPath, 'utf8')) : null,
             event: JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')),
             nowIso: new Date().toISOString(),
             sourceCommit: process.env.GITHUB_SHA,

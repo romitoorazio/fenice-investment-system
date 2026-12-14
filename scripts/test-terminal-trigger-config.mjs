@@ -56,7 +56,11 @@ try {
     assert.ifError(result.error);
     return {status:result.status,output:readFileSync(output,"utf8"),apiCalled:readFileSync(apiCalled,"utf8")};
   };
-  assert.deepEqual(run(payload([collect])),{status:0,output:"eligible=true\n",apiCalled:"called"});
+  assert.deepEqual(run(payload([collect])),{status:0,output:"eligible=true\nresearch_r2=false\n",apiCalled:"called"});
+  const r2Proof={name:"Confirm scheduled Foundation research R2 publication",status:"completed",conclusion:"success"};
+  assert.deepEqual(run(payload([{...collect,steps:[...collect.steps,r2Proof]}])),
+    {status:0,output:"eligible=true\nresearch_r2=true\n",apiCalled:"called"});
+  assert.notEqual(run(payload([{...collect,steps:[...collect.steps,r2Proof,r2Proof]}])).status,0);
   assert.deepEqual(run(payload([{...collect,conclusion:"skipped",steps:[]}])),{status:0,output:"eligible=false\n",apiCalled:"called"});
   for(const fixture of [payload([]),payload([collect,collect]),payload([{...collect,run_id:43}]),
     payload([{...collect,status:"in_progress"}]),payload([{...collect,conclusion:"failure"}]),
@@ -121,7 +125,7 @@ const stage=workflow.indexOf('Stage bounded Terminal research handoff');
 const retain=workflow.indexOf('Retain verified Terminal handoff before publication');
 const publish=workflow.indexOf('Commit terminal intelligence without touching PAPER state');
 assert.ok(stage>=0&&retain>stage&&publish>retain);
-const writer=workflow.slice(publish,workflow.indexOf('# Explicit provenance',publish));
+const writer=workflow.slice(publish,workflow.indexOf('- name: Preserve the research-only publication result',publish));
 assert.match(writer,/verify-and-stage/);
 assert.match(writer,/TERMINAL_PROTECTED_PUBLICATION_PENDING[\s\S]*exit 1\s*$/);
 const guards=[...writer.matchAll(/git ls-remote origin refs\/heads\/main/g)].map(x=>x.index);

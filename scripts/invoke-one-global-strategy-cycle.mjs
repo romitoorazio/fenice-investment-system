@@ -2,25 +2,40 @@
 import {STRATEGY_CYCLE_AUDIENCE} from '../lib/trading/one-global-cloud-workflow-auth.mjs';
 import {pathToFileURL} from 'node:url';
 /** Orchestration only: no market evidence, authority or execution decision.
- * The upstream is a fresh first-attempt scheduled run from the exact trusted
- * workflow. Its SHA can differ as main advances: it is only a wake-up signal.
+ * Accept a fresh first-attempt market schedule or a verified Terminal R2
+ * completion as a wake-up signal. Neither can supply execution inputs.
  * Never use artifacts or executable code from upstream; the current workflow
  * checkout and OIDC source SHA remain independently bound.
  */
-export function assessStrategyScheduleRecovery({event,nowIso,sourceCommit,runAttempt,directRuns}={}){
+export function assessStrategyScheduleRecovery({event,nowIso,sourceCommit,runAttempt,directRuns,terminalJobs}={}){
   const reject=reason=>({allowed:false,reason});
   const u=event?.workflow_run;
   const repo='romitoorazio/fenice-investment-system', id=1298430952;
+  const market=u?.name==='Fenice World Market Collection'&&u.workflow_id===406966348&&
+    event.workflow?.id===406966348&&event.workflow?.path==='.github/workflows/world-market-collection.yml'&&
+    u.event==='schedule';
+  const terminal=u?.name==='Fenice World Terminal'&&u.workflow_id===320401895&&
+    event.workflow?.id===320401895&&event.workflow?.path==='.github/workflows/terminal.yml'&&
+    u.event==='workflow_run'&&u.display_title==='Terminal Research R2';
   if(runAttempt!=='1'||!u||event.action!=='completed'||
     event.repository?.id!==id||event.repository?.full_name!==repo||
     u.head_repository?.id!==id||u.head_repository?.full_name!==repo||
-    u.name!=='Fenice World Market Collection'||u.workflow_id!==406966348||
-    event.workflow?.id!==406966348||event.workflow?.path!=='.github/workflows/world-market-collection.yml'||
-    u.event!=='schedule'||u.status!=='completed'||u.conclusion!=='success'||
+    (!market&&!terminal)||u.status!=='completed'||u.conclusion!=='success'||
     u.head_branch!=='main'||u.run_attempt!==1||
     typeof sourceCommit!=='string'||!/^[a-f0-9]{40}$/.test(sourceCommit)||
     typeof u.head_sha!=='string'||!/^[a-f0-9]{40}$/.test(u.head_sha))
     return reject('STRATEGY_RECOVERY_UNTRUSTED_ORIGIN');
+  if(terminal){
+    const jobs=terminalJobs?.jobs;
+    const job=Array.isArray(jobs)&&jobs.find(row=>row?.name==='terminal');
+    const proved=name=>Array.isArray(job?.steps)&&job.steps.filter(step=>step?.name===name).length===1&&
+      job.steps.some(step=>step?.name===name&&step.status==='completed'&&step.conclusion==='success');
+    if(!Number.isSafeInteger(u.id)||!Array.isArray(jobs)||jobs.length!==2||terminalJobs.total_count!==2||
+      jobs.filter(row=>row?.name==='terminal').length!==1||job.run_id!==u.id||job.status!=='completed'||
+      job.conclusion!=='success'||!proved('Require R2 input for an R2-only Foundation run')||
+      !proved('Preserve the research-only publication result'))
+      return reject('STRATEGY_RECOVERY_TERMINAL_R2_UNCONFIRMED');
+  }
   const now=Date.parse(nowIso),created=Date.parse(u.created_at);
   if(!Number.isFinite(now)||!Number.isFinite(created)||new Date(now).toISOString()!==nowIso||
     now<created||now-created>45*60*1000)
@@ -34,7 +49,7 @@ export function assessStrategyScheduleRecovery({event,nowIso,sourceCommit,runAtt
     return reject('STRATEGY_RECOVERY_DIRECT_HISTORY_UNAVAILABLE');
   // A delivered cron is not a missing cron, even if its job fails a market or
   // registry gate. Do not retry those failures through this delivery fallback.
-  if(directRuns.some(run=>run.head_sha===sourceCommit&&
+  if(directRuns.some(run=>
     Date.parse(run.created_at)<=now&&now-Date.parse(run.created_at)<=35*60*1000))
     return reject('STRATEGY_RECOVERY_DIRECT_CRON_ALREADY_DELIVERED');
   return {allowed:true,reason:'STRATEGY_RECOVERY_TRUSTED_SCHEDULED_UPSTREAM'};
@@ -79,7 +94,12 @@ export async function invokeStrategyCycle({env=process.env,fetcher=fetch,log=con
       ||(report.state==='NO_NEW_VIRTUAL_FILLS'&&report.newFills!==0)
       ||(report.state==='VIRTUAL_FILLS_COMMITTED_PRIVATE'&&!(Number.isSafeInteger(report.newFills)&&report.newFills>0)))
       throw Error('REPORT');
+    const recordedWait=report.decision==='ATTENDERE'&&report.state==='NO_NEW_VIRTUAL_FILLS'&&
+      report.eodState==='NO_QUALIFIED_PLAN'&&typeof report.decisionReceipt==='string'&&
+      /^[a-f0-9]{64}$/.test(report.decisionReceipt);
+    if((report.decision!==undefined||report.decisionReceipt!==undefined)&&!recordedWait)throw Error('REPORT');
     const safe={state:report.state,newFills:report.newFills,
+      ...(recordedWait?{decision:report.decision,decisionReceipt:report.decisionReceipt}:{}),
       ...(['OUTSIDE_POST_CLOSE_WINDOW','NO_QUALIFIED_PLAN','CLOSE_EVIDENCE_UNAVAILABLE','PLAN_RECORDED','FILL_COMMITTED'].includes(report.eodState)
         ?{eodState:report.eodState}:{}),
       ...(['VERIFIED','MISSING'].includes(report.marketRegistryState)?{marketRegistryState:report.marketRegistryState}:{}),
