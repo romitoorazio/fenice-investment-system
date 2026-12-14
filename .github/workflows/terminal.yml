@@ -1,4 +1,5 @@
 name: Fenice World Terminal
+run-name: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.display_title == 'Foundation Research R2' && 'Terminal Research R2' || 'Fenice World Terminal' }}
 
 on:
   workflow_dispatch:
@@ -76,6 +77,7 @@ jobs:
     timeout-minutes: 2
     outputs:
       eligible: ${{ steps.verify.outputs.eligible }}
+      research_r2: ${{ steps.verify.outputs.research_r2 }}
     steps:
       - name: Verify completed Foundation collection
         id: verify
@@ -103,7 +105,18 @@ jobs:
             ([.steps[] | select(.name == "Collect and validate sources")] |
               length == 1 and .[0].status == "completed" and .[0].conclusion == "success")
           ' <<< "$collect" >/dev/null
+          research_r2="$(jq -er '
+            [.steps[] | select(.name == "Confirm scheduled Foundation research R2 publication")] as $proof |
+            if ($proof | length) == 0 then false
+            elif ($proof | length) != 1 then error("Duplicate Foundation R2 proof")
+            elif $proof[0].status != "completed" then error("Incomplete Foundation R2 proof")
+            elif $proof[0].conclusion == "success" then true
+            elif $proof[0].conclusion == "skipped" then false
+            else error("Invalid Foundation R2 proof")
+            end | tostring
+          ' <<< "$collect")"
           echo "eligible=true" >> "$GITHUB_OUTPUT"
+          echo "research_r2=$research_r2" >> "$GITHUB_OUTPUT"
 
   terminal:
     needs: foundation_execution
@@ -184,6 +197,12 @@ jobs:
           R2_RESEARCH_ACCESS_KEY_ID: ${{ secrets.R2_RESEARCH_ACCESS_KEY_ID }}
           R2_RESEARCH_SECRET_ACCESS_KEY: ${{ secrets.R2_RESEARCH_SECRET_ACCESS_KEY }}
         run: node scripts/stage-research-foundation-input.mjs
+
+      - name: Require R2 input for an R2-only Foundation run
+        if: needs.foundation_execution.outputs.research_r2 == 'true'
+        env:
+          FOUNDATION_INPUT_OUTCOME: ${{ steps.foundation_input.outcome }}
+        run: test "$FOUNDATION_INPUT_OUTCOME" = success
 
       - name: Require current canonical Foundation for protected Committee publication
         id: canonical
@@ -308,9 +327,13 @@ jobs:
 
       - name: Preserve the research-only publication result
         if: steps.foundation_input.outcome == 'success'
+        env:
+          FOUNDATION_RESEARCH_R2: ${{ needs.foundation_execution.outputs.research_r2 }}
+          TERMINAL_SHADOW_OUTCOME: ${{ steps.research_shadow.outcome }}
         run: |
-          echo "::notice::TERMINAL_RESEARCH_ONLY: no canonical Committee publication or PAPER provenance"
-          exit 1
+          test "$FOUNDATION_RESEARCH_R2" = true
+          test "$TERMINAL_SHADOW_OUTCOME" = success
+          echo "TERMINAL_RESEARCH_ONLY: verified R2 publication"
 
       # Explicit provenance for the existing R2 recovery workflow. Never mark
       # push/manual refreshes or a failed Foundation as scheduled market work.

@@ -396,7 +396,8 @@ const stagedAt=foundationWorkflow.indexOf('- name: Stage bounded Foundation rese
 const archivedAt=foundationWorkflow.indexOf('- name: Retain verified Foundation handoff before publication');
 const publicationAt=foundationWorkflow.indexOf('- name: Commit data history without touching PAPER state');
 assert.ok(stagedAt>=0&&archivedAt>stagedAt&&publicationAt>archivedAt);
-const handoffShell=foundationWorkflow.slice(publicationAt);
+const [handoffShell,researchStep]=foundationWorkflow.slice(publicationAt)
+  .split(/\n\s+# Exact R2 readback[\s\S]*?- name: Confirm scheduled Foundation research R2 publication/);
 assert.match(handoffShell,/branch="data\/foundation-handoff-\$GITHUB_RUN_ID-\$GITHUB_RUN_ATTEMPT"/);
 assert.match(handoffShell,/verify-and-stage/);
 assert.match(handoffShell,/FOUNDATION_PROTECTED_PUBLICATION_PENDING/);
@@ -451,14 +452,8 @@ node(){
   [[ "$MODE" != verify-failed ]]
 }
 `;
-  const pilot=mode.startsWith('pilot-');
   return spawnSync('bash',['-c',harness+'\n'+actualPublicationShell],{encoding:'utf8',env:{
-    ...process.env,BASE:sha,NEXT:next,BRANCH:branch,MODE:mode,
-    GITHUB_EVENT_NAME:mode==='pilot-push'?'push':'schedule',
-    FOUNDATION_R2_ONLY:String(pilot),
-    FOUNDATION_SHADOW_ENABLED:String(mode!=='pilot-no-shadow'),
-    FOUNDATION_CONSUMPTION_ENABLED:String(mode!=='pilot-no-consumption'),
-    FOUNDATION_SHADOW_OUTCOME:mode==='pilot-failed'?'failure':mode==='pilot-skipped'?'skipped':'success'
+    ...process.env,BASE:sha,NEXT:next,BRANCH:branch,MODE:mode
   }});
 }
 for(const mode of ['wrong-repo','invalid-run','wrong-checkout','stale-first','existing','lookup-failed','verify-failed','stale-after-commit']){
@@ -474,29 +469,21 @@ for(const mode of ['push-failed','readback-mismatch','readback-missing','success
   else assert.doesNotMatch(result.stdout,/FOUNDATION_HANDOFF_BRANCH=/,mode);
 }
 console.log('Foundation publication shell: stale refs, validation, branch collision, lookup failure and readback fail closed PASS');
-const pilotGuard=handoffShell.indexOf('if [[ "${GITHUB_EVENT_NAME:-}" == schedule');
-assert.ok(pilotGuard>=0&&pilotGuard<handoffShell.indexOf('verify-and-stage'));
-const publisherTokenGate=foundationWorkflow.split('- name: Mint scoped Fenice Publisher token')[1].split('id: publisher-token')[0];
-assert.ok(publisherTokenGate.includes("if: github.ref == 'refs/heads/main'"));
-assert.ok(publisherTokenGate.includes("!(github.event_name == 'schedule' && (vars.FENICE_FOUNDATION_RESEARCH_R2_ONLY_ENABLED == 'true' || github.event.schedule == '47 1,4,7,10,13,16,19,22 * * *'))"));
-assert.ok(foundationWorkflow.split('jobs:\n  collect:\n')[1].split('    permissions:')[0].includes("if: github.event_name != 'schedule' || github.event.schedule != '47 1,4,7,10,13,16,19,22 * * *' || (vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true' && vars.FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED == 'true')"));
-assert.match(handoffShell,/FOUNDATION_SHADOW_OUTCOME: \$\{\{ steps\.research_shadow\.outcome \}\}/);
-for(const mode of ['pilot-verified','pilot-no-shadow','pilot-no-consumption','pilot-failed','pilot-skipped']){
-  const result=runFoundationPublicationStub(mode);
-  assert.notEqual(result.status,0,mode); // Never signal legacy/PAPER success.
-  assert.doesNotMatch(result.stdout,/STUB_VERIFY|STUB_COMMIT|STUB_PUSH|FOUNDATION_HANDOFF_BRANCH=/,mode);
-  if(mode==='pilot-verified'){
-    assert.match(result.stdout,/FOUNDATION_RESEARCH_R2_ONLY_VERIFIED[\s\S]*FOUNDATION_LEGACY_PUBLICATION_NOT_ATTEMPTED/);
-  }else{
-    assert.match(result.stdout,/FOUNDATION_R2_ONLY_UNCONFIRMED/);
-    assert.doesNotMatch(result.stdout,/FOUNDATION_RESEARCH_R2_ONLY_VERIFIED/);
-  }
+const backupCron="47 1,4,7,10,13,16,19,22 * * *";
+const backupCondition="github.event_name == 'schedule' && github.event.schedule == '"+backupCron+"'";
+assert.ok(handoffShell.includes("if: ${{ !("+backupCondition+") }}"));
+assert.ok(researchStep.includes("if: ${{ "+backupCondition+" }}"));
+assert.match(researchStep,/FOUNDATION_SHADOW_OUTCOME: \$\{\{ steps\.research_shadow\.outcome \}\}/);
+for(const [shadow,consumption,outcome,verified] of [
+  ['true','true','success',true],['false','true','success',false],
+  ['true','false','success',false],['true','true','failure',false],['true','true','skipped',false]
+]){
+  const result=spawnSync('bash',['-c',researchStep.split('run: |\n')[1]],{encoding:'utf8',env:{
+    FOUNDATION_SHADOW_ENABLED:shadow,FOUNDATION_CONSUMPTION_ENABLED:consumption,FOUNDATION_SHADOW_OUTCOME:outcome
+  }});
+  assert.equal(result.status===0,verified);
+  assert.match(result.stdout,verified?/FOUNDATION_RESEARCH_R2_ONLY_VERIFIED/:/FOUNDATION_R2_ONLY_UNCONFIRMED/);
 }
-const pilotPush=runFoundationPublicationStub('pilot-push');
-assert.notEqual(pilotPush.status,0);
-assert.match(pilotPush.stdout,/STUB_VERIFY[\s\S]*STUB_COMMIT[\s\S]*STUB_PUSH/);
-assert.doesNotMatch(pilotPush.stdout,/FOUNDATION_RESEARCH_R2_ONLY_VERIFIED/);
-console.log('Foundation scheduled R2-only pilot: verified publication, missing evidence, non-scheduled event, no legacy write or PAPER authority PASS');
 await import('./test-foundation-protected-handoff.mjs');
 console.log('Foundation protected handoff and shadow eligibility: PASS');
 

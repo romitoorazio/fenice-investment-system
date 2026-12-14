@@ -68,3 +68,21 @@ assert.equal(assessStrategyScheduleRecovery({...preflight,directRuns:[{...recent
 assert.equal(assessStrategyScheduleRecovery({...preflight,directRuns:undefined}).allowed,false);
 assert.equal(assessStrategyScheduleRecovery({...preflight,directRuns:[{...recentDirect,event:'push'}]}).allowed,false);
 console.log('PASS bounded scheduled recovery: exact repo, workflow, SHA, event, first attempt, UTC window and direct delivery guard.');
+
+
+const terminalEvent={...event,workflow:{id:320401895,path:'.github/workflows/terminal.yml'},
+  workflow_run:{...event.workflow_run,id:42,name:'Fenice World Terminal',workflow_id:320401895,
+    event:'workflow_run',display_title:'Terminal Research R2'}};
+const terminalJob={name:'terminal',run_id:42,status:'completed',conclusion:'success',steps:[
+  'Require R2 input for an R2-only Foundation run','Preserve the research-only publication result'
+].map(name=>({name,status:'completed',conclusion:'success'}))};
+const terminalJobs={total_count:2,jobs:[{name:'foundation_execution'},terminalJob]};
+const terminalPreflight={...preflight,event:terminalEvent,terminalJobs};
+assert.equal(assessStrategyScheduleRecovery(terminalPreflight).allowed,true);
+for(const badJob of [{...terminalJob,run_id:43},{...terminalJob,steps:[]},
+  {...terminalJob,steps:terminalJob.steps.map(step=>({...step,conclusion:'skipped'}))}]){
+  assert.equal(assessStrategyScheduleRecovery({...terminalPreflight,
+    terminalJobs:{...terminalJobs,jobs:[terminalJobs.jobs[0],badJob]}}).allowed,false);
+}
+assert.equal(assessStrategyScheduleRecovery({...terminalPreflight,directRuns:[recentDirect]}).allowed,false);
+assert.equal(assessStrategyScheduleRecovery({...terminalPreflight,terminalJobs:null}).allowed,false);

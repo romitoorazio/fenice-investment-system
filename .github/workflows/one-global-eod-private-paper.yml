@@ -388,7 +388,8 @@ jobs:
          github.event.workflow_run.name == 'Fenice World V7 EOD Research' ||
          (github.event.workflow_run.name == 'Fenice World Terminal' && github.event.workflow_run.event == 'workflow_run') ||
          ((github.event.workflow_run.name == 'Fenice Production CI' ||
-           github.event.workflow_run.name == 'Fenice Foundation' ||
+           (github.event.workflow_run.name == 'Fenice Foundation' &&
+            github.event.workflow_run.display_title != 'Foundation Research R2') ||
            github.event.workflow_run.name == 'Fenice ONE GLOBAL — Unified PAPER Evidence' ||
            github.event.workflow_run.name == 'Fenice World Market Collection') &&
           github.event.workflow_run.event == 'schedule'))))
