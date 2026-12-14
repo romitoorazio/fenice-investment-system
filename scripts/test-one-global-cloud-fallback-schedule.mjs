@@ -52,9 +52,9 @@ assert.ok(r2Job.indexOf('id: release_scope') < r2Job.indexOf('id: ci_recovery'))
 assert.ok(r2Job.includes('RESEARCH_ONLY_RELEASE_NO_PAPER_RECOVERY'));
 assert.match(r2Job,/id-token: write/);
 assert(r2Job.includes("if: github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Fenice World Terminal'"));
-assert(r2Job.includes('actions/runs/$TERMINAL_RUN_ID/jobs?filter=latest'));
+assert(r2Job.includes('actions/runs/$TERMINAL_RUN_ID/attempts/1/jobs?per_page=100'));
 assert(r2Job.includes('select(.name == "terminal" and .conclusion == "success")'));
-assert(r2Job.includes('select(.conclusion == "success") | .name'));
+assert(r2Job.includes('select(.conclusion == "success" and .status == "completed") | .name'));
 assert(r2Job.includes('($steps | index("Commit terminal intelligence without touching PAPER state") != null) and'));
 assert(r2Job.includes('($steps | index("Confirm scheduled Foundation Terminal publication for PAPER") != null)'));
 assert(r2Job.includes('echo "verified=$verified" >> "$GITHUB_OUTPUT"'));

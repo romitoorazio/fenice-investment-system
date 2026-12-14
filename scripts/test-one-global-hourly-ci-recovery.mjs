@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
 import {assessOneGlobalHourlyCiRecovery as gate,describePaperTrigger}
   from '../lib/trading/one-global-hourly-ci-recovery-window.mjs';
 
@@ -96,15 +97,57 @@ assert.match(r2Job,/id-token: write/);
 assert.match(r2Job,/actions: read/);
 assert(r2Job.includes("github.event.workflow_run.name == 'Fenice World Terminal' && github.event.workflow_run.event == 'workflow_run'"));
 assert(r2Job.includes("if: github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Fenice World Terminal'"));
-assert(r2Job.includes('actions/runs/$TERMINAL_RUN_ID/jobs?filter=latest'));
+assert(r2Job.includes('actions/runs/$TERMINAL_RUN_ID/attempts/1/jobs?per_page=100'));
 assert(r2Job.includes('select(.name == "terminal" and .conclusion == "success")'));
-assert(r2Job.includes('select(.conclusion == "success") | .name'));
+assert(r2Job.includes('select(.conclusion == "success" and .status == "completed") | .name'));
 assert(r2Job.includes('($steps | index("Commit terminal intelligence without touching PAPER state") != null) and'));
 assert(r2Job.includes('($steps | index("Confirm scheduled Foundation Terminal publication for PAPER") != null)'));
 for(const proof of ['.workflow.id == 320401895','.workflow_run | .workflow_id == 320401895',
   '.run_attempt == 1','/attempts/1/jobs?per_page=100','if $title == "Terminal Research R2" then',
   'Require R2 input for an R2-only Foundation run','Preserve the research-only publication result'])
   assert(r2Job.includes(proof),proof);
+// Execute the actual workflow predicates against authentic-shaped and malformed fixtures.
+const identityFilter=r2Job.match(/if ! jq -e --arg repo "\$GITHUB_REPOSITORY" '([\s\S]*?)' "\$GITHUB_EVENT_PATH"/)?.[1];
+const jobsFilter=r2Job.match(/jq -r --arg title "\$title" --argjson run "\$TERMINAL_RUN_ID" '([\s\S]*?)' <<< "\$jobs_json"/)?.[1];
+assert.ok(identityFilter&&jobsFilter,'Terminal provenance predicates must be executable');
+const trustedRepo='romitoorazio/fenice-investment-system';
+const terminalEvent={action:'completed',repository:{full_name:trustedRepo},
+  workflow:{id:320401895,path:'.github/workflows/terminal.yml'},
+  workflow_run:{workflow_id:320401895,name:'Fenice World Terminal',event:'workflow_run',
+    run_attempt:1,status:'completed',conclusion:'success',head_branch:'main',
+    head_repository:{full_name:trustedRepo},display_title:'Terminal Research R2'}};
+const identityStatus=event=>spawnSync('jq',['-e','--arg','repo',trustedRepo,identityFilter],{
+  input:JSON.stringify(event),encoding:'utf8'}).status;
+assert.equal(identityStatus(terminalEvent),0);
+for(const event of [{...terminalEvent,action:'requested'},{...terminalEvent,repository:{}},
+  {...terminalEvent,workflow:{}},{...terminalEvent,workflow:{...terminalEvent.workflow,id:1}},
+  {...terminalEvent,workflow:{...terminalEvent.workflow,path:'.github/workflows/other.yml'}},
+  {...terminalEvent,workflow_run:{}},
+  ...[{workflow_id:1},{run_attempt:2},{conclusion:'failure'},{head_branch:'other'},
+    {event:'push'},{head_repository:{full_name:'other/repo'}}].map(delta=>({
+      ...terminalEvent,workflow_run:{...terminalEvent.workflow_run,...delta}}))])
+  assert.notEqual(identityStatus(event),0,JSON.stringify(event));
+const r2Steps=['Require R2 input for an R2-only Foundation run','Preserve the research-only publication result'];
+const legacySteps=['Commit terminal intelligence without touching PAPER state','Confirm scheduled Foundation Terminal publication for PAPER'];
+const makeJobs=names=>({total_count:2,jobs:[{name:'foundation_execution'},{
+  name:'terminal',run_id:42,status:'completed',conclusion:'success',
+  steps:names.map(name=>({name,status:'completed',conclusion:'success'}))}]});
+const verifiesJobs=(fixture,title='Terminal Research R2')=>{
+  const result=spawnSync('jq',['-r','--arg','title',title,'--argjson','run','42',jobsFilter],{
+    input:JSON.stringify(fixture),encoding:'utf8'});
+  assert.equal(result.status,0,result.stderr);
+  return result.stdout.trim()==='true';
+};
+assert.equal(verifiesJobs(makeJobs(r2Steps)),true);
+assert.equal(verifiesJobs(makeJobs(legacySteps),'Fenice World Terminal'),true);
+assert.equal(verifiesJobs(makeJobs(legacySteps)),false);
+assert.equal(verifiesJobs(makeJobs(r2Steps),'Fenice World Terminal'),false);
+assert.equal(verifiesJobs(makeJobs([r2Steps[0]])),false);
+assert.equal(verifiesJobs(makeJobs([...r2Steps,r2Steps[1]])),false);
+const wrongRun=makeJobs(r2Steps);wrongRun.jobs[1].run_id=43;
+assert.equal(verifiesJobs(wrongRun),false);
+const skipped=makeJobs(r2Steps);skipped.jobs[1].steps[1].conclusion='skipped';
+assert.equal(verifiesJobs(skipped),false);
 assert(r2Job.includes('echo "verified=$verified" >> "$GITHUB_OUTPUT"'));
 assert(r2Job.includes('[[ "$verified" == true || "$verified" == false ]]'));
 assert(r2Job.includes("FENICE_TERMINAL_PUBLICATION_VERIFIED: ${{ steps.terminal_provenance.outputs.verified }}"));

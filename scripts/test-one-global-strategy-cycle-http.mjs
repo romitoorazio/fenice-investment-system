@@ -78,14 +78,28 @@ const terminal={generatedAt:'2026-12-14T15:10:00.000Z',mode:'research',
   worldResearch:{brokerOrdersAllowed:false,paperEligible:0},guardrails:{violations:[]}};
 const canonical={foundationCommit,foundationGeneratedAt:foundation.generatedAt,
   terminalGeneratedAt:terminal.generatedAt,generatedAt:'2026-12-14T15:11:00.000Z',allDecisions:[]};
+const proofRoot='https://raw.githubusercontent.com/romitoorazio/fenice-investment-system/';
+const proofUrls={
+  committee:proofRoot+source+'/data/investment-committee.json',
+  terminal:proofRoot+source+'/data/terminal-intelligence.json',
+  foundation:proofRoot+source+'/data/latest-snapshot.json',
+  claimed:proofRoot+foundationCommit+'/data/latest-snapshot.json'
+};
+const proofRequests=[];
 const proofFetch=async url=>{
-  if(url.endsWith('/investment-committee.json'))return Response.json(canonical);
-  if(url.endsWith('/terminal-intelligence.json'))return Response.json(terminal);
-  if(url.includes('/'+source+'/'))return Response.json(foundation);
-  if(url.includes('/'+foundationCommit+'/'))return Response.json(foundation);
-  return Response.json({...foundation,version:38});
+  proofRequests.push(url);
+  if(url===proofUrls.committee)return Response.json(canonical);
+  if(url===proofUrls.terminal)return Response.json(terminal);
+  if(url===proofUrls.foundation||url===proofUrls.claimed)return Response.json(foundation);
+  throw Error('unexpected revision or path');
 };
 assert.equal(await verifyStrategyWaitProvenance(source,canonical,proofFetch),true);
+assert.deepEqual([...proofRequests].sort(),Object.values(proofUrls).sort());
+const largeSnapshotFetch=bytes=>async url=>
+  url===proofUrls.foundation||url===proofUrls.claimed
+    ?Response.json({...foundation,padding:'x'.repeat(bytes)}):proofFetch(url);
+assert.equal(await verifyStrategyWaitProvenance(source,canonical,largeSnapshotFetch(3_605_296)),true);
+assert.equal(await verifyStrategyWaitProvenance(source,canonical,largeSnapshotFetch(5_000_001)),false);
 assert.equal(await verifyStrategyWaitProvenance(source,{...canonical,foundationCommit:'e'.repeat(40)},proofFetch),false);
 assert.equal(await verifyStrategyWaitProvenance(source,{...canonical,foundationGeneratedAt:terminal.generatedAt},proofFetch),false);
 assert.equal(await verifyStrategyWaitProvenance(source,{...canonical,researchOnly:true},proofFetch),false);
