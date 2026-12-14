@@ -5,6 +5,7 @@ import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {canonicalFoundationTime,requireCurrentFoundation} from './foundation-protected-handoff.mjs';
 const TOP=new Set(['calibration-analysis','dcf-analysis','decision-ledger','investment-committee','one-global-forward-research-ledger','terminal-alerts','terminal-intelligence','terminal-state'].map(x=>'data/'+x+'.json'));
 const RAW=/^data\/committee-history\/\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z\.json$/;
 const HISTORY=/^data\/history\/\d{4}-\d{2}-\d{2}-terminal(?:-validated)?\.json$/;
@@ -42,6 +43,14 @@ function assertSafety(root,archive=root){
   const t=read('data/terminal-intelligence.json');
   if(t.mode!=='research'||!Array.isArray(t.guardrails?.violations)||t.guardrails.violations.length!==0||
      t.worldResearch?.brokerOrdersAllowed!==false||t.worldResearch?.paperEligible!==0)die('UNSAFE_TERMINAL');
+  const committee=read('data/investment-committee.json');
+  const foundation=requireCurrentFoundation(root);
+  const times=[foundation.generatedAt,t.generatedAt,committee.generatedAt].map(canonicalFoundationTime);
+  if([t,committee].some(value=>Object.hasOwn(value,'foundationInput')||value.researchOnly===true)
+    ||committee.foundationCommit!==foundation.commit||committee.foundationGeneratedAt!==foundation.generatedAt
+    ||committee.terminalGeneratedAt!==t.generatedAt
+    ||!(times[0]<=times[1]&&times[1]<=times[2]&&times[2]<=Date.now())
+    ||!Array.isArray(committee.allDecisions))die('COMMITTEE_INPUT_UNVERIFIED');
   const decisionPath='data/decision-ledger.json';
   const d=JSON.parse(readSafe(root,decisionPath));
   const policy=d.retentionPolicy;
@@ -94,7 +103,7 @@ export function stageTerminalHandoff({root,archive,env}){
   const c=context(env,root);
   if(fs.existsSync(archive)||path.resolve(archive).startsWith(root+path.sep))die('ARCHIVE_PATH_INVALID');
   const names=changed(root);
-  if(!names.includes('data/terminal-intelligence.json'))die('SNAPSHOT_REQUIRED');
+  if(!['data/terminal-intelligence.json','data/investment-committee.json'].every(p=>names.includes(p)))die('SNAPSHOT_REQUIRED');
   assertSafety(root);
   const records=[];let total=0;
   for(const p of names){
@@ -116,7 +125,7 @@ export function verifyTerminalHandoff({root,archive,env}){
   const m=JSON.parse(readSafe(archive,'manifest.json'));
   for(const [k,v] of Object.entries(c))if(m[k]!==v)die('MANIFEST_CONTEXT');
   const names=changed(root);
-  if(!names.includes('data/terminal-intelligence.json'))die('SNAPSHOT_REQUIRED');
+  if(!['data/terminal-intelligence.json','data/investment-committee.json'].every(p=>names.includes(p)))die('SNAPSHOT_REQUIRED');
   if(!Array.isArray(m.files)||m.files.length!==names.length||m.files.some((x,i)=>x?.path!==names[i]))die('MANIFEST_SCOPE');
   let total=0;
   for(const x of m.files){

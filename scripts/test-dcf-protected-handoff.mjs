@@ -52,7 +52,8 @@ try{
   git('reset','--',file);
   fs.writeFileSync(path.join(archive,file),'tampered');assert.throws(()=>verifyDcfHandoff(args),/INTEGRITY_MISMATCH/);
   const workflow=fs.readFileSync(new URL('../.github/workflows/valuation.yml',import.meta.url),'utf8');
-  assert.doesNotMatch(workflow.split('concurrency:')[0],/data\/(fundamental-research|terminal-intelligence)\.json/);
+  assert.doesNotMatch(workflow.split('concurrency:')[0],/data\/(fundamental-research|terminal-intelligence)\.json|^  (schedule|push):/m);
+  assert.match(workflow,/committee\.terminalGeneratedAt!==stamp/);
   assert.match(JSON.parse(fs.readFileSync(new URL('../package.json',import.meta.url))).scripts.terminal,/run-dcf-engine\.mjs/);
   assert.equal(workflow.split("steps.dcf_handoff.outputs.changed == 'true'").length-1,3);
   assert.doesNotMatch(workflow,/git reset --hard/);

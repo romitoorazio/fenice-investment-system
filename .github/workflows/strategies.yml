@@ -28,6 +28,7 @@ concurrency:
 
 jobs:
   strategies:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
@@ -35,7 +36,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Setup Node.js
@@ -74,33 +75,28 @@ jobs:
       - name: Verify finalized strategy summary consistency
         run: node scripts/test-strategy-report-consistency.mjs
 
-      - name: Commit strategy analysis
-        run: |
-          git config user.name "fenice-strategy-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Stage bounded protected research data handoff
+        run: bash scripts/protected-analytic-handoff.sh stage strategies
 
-          generated_file="$(mktemp)"
-          cp data/strategy-lab.json "$generated_file"
+      - name: Retain verified research handoff
+        uses: actions/upload-artifact@v4
+        with:
+          name: strategies-handoff-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/strategies-handoff/
+          if-no-files-found: error
+          retention-days: 7
 
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git reset --hard origin/main
-            cp "$generated_file" data/strategy-lab.json
-            git add data/strategy-lab.json
+      - name: Mint scoped Fenice Publisher token
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push')
+        id: publisher-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.FENICE_PUBLISHER_APP_ID }}
+          private-key: ${{ secrets.FENICE_PUBLISHER_PRIVATE_KEY }}
+          permission-contents: read
+          permission-pull-requests: write
 
-            if git diff --cached --quiet; then
-              echo "No strategy changes to commit"
-              exit 0
-            fi
-
-            git commit -m "Update Fenice strategy robustness"
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-
-            echo "Push race detected, retrying ($attempt/3)"
-            sleep $((attempt * 2))
-          done
-
-          echo "Unable to publish strategy analysis after 3 attempts"
-          exit 1
+      - name: Publish protected research handoff
+        env:
+          GH_TOKEN: ${{ steps.publisher-token.outputs.token }}
+        run: bash scripts/protected-analytic-handoff.sh publish strategies

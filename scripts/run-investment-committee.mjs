@@ -244,7 +244,9 @@ if(foundationInput){
   requireFoundationInputProof(terminal.foundationInput,foundationInput,TERMINAL_FOUNDATION_FILES);
   requireFoundationInputProof(dcf.foundationInput,foundationInput,DCF_FOUNDATION_FILES);
 }
-const sourceHealth = await readJson('global-source-health.json', { qualityScore: null, gate: 'UNKNOWN' });
+const sourceHealth = foundationInput
+  ? foundationInput.data['global-source-health.json'] ?? {gate:'UNKNOWN'}
+  : await readJson('global-source-health.json', {gate:'UNKNOWN'});
 const calibration = await readJson('calibration-analysis.json', { horizons: {} });
 const strategies = await readJson('strategy-lab.json', null);
 const calibrationPolicy = selectCalibrationPolicy(calibration);
@@ -289,6 +291,10 @@ const report = {
   ...(foundationInput ? {foundationInput:foundationInputProof(foundationInput,TERMINAL_FOUNDATION_FILES)} : {}),
   version: 1,
   generatedAt: now.toISOString(),
+  terminalGeneratedAt: terminal.generatedAt,
+  foundationGeneratedAt: snapshot.generatedAt,
+  ...(process.env.FENICE_CANONICAL_FOUNDATION_COMMIT && !foundationInput
+    ? {foundationCommit:process.env.FENICE_CANONICAL_FOUNDATION_COMMIT} : {}),
   engine: 'Fenice Investment Committee v1',
   capitalEuro: CAPITAL,
   goal: {

@@ -4,7 +4,7 @@ set -euo pipefail
 mode="$1"
 kind="$2"
 case "$kind:$mode" in
-  autonomous:stage|autonomous:publish|global-sources:stage|global-sources:publish|quality:open|financial-snapshot:stage|financial-snapshot:publish|europe-universe:stage|europe-universe:publish|world-equity:stage|world-equity:publish|world-equity:restore|v7-shadow:stage|v7-shadow:publish|v7-shadow:restore|official-listing:stage|official-listing:publish|official-listing:restore|foundation:request|terminal:request|dcf:request|v8-observation:stage|v8-observation:publish) ;;
+  autonomous:stage|autonomous:publish|global-sources:stage|global-sources:publish|strategies:stage|strategies:publish|quality:open|financial-snapshot:stage|financial-snapshot:publish|europe-universe:stage|europe-universe:publish|world-equity:stage|world-equity:publish|world-equity:restore|v7-shadow:stage|v7-shadow:publish|v7-shadow:restore|official-listing:stage|official-listing:publish|official-listing:restore|foundation:request|terminal:request|dcf:request|v8-observation:stage|v8-observation:publish) ;;
   world-v7-eod:stage|world-v7-eod:publish|world-v7-eod:restore) ;;
   *) exit 1 ;;
 esac
@@ -21,6 +21,47 @@ require_current() {
 branch="data/$kind-handoff-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
 archive="$RUNNER_TEMP/$kind-handoff"
 patch_flags=(--cached --binary --no-renames)
+validate_recent_report() {
+  case "$kind" in
+    global-sources|autonomous|strategies) ;;
+    *) return 0 ;;
+  esac
+  node --input-type=module - "$kind" <<'NODE'
+import {execFileSync} from 'node:child_process';
+import {isDeepStrictEqual} from 'node:util';
+import {summarizeSourceHealth} from './lib/intelligence/source-health-summary.mjs';
+const kind=process.argv[2],now=Date.now();
+const read=name=>JSON.parse(execFileSync('git',['show',':data/'+name+'.json'],{encoding:'utf8',maxBuffer:6_000_000}));
+const time=report=>{
+  const ms=Date.parse(report?.generatedAt);
+  if(!(ms<=now&&now-ms<=45*60_000)||new Date(ms).toISOString()!==report.generatedAt)
+    throw Error('ANALYTIC_HANDOFF_STALE_OR_FUTURE');
+  return ms;
+};
+if(kind==='strategies'){
+  const report=read('strategy-lab');
+  time(report);
+  if(!Array.isArray(report.assets)||report.assets.length!==report.assetCount||report.assetCount<12
+    ||!Number.isFinite(report.coveragePercent)||report.coveragePercent<60||!report.source)
+    throw Error('STRATEGY_HANDOFF_COVERAGE_INVALID');
+}else{
+  const health=read('global-source-health');
+  const healthAt=time(health);
+  const expected=summarizeSourceHealth(read('global-source-registry'),health.sources);
+  if(!['GREEN','AMBER'].includes(health.gate)
+    ||!Object.entries(expected).every(([key,value])=>isDeepStrictEqual(health[key],value))
+    ||health.sources.some(source=>source.checkedAt!==health.generatedAt))
+    throw Error('ANALYTIC_HANDOFF_SOURCE_GATE_INVALID');
+  if(kind==='autonomous'){
+    const snapshot=read('latest-snapshot'),snapshotAt=time(snapshot);
+    if(snapshotAt<healthAt||snapshotAt-healthAt>30*60_000
+      ||!Array.isArray(snapshot.providers)||!Array.isArray(snapshot.markets)||!Array.isArray(snapshot.discoveries)
+      ||snapshot.executionPolicy?.autonomousTrading!==false||snapshot.executionPolicy?.humanConfirmationRequired!==true)
+      throw Error('AUTONOMOUS_HANDOFF_INPUT_MISMATCH');
+  }
+}
+NODE
+}
 if [[ "$kind" == world-v7-eod ]]; then
   # Full IDs keep V7 patches stable across runner checkouts.
   # Europe keeps the patch format expected by its separate restore step.
@@ -33,6 +74,7 @@ if [[ "$mode" == stage ]]; then
   case "$kind" in
     autonomous) git add -- data/latest-snapshot.json data/global-source-health.json ;;
     global-sources) git add -A -- data/global-source-health.json data/source-history ;;
+    strategies) git add -- data/strategy-lab.json ;;
     financial-snapshot) git add -- data/latest-snapshot.json ;;
     europe-universe) git add -- data/europe-instrument-universe.json ;;
     world-equity) git add -- data/world-equity-funnel-status.json ;;
@@ -48,6 +90,7 @@ if [[ "$mode" == stage ]]; then
   while IFS= read -r -d '' p; do
     case "$kind:$p" in
       autonomous:data/latest-snapshot.json|autonomous:data/global-source-health.json|global-sources:data/global-source-health.json) ;;
+      strategies:data/strategy-lab.json) ;;
       financial-snapshot:data/latest-snapshot.json|europe-universe:data/europe-instrument-universe.json) ;;
       world-equity:data/world-equity-funnel-status.json|world-v7-eod:data/world-v7-eod-research.json) ;;
       v7-shadow:data/shadow-calibration.json|v7-shadow:data/shadow-calibration-ledger.json) ;;
@@ -59,6 +102,7 @@ if [[ "$mode" == stage ]]; then
       *) echo "::error::ANALYTIC_HANDOFF_SCOPE"; exit 1 ;;
     esac
   done < <(git diff --cached --no-renames --name-only -z)
+  validate_recent_report
   git diff --cached --check
   node scripts/scan-repository-secrets.mjs
   mkdir "$archive"
@@ -155,6 +199,7 @@ if [[ "$mode" == publish ]]; then
   cmp "$archive/changes.patch" <(git diff "${patch_flags[@]}")
   if git diff --cached --quiet; then echo ANALYTIC_HANDOFF_NO_CHANGES; exit 0; fi
   require_current
+  validate_recent_report
   # The legacy financial writer is serialized. Retain the fresh artifact, but
   # do not accumulate another review request while one is already open.
   # Never discard the timestamp or overwrite a branch under review.
@@ -189,7 +234,7 @@ echo "ANALYTIC_HANDOFF_BRANCH=$branch"
 # V8 / economic evidence and every other kind keep the independent draft gate.
 draft=true
 case "$kind" in
-  foundation|terminal|dcf|world-v7-eod|v7-shadow) draft=false ;;
+  foundation|terminal|dcf|world-v7-eod|v7-shadow|global-sources|autonomous|strategies) draft=false ;;
 esac
 verify_request() {
   gh pr view "$branch" --repo "$GITHUB_REPOSITORY" --json state,isDraft,baseRefName,baseRefOid,headRefName,headRefOid,isCrossRepository |

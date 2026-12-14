@@ -9,6 +9,13 @@ const SHA=/^[a-f0-9]{40}$/;
 const COMMAND="@cubic-dev-ai review this PR";
 const BOT="coderabbitai[bot]";
 const isBot=(user,login)=>user?.login===login&&user?.type==="Bot";
+const isPublisherSkip=comment=>isBot(comment?.user,BOT)
+  &&typeof comment.body==="string"
+  &&comment.body.includes("<!-- coderabbit-ai-generated:v1 -->")
+  &&comment.body.includes("<!-- This is an auto-generated comment: skip review by coderabbit.ai -->")
+  &&comment.body.includes("Bot user detected.");
+const isResearchHandoff=pr=>isBot(pr?.user,"fenice-publisher[bot]")
+  &&/^data\/(foundation|terminal|global-sources|autonomous|strategies)-handoff-[1-9]\d*-[1-9]\d*$/.test(pr.head.ref??"");
 const isRateLimited=comment=>isBot(comment?.user,BOT)
   &&typeof comment.body==="string"
   &&((comment.body.includes("<!-- coderabbit-ai-generated:v1 -->")
@@ -25,7 +32,7 @@ function validEvent(event){
     &&event.repository.private===false&&event.issue?.pull_request
     &&Number.isSafeInteger(event.issue.number)&&event.issue.number>0
     &&Number.isSafeInteger(event.comment?.id)&&event.comment.id>0
-    &&isBot(event.sender,BOT)&&isRateLimited(event.comment);
+    &&isBot(event.sender,BOT)&&(isRateLimited(event.comment)||isPublisherSkip(event.comment));
 }
 export function reviewFallbackPlan(event,pr,comments,reviews,now=Date.now()){
   if(!validEvent(event)||!validPr(pr)||pr.number!==event.issue.number)return skip("UNTRUSTED_EVENT_OR_PR");
@@ -33,7 +40,8 @@ export function reviewFallbackPlan(event,pr,comments,reviews,now=Date.now()){
     return skip("INCOMPLETE_HISTORY");
   const source=comments.find(c=>c.id===event.comment.id);
   const created=Date.parse(source?.created_at);
-  if(!isRateLimited(source)||!Number.isFinite(created)||!Number.isFinite(now)
+  if(!(isRateLimited(source)||(isResearchHandoff(pr)&&isPublisherSkip(source)))
+    ||!Number.isFinite(created)||!Number.isFinite(now)
     ||created>now||now-created>30*60*1000)return skip("STALE_OR_UNVERIFIED_RATE_LIMIT");
   // Prefer no duplicate over guessing whether a prior manual request used this head.
   // Any prior Cubic request or response holds automatic fallback on this PR.

@@ -43,7 +43,7 @@ const workflow=await readFile(new URL('.github/workflows/terminal.yml',root),'ut
 assert.ok(workflow.includes("vars.FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED == 'true'"));
 function assertStagingOrder(source){
   const stagingIndex=source.indexOf('Stage verified Foundation research input outside repository');
-  const terminalIndex=source.indexOf('run: npm run terminal');
+  const terminalIndex=source.indexOf('npm run terminal');
   assert.ok(stagingIndex>=0 && terminalIndex>=0 && stagingIndex<terminalIndex,'Foundation staging must exist before Terminal build');
 }
 assertStagingOrder(workflow);
@@ -51,6 +51,8 @@ assert.throws(()=>assertStagingOrder('run: npm run terminal'),/Foundation stagin
 assert.throws(()=>assertStagingOrder('Stage verified Foundation research input outside repository'),/Foundation staging must exist/);
 assert.throws(()=>assertStagingOrder('run: npm run terminal\nStage verified Foundation research input outside repository'),/Foundation staging must exist/);
 assert.ok(workflow.includes('steps.foundation_input.outputs.digest'));
+assert.match(workflow,/Require current canonical Foundation for protected Committee publication/);
+assert.match(workflow,/git restore --source="\$FENICE_CANONICAL_FOUNDATION_COMMIT"/);
 for(const path of ['scripts/run-terminal-engine.mjs','scripts/run-dcf-engine.mjs','scripts/run-investment-committee.mjs']){
   const code=await readFile(new URL(path,root),'utf8');
   assert.ok(code.includes('foundationInput = await loadFoundationInput()'));

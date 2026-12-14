@@ -144,7 +144,18 @@ test('Gemini does not use a disabled fallback or fall back on an unrelated provi
   }
 });
 
-test('billing, quota, network and reservation errors never trigger fallback',async()=>{
+test('analysis timeout uses one separately reserved confirmed provider',async()=>{
+  const calls=[];
+  const out=await analyzeFreeIntelligenceSlot({env,slot:{provider:'openrouter',analysisSlot:2},analyze:async({provider,slot})=>{
+    calls.push([provider,slot]);
+    return {state:'PROVIDER_UNAVAILABLE',providerIssue:'TIMEOUT_OR_ABORT'};
+  }});
+  assert.equal(out.fallbackAttempted,true);
+  assert.equal(out.final.providerIssue,'TIMEOUT_OR_ABORT');
+  assert.deepEqual(calls,[['openrouter',2],['groq',8]]);
+});
+
+test('billing, quota, unclassified transport and reservation errors never trigger fallback',async()=>{
   for(const s of ['ZERO_COST_NOT_CONFIRMED','QUOTA_OR_BILLING_BLOCKED','PROVIDER_UNAVAILABLE','ATTEMPT_ALREADY_CLAIMED','ATTEMPT_RESERVATION_FAILED','FREE_ACCOUNT_NOT_CONFIRMED','UNVERIFIED_ANALYSIS']){
     let calls=0;
     const out=await analyzeFreeIntelligenceSlot({env,slot:{provider:'openrouter',analysisSlot:1},analyze:async()=>{calls++;return {state:s};}});

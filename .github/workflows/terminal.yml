@@ -14,6 +14,7 @@ on:
       # the unmerged handoff branch and Terminal output do not.
       - "data/latest-snapshot.json"
       - "scripts/run-terminal-engine.mjs"
+      - "scripts/foundation-protected-handoff.mjs"
       - "scripts/terminal-protected-handoff.mjs"
       - "scripts/test-terminal-protected-handoff.mjs"
       - "lib/intelligence/world-terminal-universe.mjs"
@@ -184,12 +185,32 @@ jobs:
           R2_RESEARCH_SECRET_ACCESS_KEY: ${{ secrets.R2_RESEARCH_SECRET_ACCESS_KEY }}
         run: node scripts/stage-research-foundation-input.mjs
 
+      - name: Require current canonical Foundation for protected Committee publication
+        id: canonical
+        if: steps.foundation_input.outcome == 'skipped'
+        run: |
+          node --input-type=module <<'NODE'
+          import {appendFileSync} from 'node:fs';
+          import {requireCurrentFoundation} from './scripts/foundation-protected-handoff.mjs';
+          const {commit}=requireCurrentFoundation(process.cwd());
+          appendFileSync(process.env.GITHUB_OUTPUT,'commit='+commit+'\n');
+          NODE
+
       - name: Build technical intelligence, DCF and Investment Committee
         env:
           FENICE_RESEARCH_FOUNDATION_INPUT_REQUIRED: ${{ steps.foundation_input.outcome == 'success' }}
           FENICE_RESEARCH_FOUNDATION_DIGEST: ${{ steps.foundation_input.outputs.digest }}
           FENICE_RESEARCH_FOUNDATION_INPUT: ${{ steps.foundation_input.outputs.path }}
-        run: npm run terminal
+          FENICE_CANONICAL_FOUNDATION_COMMIT: ${{ steps.canonical.outputs.commit }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "$FENICE_CANONICAL_FOUNDATION_COMMIT" ]]; then
+            paths=(data/latest-snapshot.json data/global-source-health.json data/fundamental-research.json)
+            trap 'git restore --source=HEAD --worktree -- "${paths[@]}"' EXIT
+            git restore --source="$FENICE_CANONICAL_FOUNDATION_COMMIT" --worktree -- "${paths[@]}"
+          fi
+          npm run terminal
 
       - name: Validate terminal report and guardrails
         run: |
@@ -199,6 +220,7 @@ jobs:
           node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('data/calibration-analysis.json'));if(!c.horizons?.['7d']||!c.horizons?.['30d']||!c.horizons?.['90d'])process.exit(1);if(c.policy?.confidenceCanOnlyBeReducedByCalibration!==true||c.policy?.liveTradingAllowed!==false)process.exit(1);for(const h of Object.values(c.horizons)){if(!['INSUFFICIENT','CALIBRATED','WATCH','POOR'].includes(h.state))process.exit(1);if(!Number.isFinite(h.sampleSize)||!Number.isFinite(h.confidenceMultiplier)||h.confidenceMultiplier>1)process.exit(1)};console.log('Calibration 7d:',c.horizons['7d'].state,c.horizons['7d'].sampleSize,'30d:',c.horizons['30d'].state,c.horizons['30d'].sampleSize)"
 
       - name: Persist only NEW worldwide research observations after Terminal validation
+        if: steps.foundation_input.outcome == 'skipped'
         run: node scripts/run-one-global-forward-research.mjs
 
       # Optional isolated shadow only. The existing publication and PAPER marker
@@ -223,9 +245,11 @@ jobs:
         run: echo "::warning::Research shadow publication unconfirmed; no cutover or PAPER credit"
 
       - name: Stage bounded Terminal research handoff
+        if: steps.foundation_input.outcome == 'skipped'
         run: node scripts/terminal-protected-handoff.mjs stage "$RUNNER_TEMP/terminal-handoff"
 
       - name: Retain verified Terminal handoff before publication
+        if: steps.foundation_input.outcome == 'skipped'
         uses: actions/upload-artifact@v4
         with:
           name: terminal-handoff-${{ github.run_id }}-${{ github.run_attempt }}
@@ -239,7 +263,7 @@ jobs:
       # branch after its reviewed PR is merged and archived evidence is retained.
       # Never delete an unmerged recovery branch or any protected ref.
       - name: Mint scoped Fenice Publisher token
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'workflow_run')
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'workflow_run') && steps.foundation_input.outcome == 'skipped'
         id: publisher-token
         uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
         with:
@@ -248,6 +272,7 @@ jobs:
           permission-contents: read
           permission-pull-requests: write
       - name: Commit terminal intelligence without touching PAPER state
+        if: steps.foundation_input.outcome == 'skipped'
         shell: bash
         env:
           GH_TOKEN: ${{ steps.publisher-token.outputs.token }}
@@ -281,6 +306,12 @@ jobs:
           echo "::error::TERMINAL_PROTECTED_PUBLICATION_PENDING: authorized reviewed data-only PR required; no PAPER credit"
           exit 1
 
+      - name: Preserve the research-only publication result
+        if: steps.foundation_input.outcome == 'success'
+        run: |
+          echo "::notice::TERMINAL_RESEARCH_ONLY: no canonical Committee publication or PAPER provenance"
+          exit 1
+
       # Explicit provenance for the existing R2 recovery workflow. Never mark
       # push/manual refreshes or a failed Foundation as scheduled market work.
       - name: Confirm scheduled Foundation Terminal publication for PAPER
@@ -290,5 +321,6 @@ jobs:
           github.event.workflow_run.event == 'schedule' &&
           github.event.workflow_run.conclusion == 'success' &&
           github.event.workflow_run.head_branch == 'main' &&
-          github.event.workflow_run.head_repository.full_name == github.repository
+          github.event.workflow_run.head_repository.full_name == github.repository &&
+          steps.foundation_input.outcome == 'skipped'
         run: echo "Scheduled Foundation Terminal publication completed; this is not market proof."
