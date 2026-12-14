@@ -1068,8 +1068,9 @@ assert.throws(()=>refreshExistingEuRights({...reviewArgs,existing:{
     executionGate:'ATTENDERE',buyCandidateCount:0,allDecisions:[]};
   const workflow={eventName:'schedule',runId:'1234',sourceCommit:'a'.repeat(40)};
   const waiting=(fields={})=>runPrivateStrategyEodCycle({...options,committee:waitCommittee,
-    instruments:[instrument],workflow,...fields});
+    instruments:[instrument],workflow,verifyWaitProvenance:async()=>true,...fields});
   const initial=await store.read();
+  assert.equal((await waiting({verifyWaitProvenance:async()=>false})).decisionReceipt,undefined);
   assert.equal((await waiting({workflow:{...workflow,eventName:'workflow_dispatch'}})).decisionReceipt,undefined);
   assert.equal((await waiting({committee:{...waitCommittee,researchOnly:true}})).decisionReceipt,undefined);
   assert.equal((await waiting({committee:{...waitCommittee,generatedAt:'2026-11-14T17:00:00.000Z'}})).decisionReceipt,undefined);

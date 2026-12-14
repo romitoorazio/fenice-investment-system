@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {handlePrivateStrategyCycle,readStrategyCycleInputs} from '../lib/trading/one-global-strategy-cycle-http.mjs';
+import {handlePrivateStrategyCycle,readStrategyCycleInputs,verifyStrategyWaitProvenance} from '../lib/trading/one-global-strategy-cycle-http.mjs';
 const release='a'.repeat(40),source='b'.repeat(40);
 const env={VERCEL_ENV:'production',VERCEL_GIT_COMMIT_SHA:release};
 const flags={certificationCredit:0,brokerConnectivityAllowed:false,liveTradingAllowed:false};
@@ -72,4 +72,24 @@ const inputs=await readStrategyCycleInputs(source,async url=>{
 });
 assert.equal(seen.length,3);assert.deepEqual(inputs,{committee:{allDecisions:[]},instruments:[]});
 await assert.rejects(readStrategyCycleInputs('main',async()=>{throw Error('unexpected network');}),/STRATEGY_INPUT_INVALID/);
+const foundationCommit='d'.repeat(40);
+const foundation={generatedAt:'2026-12-14T15:00:00.000Z',version:39};
+const terminal={generatedAt:'2026-12-14T15:10:00.000Z',mode:'research',
+  worldResearch:{brokerOrdersAllowed:false,paperEligible:0},guardrails:{violations:[]}};
+const canonical={foundationCommit,foundationGeneratedAt:foundation.generatedAt,
+  terminalGeneratedAt:terminal.generatedAt,generatedAt:'2026-12-14T15:11:00.000Z',allDecisions:[]};
+const proofFetch=async url=>{
+  if(url.endsWith('/investment-committee.json'))return Response.json(canonical);
+  if(url.endsWith('/terminal-intelligence.json'))return Response.json(terminal);
+  if(url.includes('/'+source+'/'))return Response.json(foundation);
+  if(url.includes('/'+foundationCommit+'/'))return Response.json(foundation);
+  return Response.json({...foundation,version:38});
+};
+assert.equal(await verifyStrategyWaitProvenance(source,canonical,proofFetch),true);
+assert.equal(await verifyStrategyWaitProvenance(source,{...canonical,foundationCommit:'e'.repeat(40)},proofFetch),false);
+assert.equal(await verifyStrategyWaitProvenance(source,{...canonical,foundationGeneratedAt:terminal.generatedAt},proofFetch),false);
+assert.equal(await verifyStrategyWaitProvenance(source,{...canonical,researchOnly:true},proofFetch),false);
+assert.equal(await verifyStrategyWaitProvenance(source,canonical,async url=>url.includes('/'+foundationCommit+'/')?
+  Response.json({...foundation,version:38}):proofFetch(url)),false);
+assert.equal(await verifyStrategyWaitProvenance(source,canonical,async()=>{throw Error('unavailable');}),false);
 console.log('PASS scheduled private strategy boundary: authenticated bodyless call, pinned data, private registry, sanitized no-fill report.');
