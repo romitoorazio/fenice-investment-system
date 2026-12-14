@@ -116,9 +116,9 @@ const skippedPublisher={...quotaComment,body:"<!-- coderabbit-ai-generated:v1 --
 const handoffPr={...routerPr,user:{login:"fenice-publisher[bot]",type:"Bot"},
   head:{...routerPr.head,ref:"data/global-sources-handoff-42-1"}};
 const skipEvent={...routerEvent,comment:skippedPublisher};
-assert.equal(reviewFallbackPlan(skipEvent,handoffPr,[skippedPublisher],[],routerTime).action,"REQUEST_CUBIC");
-assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,head:{...handoffPr.head,ref:"data/world-v7-eod-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"REQUEST_CUBIC");
-assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,head:{...handoffPr.head,ref:"data/engineering-evidence-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"REQUEST_CUBIC");
+assert.equal(reviewFallbackPlan(skipEvent,handoffPr,[skippedPublisher],[],routerTime).action,"REQUEST_CODEX");
+assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,head:{...handoffPr.head,ref:"data/world-v7-eod-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"REQUEST_CODEX");
+assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,head:{...handoffPr.head,ref:"data/engineering-evidence-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"REQUEST_CODEX");
 assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,draft:true,head:{...handoffPr.head,ref:"data/engineering-evidence-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"SKIP");
 assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,user:{login:"other[bot]",type:"Bot"},head:{...handoffPr.head,ref:"data/engineering-evidence-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"SKIP");
 assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,draft:true,head:{...handoffPr.head,ref:"data/world-v7-eod-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"SKIP");
@@ -157,6 +157,11 @@ function fakeGithub({changeHead=false,duplicate=false,fail=false,failPost=false}
 }
 // The built-in token may read publisher PRs but the observed comment POST
 // returned HTTP 403. Only the authenticated publisher can use its own writer.
+assert.equal(reviewFallbackPlan(skipEvent,handoffPr,[skippedPublisher],[],routerTime).body.split("\n")[0],"@codex review");
+const codexBot={login:"chatgpt-codex-connector[bot]",type:"Bot"};
+for(const [extra,reviews] of [[[ {body:"@codex review\ncurrent head"} ],[]],[[{user:codexBot,body:"working"}],[]],[[],[{user:codexBot}]]]){
+  assert.equal(reviewFallbackPlan(skipEvent,handoffPr,[skippedPublisher,...extra],reviews,routerTime).action,"SKIP");
+}
 const publisherEvent={...skipEvent,issue:{...skipEvent.issue,user:handoffPr.user}};
 for(const [credential,branch,status,expected] of [
   ["app-fixture",handoffPr.head.ref,201,"REQUEST_POSTED"],
@@ -169,7 +174,7 @@ for(const [credential,branch,status,expected] of [
   const mock=async(url,opts)=>{
     const post=opts.method==="POST";
     wrongAuth ||= opts.headers.Authorization!=="Bearer "+(post?"app-fixture":"reader");
-    if(post){posts++;return Response.json({id:42},{status});}
+    if(post){posts++;assert.equal(JSON.parse(opts.body).body.split("\n")[0],"@codex review");return Response.json({id:42},{status});}
     reads++;
     if(url.endsWith("/pulls/685"))return Response.json({...handoffPr,head:{...handoffPr.head,ref:branch}});
     return Response.json(url.includes("/comments?")?[skippedPublisher]:[]);
