@@ -112,6 +112,13 @@ assert.equal(plan.head,routerHead);assert.equal(plan.mergeAllowed,false);assert.
 assert.match(plan.body,/^@cubic-dev-ai review this PR/);
 const quotaReply={...quotaComment,body:"<!-- This is an auto-generated reply by CodeRabbit -->\n<!-- CodeRabbit review command invocation: v2:fixture -->\n<details>\n<summary>Action not completed</summary>\n\nReview rate limited.\n</details>"};
 assert.equal(reviewFallbackPlan({...routerEvent,comment:quotaReply},routerPr,[quotaReply],[],routerTime).action,"REQUEST_CUBIC");
+const skippedPublisher={...quotaComment,body:"<!-- coderabbit-ai-generated:v1 -->\n<!-- This is an auto-generated comment: skip review by coderabbit.ai -->\nBot user detected."};
+const handoffPr={...routerPr,user:{login:"fenice-publisher[bot]",type:"Bot"},
+  head:{...routerPr.head,ref:"data/global-sources-handoff-42-1"}};
+const skipEvent={...routerEvent,comment:skippedPublisher};
+assert.equal(reviewFallbackPlan(skipEvent,handoffPr,[skippedPublisher],[],routerTime).action,"REQUEST_CUBIC");
+assert.equal(reviewFallbackPlan(skipEvent,routerPr,[skippedPublisher],[],routerTime).action,"SKIP");
+assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,head:{...handoffPr.head,ref:"data/v8-observation-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"SKIP");
 for(const body of ["Review rate limited.","<!-- coderabbit-ai-generated:v1 -->\nReview rate limited.","<!-- This is an auto-generated reply by CodeRabbit -->\nReview finished."]){
   const invalid={...quotaComment,body};
   assert.equal(reviewFallbackPlan({...routerEvent,comment:invalid},routerPr,[invalid],[],routerTime).action,"SKIP");

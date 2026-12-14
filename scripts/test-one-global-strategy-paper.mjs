@@ -194,6 +194,10 @@ assert.equal(noBuy.cycle.newlySimulatedOrders,0);
 assert(noBuy.blockers.includes("NO_COMPRA_DECISIONS"));
 assert.equal(selectOneGlobalStrategyIntents({...fixture,committee:{
   ...fixture.committee,generatedAt:"2026-11-08T14:00:00.000Z"}}).qualifiedResearchIntents,0);
+const shadow=selectOneGlobalStrategyIntents({...fixture,committee:{
+  ...fixture.committee,foundationInput:{researchOnly:true,marketProof:false}}});
+assert.equal(shadow.qualifiedResearchIntents,0);
+assert.ok(shadow.reasons.includes("COMMITTEE_RESEARCH_ONLY"));
 assert.equal(selectOneGlobalStrategyIntents({...fixture,committee:{
   ...fixture.committee,sourceGate:"RED"}}).qualifiedResearchIntents,0);
 assert.equal(selectOneGlobalStrategyIntents({...fixture,committee:{

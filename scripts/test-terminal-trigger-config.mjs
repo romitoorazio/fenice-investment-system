@@ -138,6 +138,7 @@ const requiredConditions=[
   "github.event.workflow_run.conclusion == 'success'",
   "github.event.workflow_run.head_branch == 'main'",
   "github.event.workflow_run.head_repository.full_name == github.repository",
+  "steps.foundation_input.outcome == 'skipped'",
 ];
 const publicationGuard=publication.match(/\n\s+if: >-\n([\s\S]*?)\n\s+run:/)?.[1];
 assert.ok(publicationGuard,"publication guard must exist");

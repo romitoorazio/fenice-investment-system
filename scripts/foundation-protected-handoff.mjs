@@ -78,6 +78,21 @@ export function validateFoundationBundle(snapshot,intelligence,health){
     ||intelligenceAt<Math.max(snapshotAt,enrichmentAt,researchAt))die('BUNDLE_TIMESTAMP_MISMATCH');
   assertFoundationSourceHealth(snapshot,health,intelligenceAt);
 }
+export function requireCurrentFoundation(root,now=Date.now()){
+  // Only Foundation commits its full fundamental report with the input proof.
+  // Other diagnostic writers update two overlapping paths independently.
+  const commit=git(root,['log','-1','--first-parent','--format=%H','HEAD','--','data/fundamental-research.json']).toString().trim();
+  if(!/^[a-f0-9]{40}$/.test(commit))die('CANONICAL_COMMIT_MISSING');
+  const [snapshot,intelligence,health,fundamental]=['latest-snapshot','intelligence-quality',
+    'global-source-health','fundamental-research'].map(name=>JSON.parse(git(root,['show',commit+':data/'+name+'.json'])));
+  validateFoundationBundle(snapshot,intelligence,health);
+  const age=now-canonicalFoundationTime(health.generatedAt);
+  if(!(age>=0&&age<=4*60*60*1000)||canonicalFoundationTime(intelligence.generatedAt)>now)
+    die('BUNDLE_STALE_OR_FUTURE');
+  if(fundamental.generatedAt!==snapshot.research?.generatedAt||!Array.isArray(fundamental.companies))
+    die('FUNDAMENTALS_MISMATCH');
+  return {commit,generatedAt:snapshot.generatedAt};
+}
 function assertCoherentBundle(root,names){
   const files=['data/latest-snapshot.json','data/intelligence-quality.json','data/global-source-health.json'];
   if(files.some(p=>!names.includes(p)))die('COHERENT_BUNDLE_REQUIRED');

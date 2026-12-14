@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('analytic writers stage and retain research-only handoff before protected push',()=>{
-  for(const [file,kind] of [['fenice-autonomous-analysis','autonomous'],['global-sources','global-sources'],['financial-data-snapshot','financial-snapshot'],['europe-instrument-universe','europe-universe'],['v7-shadow-calibration','v7-shadow'],['official-listing-discovery','official-listing'],['world-v7-eod-research','world-v7-eod']]){
+  for(const [file,kind] of [['fenice-autonomous-analysis','autonomous'],['global-sources','global-sources'],['strategies','strategies'],['financial-data-snapshot','financial-snapshot'],['europe-instrument-universe','europe-universe'],['v7-shadow-calibration','v7-shadow'],['official-listing-discovery','official-listing'],['world-v7-eod-research','world-v7-eod']]){
     const s=read('.github/workflows/'+file+'.yml');
     assert.doesNotMatch(s,/git push[^\n]*HEAD:(?:refs\/heads\/)?main|git reset --hard/);
     const stage=s.indexOf('protected-analytic-handoff.sh stage '+kind);
@@ -109,7 +109,7 @@ test('publisher token is scoped to trusted main publication steps',()=>{
     assert.ok(mint>=0&&use>mint,name);
     const step=source.slice(mint,source.indexOf('\n      - name:',mint+1));
     const allowed = "github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'workflow_run')";
-    const expected = name==='valuation' ? allowed + " && steps.dcf_handoff.outputs.changed == 'true'" : name === 'paper-execution-lab' ? allowed + " && (steps.observation.outputs.ready == 'true')" : name==='autonomy' ? allowed + " && !(github.event_name == 'schedule' && (vars.FENICE_FOUNDATION_RESEARCH_R2_ONLY_ENABLED == 'true' || github.event.schedule == '47 1,4,7,10,13,16,19,22 * * *'))" : allowed;
+    const expected = name==='valuation' ? allowed + " && steps.dcf_handoff.outputs.changed == 'true'" : name === 'paper-execution-lab' ? allowed + " && (steps.observation.outputs.ready == 'true')" : name==='autonomy' ? allowed + " && !(github.event_name == 'schedule' && (vars.FENICE_FOUNDATION_RESEARCH_R2_ONLY_ENABLED == 'true' || github.event.schedule == '47 1,4,7,10,13,16,19,22 * * *'))" : name==='terminal' ? allowed + " && steps.foundation_input.outcome == 'skipped'" : allowed;
     const conditions = [...step.matchAll(/^        if: (.+)$/gm)].map(match=>match[1].trim());
     assert.deepEqual(conditions,[expected],name + ': exact trusted-event condition');
     assert.doesNotMatch(step,/pull_request/);
@@ -266,7 +266,7 @@ esac
       if(draft)assert.match(job.stdout,/ANALYTIC_PROTECTED_PUBLICATION_PENDING/);
     }
     const s=read('scripts/protected-analytic-handoff.sh');
-    assert.match(s,/draft=true\ncase "\$kind" in\n  foundation\|terminal\|dcf\|world-v7-eod\|v7-shadow\) draft=false ;;\nesac/);
+    assert.match(s,/draft=true\ncase "\$kind" in\n  foundation\|terminal\|dcf\|world-v7-eod\|v7-shadow\|global-sources\|autonomous\|strategies\) draft=false ;;\nesac/);
     assert.ok(!s.includes('gh pr ready'));
   }finally{rmSync(temp,{recursive:true,force:true});}
 });

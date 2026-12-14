@@ -79,6 +79,8 @@ export function selectOneGlobalStrategyIntents({
   if(now===null)reasons.push("CLOCK_INVALID");
   if(asOf===null||now===null||asOf>now||now-asOf>LIMITS.maxCommitteeAgeMs)
     reasons.push("COMMITTEE_MISSING_FUTURE_OR_STALE");
+  if(committee?.researchOnly===true||Object.hasOwn(committee??{},'foundationInput'))
+    reasons.push("COMMITTEE_RESEARCH_ONLY");
   if(committee?.sourceGate!=="GREEN"||!Number.isFinite(committee?.dataQuality)||committee.dataQuality<90)
     reasons.push("COMMITTEE_SOURCE_QUALITY_NOT_VERIFIED");
   if(committee?.executionGate!=="PRONTO_CON_CONFERMA")
