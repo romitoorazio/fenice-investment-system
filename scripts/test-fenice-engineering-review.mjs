@@ -165,10 +165,14 @@ for(const options of [{changeHead:true},{duplicate:true}]){
   assert.equal(mock.requests.filter(c=>c.opts.method==="POST").length,0);
 }
 const failedRoute=fakeGithub({fail:true});
-await assert.rejects(routeIndependentReview(routerEvent,"fixture-token",failedRoute.fetcher,()=>routerTime));
+await assert.rejects(routeIndependentReview(routerEvent,"fixture-token",failedRoute.fetcher,()=>routerTime),/GITHUB_REQUEST_FAILED_GET_(PR|COMMENTS|REVIEWS)_HTTP_403/);
 assert.equal(failedRoute.requests.filter(c=>c.opts.method==="POST").length,0);
 const failedWrite=fakeGithub({failPost:true});
-await assert.rejects(routeIndependentReview(routerEvent,"fixture-token",failedWrite.fetcher,()=>routerTime),/GITHUB_REQUEST_FAILED/);
+await assert.rejects(routeIndependentReview(routerEvent,"fixture-token",failedWrite.fetcher,()=>routerTime),/GITHUB_REQUEST_FAILED_POST_COMMENT_HTTP_403/);
 assert.equal(failedWrite.requests.filter(c=>c.opts.method==="POST").length,1);
 assert.equal(failedWrite.requests.filter(c=>c.opts.method==="GET").length,6);
+const networkRoute=async()=>{throw Error("sensitive upstream message");};
+await assert.rejects(routeIndependentReview(routerEvent,"fixture-token",networkRoute,()=>routerTime),/GITHUB_REQUEST_FAILED_GET_(PR|COMMENTS|REVIEWS)_NETWORK/);
+const invalidJsonRoute=async()=>new Response("invalid",{status:200});
+await assert.rejects(routeIndependentReview(routerEvent,"fixture-token",invalidJsonRoute,()=>routerTime),/GITHUB_REQUEST_FAILED_GET_(PR|COMMENTS|REVIEWS)_JSON/);
 console.log("PASS independent review fallback: authenticated rate-limit evidence, no duplicate, no merge permissions, changed head fail closed");
