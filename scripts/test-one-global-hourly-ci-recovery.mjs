@@ -101,6 +101,10 @@ assert(r2Job.includes('select(.name == "terminal" and .conclusion == "success")'
 assert(r2Job.includes('select(.conclusion == "success") | .name'));
 assert(r2Job.includes('($steps | index("Commit terminal intelligence without touching PAPER state") != null) and'));
 assert(r2Job.includes('($steps | index("Confirm scheduled Foundation Terminal publication for PAPER") != null)'));
+for(const proof of ['.workflow.id == 320401895','.workflow_run | .workflow_id == 320401895',
+  '.run_attempt == 1','/attempts/1/jobs?per_page=100','if $title == "Terminal Research R2" then',
+  'Require R2 input for an R2-only Foundation run','Preserve the research-only publication result'])
+  assert(r2Job.includes(proof),proof);
 assert(r2Job.includes('echo "verified=$verified" >> "$GITHUB_OUTPUT"'));
 assert(r2Job.includes('[[ "$verified" == true || "$verified" == false ]]'));
 assert(r2Job.includes("FENICE_TERMINAL_PUBLICATION_VERIFIED: ${{ steps.terminal_provenance.outputs.verified }}"));

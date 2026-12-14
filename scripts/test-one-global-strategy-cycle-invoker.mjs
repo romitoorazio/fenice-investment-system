@@ -84,6 +84,12 @@ const terminalJob={name:'terminal',run_id:42,status:'completed',conclusion:'succ
 const terminalJobs={total_count:2,jobs:[{name:'foundation_execution'},terminalJob]};
 const terminalPreflight={...preflight,event:terminalEvent,terminalJobs};
 assert.equal(assessStrategyScheduleRecovery(terminalPreflight).allowed,true);
+for(const workflow of [{...terminalEvent.workflow,id:1},{...terminalEvent.workflow,path:'.github/workflows/other.yml'}])
+  assert.equal(assessStrategyScheduleRecovery({...terminalPreflight,event:{...terminalEvent,workflow}}).allowed,false);
+assert.equal(assessStrategyScheduleRecovery({...terminalPreflight,event:{...terminalEvent,
+  workflow_run:{...terminalEvent.workflow_run,workflow_id:1}}}).allowed,false);
+assert.equal(assessStrategyScheduleRecovery({...terminalPreflight,sourceCommit:'b'.repeat(40),
+  directRuns:[recentDirect]}).reason,'STRATEGY_RECOVERY_DIRECT_CRON_ALREADY_DELIVERED');
 for(const badJob of [{...terminalJob,run_id:43},{...terminalJob,steps:[]},
   {...terminalJob,steps:terminalJob.steps.map(step=>({...step,conclusion:'skipped'}))}]){
   assert.equal(assessStrategyScheduleRecovery({...terminalPreflight,

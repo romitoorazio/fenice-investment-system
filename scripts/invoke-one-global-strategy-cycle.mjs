@@ -49,7 +49,7 @@ export function assessStrategyScheduleRecovery({event,nowIso,sourceCommit,runAtt
     return reject('STRATEGY_RECOVERY_DIRECT_HISTORY_UNAVAILABLE');
   // A delivered cron is not a missing cron, even if its job fails a market or
   // registry gate. Do not retry those failures through this delivery fallback.
-  if(directRuns.some(run=>run.head_sha===sourceCommit&&
+  if(directRuns.some(run=>
     Date.parse(run.created_at)<=now&&now-Date.parse(run.created_at)<=35*60*1000))
     return reject('STRATEGY_RECOVERY_DIRECT_CRON_ALREADY_DELIVERED');
   return {allowed:true,reason:'STRATEGY_RECOVERY_TRUSTED_SCHEDULED_UPSTREAM'};

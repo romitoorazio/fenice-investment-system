@@ -23,7 +23,7 @@ assert.ok(publisherGate.includes("!(github.event_name == 'schedule' && github.ev
 const collectHeader=foundation.split("jobs:\n  collect:\n")[1].split("    permissions:")[0];
 assert.ok(collectHeader.includes("if: github.event_name != 'schedule' || github.event.schedule != '47 1,4,7,10,13,16,19,22 * * *' || (vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true' && vars.FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED == 'true')"));
 const [legacy, research] = foundation.split("- name: Confirm scheduled Foundation research R2 publication");
-assert.ok(legacy.includes("- name: Commit data history without touching PAPER state"));
+assert.match(legacy, /- name: Commit data history without touching PAPER state\n\s+if: \$\{\{ !\(github\.event_name == 'schedule' && github\.event\.schedule == '47 1,4,7,10,13,16,19,22 \* \* \*'\) \}\}/);
 assert.ok(legacy.includes("FOUNDATION_PROTECTED_PUBLICATION_PENDING"));
 assert.match(research, /FOUNDATION_R2_ONLY_UNCONFIRMED[\s\S]*exit 1[\s\S]*FOUNDATION_RESEARCH_R2_ONLY_VERIFIED/);
 assert.doesNotMatch(research, /git push|GH_TOKEN|verify-and-stage/);
