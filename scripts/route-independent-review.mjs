@@ -61,14 +61,20 @@ export async function routeIndependentReview(event,token,fetcher=fetch,clock=Dat
   const number=event.issue.number;
   const root="https://api.github.com/repos/"+REPO;
   async function request(path,method="GET",body){
-    const response=await fetcher(root+path,{
+    const operation=method==="POST"?"POST_COMMENT":path.includes("/comments?")?"GET_COMMENTS":path.includes("/reviews?")?"GET_REVIEWS":"GET_PR";
+    const fail=reason=>Error("GITHUB_REQUEST_FAILED_"+operation+"_"+reason);
+    let response;
+    try { response=await fetcher(root+path,{
       method,redirect:"error",signal:AbortSignal.timeout(10000),
       headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github+json",
         "X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json"},
       ...(body?{body:JSON.stringify(body)}:{})
-    });
-    if(!response.ok)throw Error("GITHUB_REQUEST_FAILED");
-    return response.json();
+    }); } catch { throw fail("NETWORK"); }
+    if(!response.ok){
+      const status=response.status;
+      throw fail(Number.isInteger(status)&&status>=100&&status<=599?"HTTP_"+status:"HTTP_UNKNOWN");
+    }
+    try { return await response.json(); } catch { throw fail("JSON"); }
   }
   const [pr,comments,reviews]=await Promise.all([
     request("/pulls/"+number),request("/issues/"+number+"/comments?per_page=100"),
@@ -94,8 +100,10 @@ if(process.argv[1]&&fileURLToPath(import.meta.url)===resolve(process.argv[1])){
     const event=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,"utf8"));
     const result=await routeIndependentReview(event,process.env.GH_TOKEN);
     console.log(JSON.stringify(result));
-  }catch{
-    console.error("FENICE_REVIEW_FALLBACK_UNAVAILABLE: no automatic retry; inspect GitHub state");
+  }catch(error){
+    const message=error instanceof Error?error.message:"";
+    const safe=/^GITHUB_REQUEST_FAILED_(GET_PR|GET_COMMENTS|GET_REVIEWS|POST_COMMENT)_(NETWORK|JSON|HTTP_(?:[1-5][0-9]{2}|UNKNOWN))$/.test(message)||message==="COMMENT_RECEIPT_UNVERIFIED"?message:"UNCLASSIFIED";
+    console.error("FENICE_REVIEW_FALLBACK_UNAVAILABLE: "+safe+"; no automatic retry; inspect GitHub state");
     process.exitCode=1;
   }
 }
