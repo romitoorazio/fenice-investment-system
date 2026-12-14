@@ -55,6 +55,25 @@ assert.match(writer, /existing="\$\(git ls-remote --heads origin "refs\/heads\/\
 assert.equal((writer.match(/git ls-remote --heads origin refs\/heads\/main/g)||[]).length,2);
 assert.match(writer, /ENGINEERING_EVIDENCE_HANDOFF_STALE/);
 assert.match(writer, /ENGINEERING_EVIDENCE_PUBLICATION_PENDING/);
+// Staging can exit early without a branch. Only a verified head may mint a
+// publisher token and request review, never approve or merge.
+assert.match(writer, /echo "head=\$\(git rev-parse HEAD\)" >> "\$GITHUB_OUTPUT"/);
+assert.equal(writer.match(/if: steps\.stage\.outputs\.head != ''/g)?.length, 2);
+const mintAt=writer.indexOf("- name: Mint scoped Fenice Publisher token for evidence review");
+const requestAt=writer.indexOf("- name: Request independent review of the exact evidence branch");
+const stageAt=writer.indexOf('echo "head=$(git rev-parse HEAD)"');
+assert.ok(stageAt>=0 && stageAt<mintAt && mintAt<requestAt && requestAt<writer.indexOf("gh pr create"));
+const mint=writer.slice(mintAt,requestAt);
+assert.deepEqual(mint.split("\n").map(line=>line.trim()).filter(line=>line.startsWith("permission-")),
+  ["permission-contents: read","permission-pull-requests: write"]);
+assert.match(mint,/id: evidence-token/);
+assert.match(writer.slice(requestAt),/GH_TOKEN: \$\{\{ steps\.evidence-token\.outputs\.token \}\}/);
+assert.match(writer, /git diff --name-only --no-renames "\$BASE" "\$HEAD_SHA"\)" == data\/engineering-validation-evidence\.json/);
+assert.match(writer, /gh pr create [^\n]*--base main --head "\$branch"/);
+assert.match(writer, /\.state=="OPEN" and \.isDraft==false and \.isCrossRepository==false and\s+\.baseRefName=="main" and \.baseRefOid==\$base and \.headRefName==\$branch and \.headRefOid==\$head/);
+assert.match(writer, /gh api --paginate "[^"]+pulls\?state=open&base=main&per_page=100"[\s\S]*\.head\.repo\.full_name==\$repo[\s\S]*\^data\/engineering-evidence-handoff-[\s\S]*if \[\[ -n "\$pending" \]\]; then[\s\S]*exit 1\s+fi[\s\S]*gh pr create/);
+assert.equal((workflow.match(/gh pr create/g)??[]).length,1);
+assert.doesNotMatch(workflow, /gh\s+pr\s+(?:merge|review)|--auto-merge|permission-contents: write|pulls\/[^\s]+\/(?:merge|reviews)\b|event["']?\s*[:=]\s*["']?APPROVE|mergePullRequest|addPullRequestReview/i);
 const archiveStep = workflow.split("- name: Archive generated engineering evidence for protected handoff\n")[1]?.split("\n      - name:")[0];
 assert.ok(archiveStep, "exact generated evidence must survive a rejected publication");
 assert.match(archiveStep, /if: steps\.applicability\.outputs\.eligible == 'true' && steps\.publication\.outputs\.publish == 'true'/);

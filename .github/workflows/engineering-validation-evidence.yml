@@ -88,6 +88,7 @@ jobs:
 
       - name: Stage evidence-only branch for protected review
         if: steps.applicability.outputs.eligible == 'true' && steps.publication.outputs.publish == 'true'
+        id: stage
         env:
           TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
@@ -138,6 +139,50 @@ jobs:
             exit 1
           fi
           echo "ENGINEERING_EVIDENCE_HANDOFF_BRANCH=$branch"
+          [[ "$(git ls-remote --heads origin "refs/heads/$branch" | cut -f1)" == "$(git rev-parse HEAD)" ]]
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Mint scoped Fenice Publisher token for evidence review
+        if: steps.stage.outputs.head != ''
+        id: evidence-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.FENICE_PUBLISHER_APP_ID }}
+          private-key: ${{ secrets.FENICE_PUBLISHER_PRIVATE_KEY }}
+          permission-contents: read
+          permission-pull-requests: write
+      - name: Request independent review of the exact evidence branch
+        if: steps.stage.outputs.head != ''
+        env:
+          GH_TOKEN: ${{ steps.evidence-token.outputs.token }}
+          BASE: ${{ steps.stage.outputs.base }}
+          HEAD_SHA: ${{ steps.stage.outputs.head }}
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          branch="data/engineering-evidence-handoff-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          [[ "$GITHUB_REPOSITORY" == romitoorazio/fenice-investment-system ]]
+          [[ "$(git rev-parse HEAD)" == "$HEAD_SHA" && "$(git rev-parse HEAD^)" == "$BASE" ]]
+          [[ "$(git diff --name-only --no-renames "$BASE" "$HEAD_SHA")" == data/engineering-validation-evidence.json ]]
+          # Serial workflow. Keep one open review and retain later artifacts.
+          pending="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" |
+            jq -r --arg repo "$GITHUB_REPOSITORY" '
+              .[] | select(.head.repo.full_name==$repo and
+                (.head.ref | test("^data/engineering-evidence-handoff-[1-9][0-9]*-[1-9][0-9]*$"))) | .number')"
+          if [[ -n "$pending" ]]; then
+            echo "::error::ENGINEERING_EVIDENCE_PUBLICATION_PENDING: existing review open; verified artifact retained."
+            exit 1
+          fi
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$BASE" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch" --jq .object.sha)" == "$HEAD_SHA" ]]
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
+            --title "data: record engineering validation evidence $GITHUB_RUN_ID" \
+            --body "Base $BASE; tested $TESTED_SHA; head $HEAD_SHA. Independent evidence-only review required. No PAPER or release authority."
+          gh pr view "$branch" --repo "$GITHUB_REPOSITORY" --json state,isDraft,baseRefName,baseRefOid,headRefName,headRefOid,isCrossRepository |
+            jq -e --arg head "$HEAD_SHA" --arg base "$BASE" --arg branch "$branch" '
+              .state=="OPEN" and .isDraft==false and .isCrossRepository==false and
+              .baseRefName=="main" and .baseRefOid==$base and .headRefName==$branch and .headRefOid==$head' >/dev/null
           echo "::error::ENGINEERING_EVIDENCE_PUBLICATION_PENDING: reviewed evidence-only PR required; no release or PAPER authority."
           exit 1
 

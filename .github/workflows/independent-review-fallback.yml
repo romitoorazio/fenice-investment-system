@@ -33,7 +33,22 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+          sparse-checkout: |
+            /scripts/route-independent-review.mjs
+          sparse-checkout-cone-mode: false
+      # GITHUB_TOKEN received 403 on the publisher PR comment (49312765564).
+      # Use the author app only on its own PRs, never on a contributor PR.
+      - name: Mint scoped token for Publisher review requests
+        if: github.event.issue.user.login == 'fenice-publisher[bot]' && github.event.issue.user.type == 'Bot'
+        id: publisher
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.FENICE_PUBLISHER_APP_ID }}
+          private-key: ${{ secrets.FENICE_PUBLISHER_PRIVATE_KEY }}
+          permission-contents: read
+          permission-pull-requests: write
       - name: Request available independent reviewer
         env:
           GH_TOKEN: ${{ github.token }}
+          PUBLISHER_COMMENT_TOKEN: ${{ steps.publisher.outputs.token }}
         run: node scripts/route-independent-review.mjs

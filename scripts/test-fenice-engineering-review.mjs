@@ -118,6 +118,9 @@ const handoffPr={...routerPr,user:{login:"fenice-publisher[bot]",type:"Bot"},
 const skipEvent={...routerEvent,comment:skippedPublisher};
 assert.equal(reviewFallbackPlan(skipEvent,handoffPr,[skippedPublisher],[],routerTime).action,"REQUEST_CUBIC");
 assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,head:{...handoffPr.head,ref:"data/world-v7-eod-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"REQUEST_CUBIC");
+assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,head:{...handoffPr.head,ref:"data/engineering-evidence-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"REQUEST_CUBIC");
+assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,draft:true,head:{...handoffPr.head,ref:"data/engineering-evidence-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"SKIP");
+assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,user:{login:"other[bot]",type:"Bot"},head:{...handoffPr.head,ref:"data/engineering-evidence-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"SKIP");
 assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,draft:true,head:{...handoffPr.head,ref:"data/world-v7-eod-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"SKIP");
 assert.equal(reviewFallbackPlan(skipEvent,routerPr,[skippedPublisher],[],routerTime).action,"SKIP");
 assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,head:{...handoffPr.head,ref:"data/v8-observation-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"SKIP");
@@ -152,6 +155,36 @@ function fakeGithub({changeHead=false,duplicate=false,fail=false,failPost=false}
     throw Error("unexpected request");
   }};
 }
+// The built-in token may read publisher PRs but the observed comment POST
+// returned HTTP 403. Only the authenticated publisher can use its own writer.
+const publisherEvent={...skipEvent,issue:{...skipEvent.issue,user:handoffPr.user}};
+for(const [credential,branch,status,expected] of [
+  ["app-fixture",handoffPr.head.ref,201,"REQUEST_POSTED"],
+  ["app-fixture","data/engineering-evidence-handoff-42-1",201,"REQUEST_POSTED"],
+  ["",handoffPr.head.ref,201,"SKIP"],
+  ["app-fixture","data/v8-observation-handoff-42-1",201,"SKIP"],
+  ["app-fixture",handoffPr.head.ref,403,"DENIED"]
+]){
+  let posts=0,reads=0,wrongAuth=false;
+  const mock=async(url,opts)=>{
+    const post=opts.method==="POST";
+    wrongAuth ||= opts.headers.Authorization!=="Bearer "+(post?"app-fixture":"reader");
+    if(post){posts++;return Response.json({id:42},{status});}
+    reads++;
+    if(url.endsWith("/pulls/685"))return Response.json({...handoffPr,head:{...handoffPr.head,ref:branch}});
+    return Response.json(url.includes("/comments?")?[skippedPublisher]:[]);
+  };
+  const run=routeIndependentReview(publisherEvent,"reader",mock,()=>routerTime,credential);
+  if(expected==="DENIED")await assert.rejects(run,{message:"GITHUB_REQUEST_FAILED_POST_COMMENT_HTTP_403"});
+  else assert.equal((await run).action,expected);
+  assert.equal(wrongAuth,false);
+  assert.equal(posts,expected==="SKIP"?0:1);
+  if(posts)assert.equal(reads,6);
+}
+const ordinary=fakeGithub();
+await routeIndependentReview(routerEvent,"ordinary",ordinary.fetcher,()=>routerTime,"app-fixture");
+assert.equal(ordinary.requests.length,7);
+assert.ok(ordinary.requests.every(r=>r.opts.headers.Authorization==="Bearer ordinary"));
 const goodRoute=fakeGithub();
 const posted=await routeIndependentReview(routerEvent,"fixture-token",goodRoute.fetcher,()=>routerTime);
 assert.equal(posted.action,"REQUEST_POSTED");assert.equal(posted.commentId,987);

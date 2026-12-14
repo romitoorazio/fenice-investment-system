@@ -15,7 +15,7 @@ const isPublisherSkip=comment=>isBot(comment?.user,BOT)
   &&comment.body.includes("<!-- This is an auto-generated comment: skip review by coderabbit.ai -->")
   &&comment.body.includes("Bot user detected.");
 const isResearchHandoff=pr=>isBot(pr?.user,"fenice-publisher[bot]")
-  &&/^data\/(foundation|terminal|global-sources|autonomous|strategies|world-v7-eod)-handoff-[1-9]\d*-[1-9]\d*$/.test(pr.head.ref??"");
+  &&/^data\/(foundation|terminal|global-sources|autonomous|strategies|world-v7-eod|engineering-evidence)-handoff-[1-9]\d*-[1-9]\d*$/.test(pr.head.ref??"");
 const isRateLimited=comment=>isBot(comment?.user,BOT)
   &&typeof comment.body==="string"
   &&((comment.body.includes("<!-- coderabbit-ai-generated:v1 -->")
@@ -56,17 +56,17 @@ export function reviewFallbackPlan(event,pr,comments,reviews,now=Date.now()){
   return {action:"REQUEST_CUBIC",pr:pr.number,head,body:COMMAND+"\n\n<!-- fenice-review-fallback:v1:"+head+" -->",
     mergeAllowed:false,liveTradingAllowed:false};
 }
-export async function routeIndependentReview(event,token,fetcher=fetch,clock=Date.now){
+export async function routeIndependentReview(event,token,fetcher=fetch,clock=Date.now,publisherToken=""){
   if(!validEvent(event)||typeof token!=="string"||!token)return skip("UNTRUSTED_EVENT_OR_TOKEN");
   const number=event.issue.number;
   const root="https://api.github.com/repos/"+REPO;
-  async function request(path,method="GET",body){
+  async function request(path,method="GET",body,credential=token){
     const operation=method==="POST"?"POST_COMMENT":path.includes("/comments?")?"GET_COMMENTS":path.includes("/reviews?")?"GET_REVIEWS":"GET_PR";
     const fail=reason=>Error("GITHUB_REQUEST_FAILED_"+operation+"_"+reason);
     let response;
     try { response=await fetcher(root+path,{
       method,redirect:"error",signal:AbortSignal.timeout(10000),
-      headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github+json",
+      headers:{Authorization:"Bearer "+credential,Accept:"application/vnd.github+json",
         "X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json"},
       ...(body?{body:JSON.stringify(body)}:{})
     }); } catch { throw fail("NETWORK"); }
@@ -90,7 +90,12 @@ export async function routeIndependentReview(event,token,fetcher=fetch,clock=Dat
   ]);
   const fresh=reviewFallbackPlan(event,latest,latestComments,latestReviews,clock());
   if(fresh.action!=="REQUEST_CUBIC"||fresh.head!==plan.head)return skip("PR_OR_HISTORY_CHANGED");
-  const receipt=await request("/issues/"+number+"/comments","POST",{body:fresh.body});
+  // App credentials are never sent on reads or on behalf of another author.
+  const publisher=isBot(event.issue.user,"fenice-publisher[bot]");
+  if(publisher&&(!isResearchHandoff(pr)||!isResearchHandoff(latest)||!publisherToken))
+    return skip("PUBLISHER_HANDOFF_OR_TOKEN_UNVERIFIED");
+  const receipt=await request("/issues/"+number+"/comments","POST",{body:fresh.body},
+    publisher?publisherToken:token);
   if(!Number.isSafeInteger(receipt?.id))throw Error("COMMENT_RECEIPT_UNVERIFIED");
   return {...fresh,action:"REQUEST_POSTED",commentId:receipt.id};
 }
@@ -98,7 +103,7 @@ export async function routeIndependentReview(event,token,fetcher=fetch,clock=Dat
 if(process.argv[1]&&fileURLToPath(import.meta.url)===resolve(process.argv[1])){
   try{
     const event=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,"utf8"));
-    const result=await routeIndependentReview(event,process.env.GH_TOKEN);
+    const result=await routeIndependentReview(event,process.env.GH_TOKEN,fetch,Date.now,process.env.PUBLISHER_COMMENT_TOKEN);
     console.log(JSON.stringify(result));
   }catch(error){
     const message=error instanceof Error?error.message:"";
