@@ -15,7 +15,7 @@ const isPublisherSkip=comment=>isBot(comment?.user,BOT)
   &&comment.body.includes("<!-- This is an auto-generated comment: skip review by coderabbit.ai -->")
   &&comment.body.includes("Bot user detected.");
 const isResearchHandoff=pr=>isBot(pr?.user,"fenice-publisher[bot]")
-  &&/^data\/(foundation|terminal|global-sources|autonomous|strategies)-handoff-[1-9]\d*-[1-9]\d*$/.test(pr.head.ref??"");
+  &&/^data\/(foundation|terminal|global-sources|autonomous|strategies|world-v7-eod)-handoff-[1-9]\d*-[1-9]\d*$/.test(pr.head.ref??"");
 const isRateLimited=comment=>isBot(comment?.user,BOT)
   &&typeof comment.body==="string"
   &&((comment.body.includes("<!-- coderabbit-ai-generated:v1 -->")
