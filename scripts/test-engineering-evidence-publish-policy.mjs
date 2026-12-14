@@ -59,7 +59,15 @@ assert.match(writer, /ENGINEERING_EVIDENCE_PUBLICATION_PENDING/);
 // publisher token and request review, never approve or merge.
 assert.match(writer, /echo "head=\$\(git rev-parse HEAD\)" >> "\$GITHUB_OUTPUT"/);
 assert.equal(writer.match(/if: steps\.stage\.outputs\.head != ''/g)?.length, 2);
-assert.match(writer, /permission-contents: read\s+permission-pull-requests: write/);
+const mintAt=writer.indexOf("- name: Mint scoped Fenice Publisher token for evidence review");
+const requestAt=writer.indexOf("- name: Request independent review of the exact evidence branch");
+const stageAt=writer.indexOf('echo "head=$(git rev-parse HEAD)"');
+assert.ok(stageAt>=0 && stageAt<mintAt && mintAt<requestAt && requestAt<writer.indexOf("gh pr create"));
+const mint=writer.slice(mintAt,requestAt);
+assert.deepEqual(mint.split("\n").map(line=>line.trim()).filter(line=>line.startsWith("permission-")),
+  ["permission-contents: read","permission-pull-requests: write"]);
+assert.match(mint,/id: evidence-token/);
+assert.match(writer.slice(requestAt),/GH_TOKEN: \$\{\{ steps\.evidence-token\.outputs\.token \}\}/);
 assert.match(writer, /git diff --name-only --no-renames "\$BASE" "\$HEAD_SHA"\)" == data\/engineering-validation-evidence\.json/);
 assert.match(writer, /gh pr create [^\n]*--base main --head "\$branch"/);
 assert.match(writer, /\.state=="OPEN" and \.isDraft==false and \.isCrossRepository==false and\s+\.baseRefName=="main" and \.baseRefOid==\$base and \.headRefName==\$branch and \.headRefOid==\$head/);

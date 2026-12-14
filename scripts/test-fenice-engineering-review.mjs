@@ -118,6 +118,9 @@ const handoffPr={...routerPr,user:{login:"fenice-publisher[bot]",type:"Bot"},
 const skipEvent={...routerEvent,comment:skippedPublisher};
 assert.equal(reviewFallbackPlan(skipEvent,handoffPr,[skippedPublisher],[],routerTime).action,"REQUEST_CUBIC");
 assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,head:{...handoffPr.head,ref:"data/world-v7-eod-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"REQUEST_CUBIC");
+assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,head:{...handoffPr.head,ref:"data/engineering-evidence-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"REQUEST_CUBIC");
+assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,draft:true,head:{...handoffPr.head,ref:"data/engineering-evidence-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"SKIP");
+assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,user:{login:"other[bot]",type:"Bot"},head:{...handoffPr.head,ref:"data/engineering-evidence-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"SKIP");
 assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,draft:true,head:{...handoffPr.head,ref:"data/world-v7-eod-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"SKIP");
 assert.equal(reviewFallbackPlan(skipEvent,routerPr,[skippedPublisher],[],routerTime).action,"SKIP");
 assert.equal(reviewFallbackPlan(skipEvent,{...handoffPr,head:{...handoffPr.head,ref:"data/v8-observation-handoff-42-1"}},[skippedPublisher],[],routerTime).action,"SKIP");
@@ -152,6 +155,36 @@ function fakeGithub({changeHead=false,duplicate=false,fail=false,failPost=false}
     throw Error("unexpected request");
   }};
 }
+// The built-in token may read publisher PRs but the observed comment POST
+// returned HTTP 403. Only the authenticated publisher can use its own writer.
+const publisherEvent={...skipEvent,issue:{...skipEvent.issue,user:handoffPr.user}};
+for(const [credential,branch,status,expected] of [
+  ["app-fixture",handoffPr.head.ref,201,"REQUEST_POSTED"],
+  ["app-fixture","data/engineering-evidence-handoff-42-1",201,"REQUEST_POSTED"],
+  ["",handoffPr.head.ref,201,"SKIP"],
+  ["app-fixture","data/v8-observation-handoff-42-1",201,"SKIP"],
+  ["app-fixture",handoffPr.head.ref,403,"DENIED"]
+]){
+  let posts=0,reads=0,wrongAuth=false;
+  const mock=async(url,opts)=>{
+    const post=opts.method==="POST";
+    wrongAuth ||= opts.headers.Authorization!=="Bearer "+(post?"app-fixture":"reader");
+    if(post){posts++;return Response.json({id:42},{status});}
+    reads++;
+    if(url.endsWith("/pulls/685"))return Response.json({...handoffPr,head:{...handoffPr.head,ref:branch}});
+    return Response.json(url.includes("/comments?")?[skippedPublisher]:[]);
+  };
+  const run=routeIndependentReview(publisherEvent,"reader",mock,()=>routerTime,credential);
+  if(expected==="DENIED")await assert.rejects(run,{message:"GITHUB_REQUEST_FAILED_POST_COMMENT_HTTP_403"});
+  else assert.equal((await run).action,expected);
+  assert.equal(wrongAuth,false);
+  assert.equal(posts,expected==="SKIP"?0:1);
+  if(posts)assert.equal(reads,6);
+}
+const ordinary=fakeGithub();
+await routeIndependentReview(routerEvent,"ordinary",ordinary.fetcher,()=>routerTime,"app-fixture");
+assert.equal(ordinary.requests.length,7);
+assert.ok(ordinary.requests.every(r=>r.opts.headers.Authorization==="Bearer ordinary"));
 const goodRoute=fakeGithub();
 const posted=await routeIndependentReview(routerEvent,"fixture-token",goodRoute.fetcher,()=>routerTime);
 assert.equal(posted.action,"REQUEST_POSTED");assert.equal(posted.commentId,987);
@@ -164,11 +197,34 @@ for(const options of [{changeHead:true},{duplicate:true}]){
   assert.equal((await routeIndependentReview(routerEvent,"fixture-token",mock.fetcher,()=>routerTime)).action,"SKIP");
   assert.equal(mock.requests.filter(c=>c.opts.method==="POST").length,0);
 }
-const failedRoute=fakeGithub({fail:true});
-await assert.rejects(routeIndependentReview(routerEvent,"fixture-token",failedRoute.fetcher,()=>routerTime));
-assert.equal(failedRoute.requests.filter(c=>c.opts.method==="POST").length,0);
+// Fail exactly one endpoint at a time; verify the entire sanitized error message.
+const readEndpoints=[
+  ["GET_PR",url=>url.endsWith("/pulls/685")],
+  ["GET_COMMENTS",url=>url.includes("/comments?")],
+  ["GET_REVIEWS",url=>url.includes("/reviews?")]
+];
+const failures=[
+  ["HTTP_403",()=>Response.json({message:"sensitive upstream message"},{status:403})],
+  ["NETWORK",()=>{throw Error("sensitive upstream message");}],
+  ["JSON",()=>new Response("sensitive upstream message",{status:200})]
+];
+for(const [operation,matches] of readEndpoints){
+  for(const [category,fail] of failures){
+    const mock=fakeGithub();
+    let hits=0;
+    const fetcher=async(url,opts)=>{
+      if(opts.method==="GET"&&matches(url)){hits++;return fail();}
+      return mock.fetcher(url,opts);
+    };
+    await assert.rejects(routeIndependentReview(routerEvent,"fixture-token",fetcher,()=>routerTime),
+      {message:"GITHUB_REQUEST_FAILED_"+operation+"_"+category});
+    assert.equal(hits,1);
+    assert.equal(mock.requests.filter(c=>c.opts.method==="POST").length,0);
+  }
+}
 const failedWrite=fakeGithub({failPost:true});
-await assert.rejects(routeIndependentReview(routerEvent,"fixture-token",failedWrite.fetcher,()=>routerTime),/GITHUB_REQUEST_FAILED/);
+await assert.rejects(routeIndependentReview(routerEvent,"fixture-token",failedWrite.fetcher,()=>routerTime),
+  {message:"GITHUB_REQUEST_FAILED_POST_COMMENT_HTTP_403"});
 assert.equal(failedWrite.requests.filter(c=>c.opts.method==="POST").length,1);
 assert.equal(failedWrite.requests.filter(c=>c.opts.method==="GET").length,6);
 console.log("PASS independent review fallback: authenticated rate-limit evidence, no duplicate, no merge permissions, changed head fail closed");
