@@ -165,6 +165,15 @@ jobs:
           [[ "$GITHUB_REPOSITORY" == romitoorazio/fenice-investment-system ]]
           [[ "$(git rev-parse HEAD)" == "$HEAD_SHA" && "$(git rev-parse HEAD^)" == "$BASE" ]]
           [[ "$(git diff --name-only --no-renames "$BASE" "$HEAD_SHA")" == data/engineering-validation-evidence.json ]]
+          # Serial workflow. Keep one open review and retain later artifacts.
+          pending="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" |
+            jq -r --arg repo "$GITHUB_REPOSITORY" '
+              .[] | select(.head.repo.full_name==$repo and
+                (.head.ref | test("^data/engineering-evidence-handoff-[1-9][0-9]*-[1-9][0-9]*$"))) | .number')"
+          if [[ -n "$pending" ]]; then
+            echo "::error::ENGINEERING_EVIDENCE_PUBLICATION_PENDING: existing review open; verified artifact retained."
+            exit 1
+          fi
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$BASE" ]]
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch" --jq .object.sha)" == "$HEAD_SHA" ]]
           gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
