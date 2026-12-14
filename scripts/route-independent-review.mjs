@@ -7,6 +7,8 @@ import {resolve} from "node:path";
 const REPO="romitoorazio/fenice-investment-system";
 const SHA=/^[a-f0-9]{40}$/;
 const COMMAND="@cubic-dev-ai review this PR";
+const CODEX="@codex review";
+const isCodex=user=>isBot(user,"chatgpt-codex-connector[bot]");
 const BOT="coderabbitai[bot]";
 const isBot=(user,login)=>user?.login===login&&user?.type==="Bot";
 const isPublisherSkip=comment=>isBot(comment?.user,BOT)
@@ -50,10 +52,17 @@ export function reviewFallbackPlan(event,pr,comments,reviews,now=Date.now()){
     ||isBot(c.user,"cubic-dev-ai[bot]")))
     ||reviews.some(v=>isBot(v.user,"cubic-dev-ai[bot]")||v.user?.login==="cubic-dev-ai"))
     return skip("CUBIC_ALREADY_REQUESTED_OR_REVIEWED");
+  // Cubic requires a paid plan for bot-authored changes. Use the existing
+  // repository Codex integration only on verified Publisher handoffs.
+  const publisher=isResearchHandoff(pr);
+  if(publisher&&(comments.some(c=>isCodex(c.user)||
+    (typeof c.body==="string"&&/^\s*@codex\s+review\b/im.test(c.body)))||
+    reviews.some(r=>isCodex(r.user))))
+    return skip("CODEX_ALREADY_REQUESTED_OR_REVIEWED");
   // The router never interprets or dismisses findings as approvals.
   if(reviews.some(v=>v.state==="CHANGES_REQUESTED"))return skip("EXISTING_CHANGE_REQUEST");
   const head=pr.head.sha;
-  return {action:"REQUEST_CUBIC",pr:pr.number,head,body:COMMAND+"\n\n<!-- fenice-review-fallback:v1:"+head+" -->",
+  return {action:publisher?"REQUEST_CODEX":"REQUEST_CUBIC",pr:pr.number,head,body:(publisher?CODEX:COMMAND)+"\n\n<!-- fenice-review-fallback:v1:"+head+" -->",
     mergeAllowed:false,liveTradingAllowed:false};
 }
 export async function routeIndependentReview(event,token,fetcher=fetch,clock=Date.now,publisherToken=""){
@@ -81,7 +90,7 @@ export async function routeIndependentReview(event,token,fetcher=fetch,clock=Dat
     request("/pulls/"+number+"/reviews?per_page=100")
   ]);
   const plan=reviewFallbackPlan(event,pr,comments,reviews,clock());
-  if(plan.action!=="REQUEST_CUBIC")return plan;
+  if(!["REQUEST_CODEX","REQUEST_CUBIC"].includes(plan.action))return plan;
   // Recheck the head and history immediately before the sole write. A PR-wide
   // workflow concurrency group serializes requests; manual races remain possible.
   const [latest,latestComments,latestReviews]=await Promise.all([
@@ -89,10 +98,10 @@ export async function routeIndependentReview(event,token,fetcher=fetch,clock=Dat
     request("/pulls/"+number+"/reviews?per_page=100")
   ]);
   const fresh=reviewFallbackPlan(event,latest,latestComments,latestReviews,clock());
-  if(fresh.action!=="REQUEST_CUBIC"||fresh.head!==plan.head)return skip("PR_OR_HISTORY_CHANGED");
+  if(fresh.action!==plan.action||fresh.head!==plan.head)return skip("PR_OR_HISTORY_CHANGED");
   // App credentials are never sent on reads or on behalf of another author.
   const publisher=isBot(event.issue.user,"fenice-publisher[bot]");
-  if(publisher&&(!isResearchHandoff(pr)||!isResearchHandoff(latest)||!publisherToken))
+  if(publisher!==(fresh.action==="REQUEST_CODEX")||(publisher&&!publisherToken))
     return skip("PUBLISHER_HANDOFF_OR_TOKEN_UNVERIFIED");
   const receipt=await request("/issues/"+number+"/comments","POST",{body:fresh.body},
     publisher?publisherToken:token);
