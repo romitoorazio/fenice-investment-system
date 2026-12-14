@@ -87,8 +87,8 @@ jobs:
           retention-days: 7
 
       - name: Stage evidence-only branch for protected review
-        id: stage
         if: steps.applicability.outputs.eligible == 'true' && steps.publication.outputs.publish == 'true'
+        id: stage
         env:
           TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
