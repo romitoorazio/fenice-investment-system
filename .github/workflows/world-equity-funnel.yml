@@ -47,7 +47,7 @@ jobs:
       - name: No repository secrets
         run: node scripts/scan-repository-secrets.mjs
   collect:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: vars.FENICE1_STANDALONE_RESUMED == 'true' && (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
     needs: contract
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -87,7 +87,7 @@ jobs:
 
   publish:
     needs: collect
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: vars.FENICE1_STANDALONE_RESUMED == 'true' && (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
     permissions:
       contents: write
       pull-requests: write

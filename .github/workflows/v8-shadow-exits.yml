@@ -64,6 +64,7 @@ jobs:
     # Standalone schedule/manual observation remains independently available.
     needs: [regression, diagnose-upstream-proof]
     if: >-
+      vars.FENICE1_STANDALONE_RESUMED == 'true' && (
       always() &&
       needs.regression.result == 'success' &&
       github.event_name != 'pull_request' &&
@@ -73,7 +74,7 @@ jobs:
         github.event.workflow_run.head_branch == 'main' &&
         github.event.workflow_run.head_repository.full_name == github.repository &&
         needs.diagnose-upstream-proof.result == 'success' &&
-        needs.diagnose-upstream-proof.outputs.new_admissible_day == 'true'))
+        needs.diagnose-upstream-proof.outputs.new_admissible_day == 'true')))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     concurrency:

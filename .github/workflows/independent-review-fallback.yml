@@ -17,13 +17,14 @@ concurrency:
 jobs:
   route:
     if: >-
+      (vars.FENICE1_STANDALONE_RESUMED == 'true' || github.event.issue.user.login != 'fenice-publisher[bot]') && (
       github.repository == 'romitoorazio/fenice-investment-system' &&
       github.event.issue.pull_request != null &&
       github.event.comment.user.login == 'coderabbitai[bot]' &&
       github.event.comment.user.type == 'Bot' &&
       (contains(github.event.comment.body, 'Review rate limited.') ||
        contains(github.event.comment.body, 'rate limited by coderabbit.ai') ||
-       contains(github.event.comment.body, 'Bot user detected.'))
+       contains(github.event.comment.body, 'Bot user detected.')))
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

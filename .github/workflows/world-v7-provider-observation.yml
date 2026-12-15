@@ -55,7 +55,7 @@ jobs:
   observation:
     # Daily bounded access diagnostics for BOTH European pilot MICs, or an
     # explicitly requested single manual venue. Never asserts exchange open.
-    if: (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == 'refs/heads/main'
+    if: vars.FENICE1_STANDALONE_RESUMED == 'true' && ((github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
