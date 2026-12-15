@@ -45,7 +45,7 @@ jobs:
   refresh:
     permissions:
       contents: read
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: vars.FENICE1_STANDALONE_RESUMED == 'true' && (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -92,7 +92,7 @@ jobs:
 
   publish:
     needs: refresh
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: vars.FENICE1_STANDALONE_RESUMED == 'true' && (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
     permissions:
       contents: write
       pull-requests: write

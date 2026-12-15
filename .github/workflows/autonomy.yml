@@ -43,7 +43,7 @@ concurrency:
 jobs:
   collect:
     # Skip the backup before allocating a runner when its two research flags are off.
-    if: github.event_name != 'schedule' || github.event.schedule != '47 1,4,7,10,13,16,19,22 * * *' || (vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true' && vars.FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED == 'true')
+    if: vars.FENICE1_STANDALONE_RESUMED == 'true' && (github.event_name != 'schedule' || github.event.schedule != '47 1,4,7,10,13,16,19,22 * * *' || (vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true' && vars.FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED == 'true'))
     permissions:
       contents: write
       actions: read

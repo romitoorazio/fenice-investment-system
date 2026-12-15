@@ -149,7 +149,7 @@ assert.match(settlement,/atomicCompareAndSwap/);
 console.log('PASS ONE GLOBAL: R2 EU/overnight recovery, historical read-only, main-only OIDC, strict 48h/CAS gates retained; no Directa.');
 
 const historicalCba=workflow.split('  cloud-asx-cba-next-session:')[1].split('    runs-on:')[0];
-assert.match(historicalCba,/if: github.ref == 'refs\/heads\/main' && github.event_name == 'workflow_dispatch'\s*$/);
+assert.match(historicalCba,/if: vars\.FENICE1_STANDALONE_RESUMED == 'true' && \(github\.ref == 'refs\/heads\/main' && github\.event_name == 'workflow_dispatch'\)\s*$/);
 
 // Backup runs separately even if PAPER failed, on the same restricted identity.
 assert.match(r2Job,/if: always\(\) && !cancelled\(\) && steps\.ci_recovery\.outputs\.should_invoke == 'true'/);

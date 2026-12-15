@@ -50,7 +50,7 @@ for (const key of ["FINRA_CLIENT_ID", "FINRA_CLIENT_SECRET"]) {
   assert.ok(probeStep.includes(key + ": ${{ secrets." + key + " }}"),
     "The authoritative probe must receive its existing FINRA OAuth binding: " + key);
 }
-assert.match(autonomous, /analyze:\n    if: github\.ref == 'refs\/heads\/main'/,
+assert.match(autonomous, /analyze:\n    if: vars\.FENICE1_STANDALONE_RESUMED == 'true' && \(github\.ref == 'refs\/heads\/main'\)\s*$/m,
   "Only trusted main may run the credentialed autonomous writer");
 
 const bis = registry.sources?.find((source) => source?.id === "bis");
