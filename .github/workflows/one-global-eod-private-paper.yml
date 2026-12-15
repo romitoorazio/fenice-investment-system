@@ -378,6 +378,7 @@ jobs:
     # R2 is the active prospective PAPER campaign, independent of the legacy Blob.
     # The historical Blob job is explicit read-only; PRs get neither.
     if: >-
+      vars.FENICE1_STANDALONE_RESUMED == 'true' && (
       github.ref == 'refs/heads/main' &&
       !(github.event_name == 'schedule' && contains(fromJSON('["20 6 * * 1-5","30 10-11 * * 1-5","15 13-14 * * 1-5","45 15-16 * * 1-5","30 20-21 * * 1-5"]'), github.event.schedule)) &&
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
@@ -392,7 +393,7 @@ jobs:
             github.event.workflow_run.display_title != 'Foundation Research R2') ||
            github.event.workflow_run.name == 'Fenice ONE GLOBAL — Unified PAPER Evidence' ||
            github.event.workflow_run.name == 'Fenice World Market Collection') &&
-          github.event.workflow_run.event == 'schedule'))))
+          github.event.workflow_run.event == 'schedule')))))
     outputs:
       should_invoke: ${{ steps.ci_recovery.outputs.should_invoke }}
     permissions:
@@ -516,7 +517,7 @@ jobs:
   cloud-asx-cba-next-session:
     # Historical 13 Nov CBA evidence window expired. Keep explicit replay
     # available without starting a keyed historical probe on new market days.
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    if: vars.FENICE1_STANDALONE_RESUMED == 'true' && (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -560,7 +561,7 @@ jobs:
   eu-research-screen:
     # Research-only: reuse the pre-existing 00:15Z Tue-Sat EOD schedule.
     # This job never sees private owner credentials, Blob or broker secrets.
-    if: github.ref == 'refs/heads/main' && github.event_name == 'schedule' && github.event.schedule == '15 0 * * 2-6'
+    if: vars.FENICE1_STANDALONE_RESUMED == 'true' && (github.ref == 'refs/heads/main' && github.event_name == 'schedule' && github.event.schedule == '15 0 * * 2-6')
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
@@ -592,7 +593,7 @@ jobs:
   cloud-dual-eod-research:
     # Secrets are accessible only on trusted default-branch schedule or manual
     # dispatch; never on pull requests, no publisher payloads leave this runner.
-    if: (github.event_name == 'workflow_dispatch' && inputs.journal_status_read_only != true) || (github.event_name == 'schedule' && github.event.schedule == '15 0 * * 2-6')
+    if: vars.FENICE1_STANDALONE_RESUMED == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.journal_status_read_only != true) || (github.event_name == 'schedule' && github.event.schedule == '15 0 * * 2-6'))
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
@@ -722,6 +723,7 @@ jobs:
 
   cloud-world-ai-research:
     if: >-
+      vars.FENICE1_STANDALONE_RESUMED == 'true' && (
       github.ref == 'refs/heads/main' &&
       ((github.event_name == 'schedule' &&
         (github.event.schedule == '20 7 * * 1-5' ||
@@ -731,7 +733,7 @@ jobs:
         github.event.workflow_run.event == 'schedule' &&
         github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.head_branch == 'main' &&
-        github.event.workflow_run.head_repository.full_name == github.repository))
+        github.event.workflow_run.head_repository.full_name == github.repository)))
     permissions:
       contents: read
       id-token: write
@@ -766,7 +768,7 @@ jobs:
   cloud-ai-budget-preflight:
     # Fixed trusted production deploy: initialize conservative cutover once,
     # verify model metadata without generation. No PAPER operation.
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.name == 'Fenice Production Deploy' && github.event.workflow_run.event != 'workflow_dispatch'
+    if: vars.FENICE1_STANDALONE_RESUMED == 'true' && (github.ref == 'refs/heads/main' && github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.name == 'Fenice Production Deploy' && github.event.workflow_run.event != 'workflow_dispatch')
     permissions:
       contents: read
       actions: read

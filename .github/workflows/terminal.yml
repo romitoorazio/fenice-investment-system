@@ -122,10 +122,11 @@ jobs:
     needs: foundation_execution
     # Keep manual/push refreshes, but require verified execution on workflow_run.
     if: >-
+      vars.FENICE1_STANDALONE_RESUMED == 'true' && (
       always() && !cancelled() &&
       ((github.event_name != 'workflow_run' && needs.foundation_execution.result == 'skipped') ||
        (github.event_name == 'workflow_run' && needs.foundation_execution.result == 'success' &&
-        needs.foundation_execution.outputs.eligible == 'true'))
+        needs.foundation_execution.outputs.eligible == 'true')))
     # Only an eligible writer enters this queue; skipped upstream events cannot
     # displace a pending real refresh. The exact-main guard still applies.
     concurrency:
