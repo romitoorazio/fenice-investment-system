@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import FenicePrivateOwnerLogin from "./FenicePrivateOwnerLogin";
+import OneGlobalStrategyAccounting from "./OneGlobalStrategyAccounting";
 
 type Trade={key:string;side:string;sessionDate:string;recordedAt:string;quantity:number;executionUnitEuro:number;feeEuro:number;estimatedSlippageEuro:number;realizedNetEuro:number|null};
 type Position={key:string;currency:string;quantity:number;costEuro:number;entryUnitEuro:number;currentUnitEuro:number|null;currentValueEuro:number|null;unrealizedNetEuro:number|null};
@@ -16,7 +17,7 @@ function valid(x:unknown):x is Economics{
   if(!x||typeof x!=="object")return false;
   const r=x as Economics;
   return r.state==="R2_ECONOMICS_REPLAY_VERIFIED"&&r.liveTradingAllowed===false&&r.brokerConnectivityAllowed===false&&r.strategyPerformanceCertified===false&&
-    [r.initialCapitalEuro,r.cashEuro,r.investedCostEuro,r.realizedNetEuro,r.feesEuro,r.estimatedSlippageEuro,r.closedRoundTrips,r.pendingSignalCount,r.fillCount].every(finite)&&r.initialCapitalEuro>0&&r.cashEuro>=0&&r.investedCostEuro>=0&&
+    [r.initialCapitalEuro,r.cashEuro,r.investedCostEuro,r.realizedNetEuro,r.feesEuro,r.estimatedSlippageEuro,r.closedRoundTrips,r.pendingSignalCount,r.fillCount].every(finite)&&r.initialCapitalEuro===1000&&r.cashEuro>=0&&r.investedCostEuro>=0&&
     [r.portfolioValueEuro,r.unrealizedNetEuro,r.netReturnPercent,r.maxDrawdownPercent,r.winRatePercent,r.profitFactor,r.benchmarkReturnPercent].every(nullable)&&
     typeof r.historyTruncated==="boolean"&&Array.isArray(r.positions)&&r.positions.every(p=>p&&typeof p.key==="string"&&typeof p.currency==="string"&&[p.quantity,p.costEuro,p.entryUnitEuro].every(finite)&&p.costEuro>=0&&[p.currentUnitEuro,p.currentValueEuro,p.unrealizedNetEuro].every(nullable))&&
     Array.isArray(r.trades)&&r.trades.every(t=>t&&typeof t.key==="string"&&typeof t.side==="string"&&typeof t.sessionDate==="string"&&typeof t.recordedAt==="string"&&[t.quantity,t.executionUnitEuro,t.feeEuro,t.estimatedSlippageEuro].every(finite)&&nullable(t.realizedNetEuro));
@@ -48,7 +49,7 @@ function Allocation({data,sectors}:{data:Economics;sectors:Sector[]}){
   const rows=[{label:"Liquidità",value:data.cashEuro},...Array.from(grouped,([label,value])=>({label,value}))].filter(r=>r.value>0);
   return <div className="flex flex-col items-center gap-4 sm:flex-row"><svg role="img" aria-label="Distribuzione contabile per liquidità e settore al costo" viewBox="0 0 120 120" className="w-40 shrink-0"><circle cx="60" cy="60" r="44" stroke="#273344" strokeWidth="18" fill="none"/>{rows.map((r,i)=>{const fraction=r.value/total*100;const start=rows.slice(0,i).reduce((sum,item)=>sum+item.value/total*100,0);return <circle key={r.label} cx="60" cy="60" r="44" pathLength="100" stroke={palette[i%palette.length]} strokeWidth="18" fill="none" strokeDasharray={fraction+" "+(100-fraction)} strokeDashoffset={-start} transform="rotate(-90 60 60)"><title>{r.label}: {num(fraction,"%")}</title></circle>})}<text x="60" y="58" fill="#e1bd79" textAnchor="middle" fontSize="12">Al costo</text><text x="60" y="72" fill="#cbd5e1" textAnchor="middle" fontSize="9">{num(total," €")}</text></svg><dl className="w-full min-w-0 space-y-2 text-sm">{rows.map((r,i)=><div key={r.label} className="flex flex-wrap items-center justify-between gap-2"><dt className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{background:palette[i%palette.length]}}/>{r.label}</dt><dd className="tabular-nums">{num(r.value/total*100,"%")} · {fmt(r.value)}</dd></div>)}</dl></div>;
 }
-export default function FeniceAnalytics({sectors}:{sectors:Sector[]}){
+function OriginalPaperAnalytics({sectors}:{sectors:Sector[]}){
   const [data,setData]=useState<Economics|null>(null);
   const [status,setStatus]=useState("LOADING");
   const [checked,setChecked]=useState<string|null>(null);
@@ -71,7 +72,7 @@ export default function FeniceAnalytics({sectors}:{sectors:Sector[]}){
   const closed=data?.trades.filter(t=>t.side==="SELL"&&finite(t.realizedNetEuro))??[];
   const scale=Math.max(0,...closed.map(t=>Math.abs(t.realizedNetEuro!)))||1;
   return <div className="space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#101722] p-4"><div><p role="status" className="text-sm font-bold text-amber-100">{status==="VERIFIED"?"Registro PAPER R2 verificato":status==="AUTH"?"Accesso proprietario richiesto":status==="LOADING"?"Verifica del registro in corso…":"Registro non verificabile · N/D"}</p><p className="mt-1 text-xs text-slate-400">{checked?"Consultazione: "+checked+" · ora italiana":"Nessun dato economico presunto."} · Nessun ordine reale</p></div><button type="button" disabled={status==="LOADING"} onClick={()=>void refresh()} className="min-h-11 rounded-xl border border-amber-200/30 px-4 py-2 text-sm font-bold text-amber-100">Aggiorna dati</button></div>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#101722] p-4"><div><p role="status" className="text-sm font-bold text-amber-100">{status==="VERIFIED"?"Registro PAPER originario R2 verificato":status==="AUTH"?"Accesso proprietario richiesto":status==="LOADING"?"Verifica del registro in corso…":"Registro non verificabile · N/D"}</p><p className="mt-1 text-xs text-slate-400">{checked?"Consultazione: "+checked+" · ora italiana":"Nessun dato economico presunto."} · Nessun ordine reale</p></div><button type="button" disabled={status==="LOADING"} onClick={()=>void refresh()} className="min-h-11 rounded-xl border border-amber-200/30 px-4 py-2 text-sm font-bold text-amber-100">Aggiorna dati</button></div>
     {status==="AUTH"?<Panel title="Accesso privato"><FenicePrivateOwnerLogin onAuthenticated={refresh}/></Panel>:null}
     <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">{metrics.map(([label,value])=><div key={label} className="fenice-command-metric"><dt className="text-xs text-slate-400">{label}</dt><dd className="mt-2 text-lg font-bold tabular-nums text-amber-100">{value}</dd></div>)}</dl>
     <div className="grid gap-4 xl:grid-cols-2">
@@ -84,5 +85,31 @@ export default function FeniceAnalytics({sectors}:{sectors:Sector[]}){
     </div>
     <Panel title="Posizioni aperte PAPER">{data?.positions.length?<div className="overflow-x-auto"><table className="w-full whitespace-nowrap text-left text-sm"><thead className="text-slate-400"><tr>{["Strumento","Quantità","Ingresso","Costo","Prezzo corrente","P&L"].map(h=><th key={h} scope="col" className="p-3">{h}</th>)}</tr></thead><tbody>{data.positions.map(p=><tr key={p.key} className="border-t border-white/10">{[p.key,num(p.quantity),fmt(p.entryUnitEuro),fmt(p.costEuro),fmt(p.currentUnitEuro),fmt(p.unrealizedNetEuro)].map((v,i)=><td key={i} className="p-3">{v}</td>)}</tr>)}</tbody></table></div>:<Empty>{data?"Nessuna posizione aperta.":"Registro non disponibile."}</Empty>}</Panel>
     <Panel title="Registro operazioni PAPER" note="Ultimi fill del registro privato verificato; simulazioni prospettiche, non ordini Directa.">{data?.trades.length?<div className="overflow-x-auto"><table className="w-full whitespace-nowrap text-left text-sm"><thead className="text-slate-400"><tr>{["Seduta","Titolo","Lato","Quantità","Prezzo €","Commissione","P&L netto"].map(h=><th key={h} scope="col" className="p-3">{h}</th>)}</tr></thead><tbody>{data.trades.map((t,i)=><tr key={t.recordedAt+"-"+i} className="border-t border-white/10">{[t.sessionDate,t.key,t.side,num(t.quantity),fmt(t.executionUnitEuro),fmt(t.feeEuro),fmt(t.realizedNetEuro)].map((v,j)=><td key={j} className="p-3">{v}</td>)}</tr>)}</tbody></table></div>:<Empty>{data?"Nessun fill registrato.":"Registro non disponibile."}</Empty>}{data?.historyTruncated?<p className="mt-2 text-xs text-amber-200">Ultimi 100 fill; aggregati riferiti all’intero journal.</p>:null}</Panel>
+  </div>;
+}
+
+/** Each campaign is mounted independently; no fallback or aggregation between ledgers. */
+export default function FeniceAnalytics({sectors}:{sectors:Sector[]}){
+  const [campaign,setCampaign]=useState<"strategy"|"original">("strategy");
+  const choices=[{id:"strategy",title:"Campagna strategica · 5.000 €",note:"PAPER principale · capitale configurato"},{id:"original",title:"Registro originario · 1.000 €",note:"PAPER storico · contabilità separata"}] as const;
+  return <div className="space-y-4">
+    <section className="rounded-2xl border border-amber-200/20 bg-[#101722] p-4" aria-label="Selezione registro PAPER">
+      <h2 className="text-sm font-bold text-amber-100">Registro da consultare</h2>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2" role="group" aria-label="Campagne virtuali separate">
+        {choices.map(choice=><button key={choice.id} type="button" aria-pressed={campaign===choice.id} onClick={()=>setCampaign(choice.id)} className={"min-h-14 rounded-xl border p-3 text-left "+(campaign===choice.id?"border-amber-300/70 bg-amber-300/10 text-amber-100":"border-white/10 bg-white/5 text-slate-300")}>
+          <span className="block text-sm font-bold">{choice.title}</span><span className="mt-1 block text-xs text-slate-400">{choice.note}</span>
+        </button>)}
+      </div>
+      <p className="mt-3 text-xs leading-5 text-slate-300">Due registri virtuali indipendenti. Nessuna somma, nessun trasferimento e nessuna operazione Directa. Gli importi nelle etichette identificano i capitali iniziali configurati, non saldi correnti verificati.</p>
+    </section>
+    {campaign==="strategy"?<div className="space-y-4">
+      <OneGlobalStrategyAccounting />
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Panel title="Andamento del capitale" note="Campagna strategica da 5.000 €"><Empty>N/D · serie patrimoniale e storico dei profitti realizzati non esposti dall’API privata di questa campagna.</Empty></Panel>
+        <Panel title="Metriche di rischio" note="I dati contabili disponibili sono nel riepilogo sopra."><Empty>N/D · drawdown e correlazioni richiedono serie storiche verificabili specifiche della campagna.</Empty></Panel>
+        <Panel title="Allocazione settoriale"><Empty>N/D · l’API strategica non espone il dettaglio delle posizioni. Nessun dato recuperato dal registro originario.</Empty></Panel>
+        <Panel title="Operazioni e posizioni PAPER"><Empty>Il riepilogo mostra i conteggi verificati. Il dettaglio dei singoli fill non è disponibile tramite questa API.</Empty></Panel>
+      </div>
+    </div>:<OriginalPaperAnalytics sectors={sectors}/>}
   </div>;
 }
