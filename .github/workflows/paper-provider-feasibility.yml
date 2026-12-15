@@ -62,7 +62,7 @@ concurrency:
 jobs:
   provider-feasibility:
     if: >-
-      (vars.FENICE1_STANDALONE_RESUMED == 'true' || github.event_name == 'pull_request') && (
+      (vars.FENICE1_STANDALONE_RESUMED == 'true' || github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (
       github.repository == 'romitoorazio/fenice-investment-system' &&
       (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') &&
       (github.event_name != 'workflow_run' ||
@@ -102,7 +102,7 @@ jobs:
         run: node scripts/test-v7-provider-continuity.mjs
 
       - name: Require exact trusted main for observation
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && (vars.FENICE1_STANDALONE_RESUMED == 'true' || github.event_name == 'workflow_dispatch')
         shell: bash
         run: |
           set -euo pipefail
@@ -112,7 +112,7 @@ jobs:
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
 
       - name: Probe read-only provider feasibility
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && (vars.FENICE1_STANDALONE_RESUMED == 'true' || github.event_name == 'workflow_dispatch')
         env:
           APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
           APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
@@ -132,15 +132,15 @@ jobs:
         run: node scripts/test-paper-v7-probe-universe.mjs
 
       - name: Build inactive V7 probe priority plan
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && (vars.FENICE1_STANDALONE_RESUMED == 'true' || github.event_name == 'workflow_dispatch')
         run: node scripts/plan-paper-v7-probe-priority.mjs
 
       - name: Build inactive V7 adaptive probe universe
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && (vars.FENICE1_STANDALONE_RESUMED == 'true' || github.event_name == 'workflow_dispatch')
         run: node scripts/plan-paper-v7-probe-universe.mjs
 
       - name: Verify V6 isolation
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && (vars.FENICE1_STANDALONE_RESUMED == 'true' || github.event_name == 'workflow_dispatch')
         run: |
           node - <<'NODE'
           const fs = require('fs');
@@ -178,11 +178,11 @@ jobs:
           NODE
 
       - name: Record current forward diagnostic continuity
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && (vars.FENICE1_STANDALONE_RESUMED == 'true' || github.event_name == 'workflow_dispatch')
         run: node scripts/record-v7-provider-continuity.mjs
 
       - name: Upload provider feasibility and V7 plans
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && (vars.FENICE1_STANDALONE_RESUMED == 'true' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-artifact@v4
         with:
           name: paper-provider-feasibility-${{ github.run_id }}
@@ -195,7 +195,7 @@ jobs:
           retention-days: 14
 
       - name: Stage protected V7 diagnostic data handoff
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (vars.FENICE1_STANDALONE_RESUMED == 'true' || github.event_name == 'workflow_dispatch')
         shell: bash
         run: |
           set -euo pipefail

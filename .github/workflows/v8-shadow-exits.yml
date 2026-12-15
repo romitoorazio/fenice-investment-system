@@ -61,7 +61,7 @@ jobs:
     # The frozen lab can complete green from regression alone while its
     # actual market observation job is SKIPPED. Do not start an extra virtual
     # cycle unless a new integrity-checked V8 day was persisted by that run.
-    # Standalone schedule/manual observation remains independently available.
+    # Standalone schedule/manual observation is paused until explicitly resumed.
     needs: [regression, diagnose-upstream-proof]
     if: >-
       vars.FENICE1_STANDALONE_RESUMED == 'true' && (

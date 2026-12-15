@@ -21,7 +21,7 @@ assert.ok(foundation.includes("github.event.schedule == '"+backupCron+"'"));
 const publisherGate=foundation.split("- name: Mint scoped Fenice Publisher token")[1].split("id: publisher-token")[0];
 assert.ok(publisherGate.includes("!(github.event_name == 'schedule' && github.event.schedule == '47 1,4,7,10,13,16,19,22 * * *')"));
 const collectHeader=foundation.split("jobs:\n  collect:\n")[1].split("    permissions:")[0];
-assert.ok(collectHeader.includes("if: github.event_name != 'schedule' || github.event.schedule != '47 1,4,7,10,13,16,19,22 * * *' || (vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true' && vars.FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED == 'true')"));
+assert.ok(collectHeader.includes("if: vars.FENICE1_STANDALONE_RESUMED == 'true' && (github.event_name != 'schedule' || github.event.schedule != '47 1,4,7,10,13,16,19,22 * * *' || (vars.FENICE_RESEARCH_SHADOW_ENABLED == 'true' && vars.FENICE_RESEARCH_CONSUMPTION_SHADOW_ENABLED == 'true'))"));
 const [legacy, research] = foundation.split("- name: Confirm scheduled Foundation research R2 publication");
 assert.match(legacy, /- name: Commit data history without touching PAPER state\n\s+if: \$\{\{ !\(github\.event_name == 'schedule' && github\.event\.schedule == '47 1,4,7,10,13,16,19,22 \* \* \*'\) \}\}/);
 assert.ok(legacy.includes("FOUNDATION_PROTECTED_PUBLICATION_PENDING"));

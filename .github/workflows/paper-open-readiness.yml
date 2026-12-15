@@ -59,6 +59,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  paused-push-regression:
+    if: github.event_name == 'push' && vars.FENICE1_STANDALONE_RESUMED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: |
+          node scripts/test-market-open-schedule.mjs
+          node --experimental-strip-types scripts/test-runtime-paper-quote-gate.mjs
+          node scripts/test-paper-open-readiness-orchestration.mjs
+
   readiness:
     if: >-
       vars.FENICE1_STANDALONE_RESUMED == 'true' && (
