@@ -39,7 +39,7 @@ jobs:
         run: node scripts/scan-repository-secrets.mjs
 
   shadow-monitor:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && vars.FENICE1_STANDALONE_RESUMED == 'true'
     needs: [safety-regression]
     runs-on: ubuntu-latest
     timeout-minutes: 7

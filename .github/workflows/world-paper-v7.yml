@@ -45,6 +45,7 @@ concurrency:
 
 jobs:
   independent-world-paper-audit:
+    if: github.event_name == 'pull_request' || github.event_name == 'push' || vars.FENICE1_STANDALONE_RESUMED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:

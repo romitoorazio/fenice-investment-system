@@ -206,7 +206,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
       - name: Stage unique branch for independently reviewed data-only PR
-        if: steps.selection.outputs.mics != ''
+        if: steps.selection.outputs.mics != '' && vars.FENICE1_STANDALONE_RESUMED == 'true'
         shell: bash
         run: |
           set -euo pipefail

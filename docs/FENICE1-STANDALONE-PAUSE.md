@@ -8,5 +8,8 @@ Standalone market-data, economic research, PAPER and automatic publisher review 
 - one-global-eod-private-paper, one-global-strategy-paper-cycle, paper-open-readiness, paper-provider-feasibility, v8-shadow-exits
 - world-equity-funnel, world-market-collection, world-v7-eod-research, world-v7-provider-observation
 - independent-review-fallback: automatic publisher path only
+- paper-probe-staging, iex-shadow-realtime (monitor only), world-paper-v7 (scheduled/manual audit only; offline PR/push checks retained)
+
+The `paper-validation`, `v7-phase-b-forward-paper` and `v7-b2-forward-paper` legacy economic jobs are already permanently disabled by `${{ false }}` and remain unchanged. Bounded manual diagnostics do not publish remote handoff branches while paused.
 
 The V8 `paper-execution-lab.yml` is byte-pinned by the existing technical approval and is deliberately unchanged. To complete the operational pause, the owner must explicitly disable that workflow in GitHub Actions (or separately authorize a new V8 approval). Do not alter the historical fingerprint. Re-enable the workflow if/when resuming V8. Until its disabled state is verified, residual provider usage is possible. Free Intelligence and the Fenice 2 handoff remain active.
