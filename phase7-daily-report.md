@@ -1,6 +1,6 @@
 # FENICE ONE GLOBAL — Report operativo mondiale
 
-Aggiornato: 2026-12-16T17:58:50.739Z | Ordini Directa: **0** | PAPER certificato: **NO**
+Aggiornato: 2026-12-17T14:22:51.036Z | Ordini Directa: **0** | PAPER certificato: **NO**
 
 ## Copertura e opportunità (ricerca, non consigli di acquisto)
 Copertura: 8/8 strumenti, uno per borsa. **Questo campione non esamina tutte le azioni mondiali.**
@@ -17,7 +17,7 @@ Copertura: 8/8 strumenti, uno per borsa. **Questo campione non esamina tutte le 
 - Rischio: **HALT_NEW_VIRTUAL_ENTRIES**; nuove posizioni virtuali: BLOCCATE
 
 ## Backtest distinto dal forward
-- Risultato storico: **−€16,88** (non va sommato al forward)
+- Risultato storico: **−€7,68** (non va sommato al forward)
 
 ## Trasparenza
 - Fonte: Yahoo Finance pubblico non attestato; cambi BCE indicativi

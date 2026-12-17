@@ -1,6 +1,6 @@
 # FENICE ONE GLOBAL — Fase 9: controllo operativo forward
 
-**Aggiornato:** 2026-12-16T17:58:50.739Z · **PAPER certificato: NO** · **Ordini Directa: 0**
+**Aggiornato:** 2026-12-17T14:22:51.036Z · **PAPER certificato: NO** · **Ordini Directa: 0**
 
 ## Risultati forward (non storici)
 - Operazioni virtuali chiuse: 15, positive: 4, negative: 11, pari: 0
