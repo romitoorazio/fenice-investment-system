@@ -1,0 +1,1147 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/TnhcVtSwV+8GwMuj8NQl7DRfRQ8</id>
+  <title>arXiv Query: search_query=cat:cs.AI OR cat:cs.LG OR cat:q-bio.GN OR cat:quant-ph&amp;id_list=&amp;start=0&amp;max_results=40</title>
+  <updated>2026-12-23T11:55:15Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=cat:cs.AI+OR+(cat:cs.LG+OR+(cat:q-bio.GN+OR+cat:quant-ph))&amp;start=0&amp;max_results=40&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>40</opensearch:itemsPerPage>
+  <opensearch:totalResults>634057</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37750v1</id>
+    <title>Testing the classicality of spin at particle colliders</title>
+    <updated>2026-12-22T18:59:37Z</updated>
+    <link href="https://arxiv.org/abs/2612.37750v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37750v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We identify a nontrivial superset of classical local hidden-variable theories (LHVTs) of spin correlations between decaying particles. Using Spekkens' notion of measurement noncontextuality, we argue that requiring an LHVT of well-studied spin-$J$ particles to be classical restricts every response function to be a combination of spherical harmonics of degree at most $2J$. We further show that using accessible momentum measurements without external settings, one can exclude all such classical LHVTs. First, we argue that from existing measurements of $t\bar t$ spin entanglement one may already exclude classical LHVTs of spin-1/2 particle decays. Next, we derive a new witness for excluding classical LHVTs of spin-1 particle decays using nonresonant $ZZ$ production at the LHC as well as $H\rightarrow Z Z^{*}$ decays.</summary>
+    <category term="hep-ph" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="quant-ph" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:59:37Z</published>
+    <arxiv:comment>17 pages, 5 figures</arxiv:comment>
+    <arxiv:primary_category term="hep-ph"/>
+    <author>
+      <name>Ida Asljung</name>
+    </author>
+    <author>
+      <name>Radoslaw Grabarczyk</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37745v1</id>
+    <title>Learning to Control Topological Correlations in Superconducting Neural Fields</title>
+    <updated>2026-12-22T18:59:13Z</updated>
+    <link href="https://arxiv.org/abs/2612.37745v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37745v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We control vortex pairing in simulated multiterminal Josephson junction arrays while keeping the distribution of global coherence close to a prescribed target. A neural controller inspects each phase configuration before choosing a perturbation. Its task is to set how often every possible pairing of vortices and antivortices requires at least one long link. Near the ordering crossover, the controller can make this event more frequent in fields of lower coherence or reverse the ordering. For both requests at two gate settings, simultaneous error bounds establish an advantage over every field-independent mixture of the same perturbations. An affine softmax controller with the same inputs performs comparably. The policies transfer between gates at the tested array size and crossover scale. Changing the size or temperature reduces their accuracy. We also prove an exact limit on inference from a binary phase measurement. Local readings predict vortex activity, yet reflection symmetry hides the direction of circulation even from a complete ideal binary snapshot. The array thus provides a model for topological neural network field theory in which the measurement limits and the attainable control can both be quantified.</summary>
+    <category term="cond-mat.supr-con" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cond-mat.stat-mech" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="quant-ph" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:59:13Z</published>
+    <arxiv:comment>75 pages, 41 figures including the Supplemental Material. Ancillary files include a trained controller, a field generator, summary data and statistical checks</arxiv:comment>
+    <arxiv:primary_category term="cond-mat.supr-con"/>
+    <author>
+      <name>A. Barış Özgüler</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37744v1</id>
+    <title>Nested-MoE: Learning a Model Family Across Memory Budgets from One Pretrained MoE</title>
+    <updated>2026-12-22T18:59:11Z</updated>
+    <link href="https://arxiv.org/abs/2612.37744v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37744v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Mixture-of-experts (MoE) models activate few experts per token yet keep all routed experts in memory, so one fixed checkpoint cannot serve diverse memory budgets. Training separate checkpoints per tier multiplies storage, whereas width-sliced supernets distort pretrained projections, one-shot pruners break reasoning closure, and conventional joint distillation can disrupt correct predictions at smaller budgets. We present Nested-MoE, a lightweight two-stage framework that adapts one pretrained MoE into a strictly nested family of intact-expert sub-models across memory budgets. First, recalibrated backward expert ordering removes intact experts across memory boundaries using signed cross-expert interactions, refreshed layer inputs, and ending-position retention to preserve reasoning closure. Second, verifier-protected joint distillation trains pairs of sub-models on the same offline teacher responses. When the smaller sub-model passes verification, we block the larger sub-model's direct weight gradients on their overlapping routed experts for that prompt. Across seven multimodal MoE backbones (Qwen, GLM, and DeepSeek) and nine benchmarks, Nested-MoE achieves higher average accuracy than static expert pruning baselines before recovery, exceeds width-sliced supernets by 10 to 36 points after recovery, and surpasses Sandwich KD on six models. For example, at half capacity, Qwen3.5-35B-A3B retains 97.1% of teacher accuracy with 45.9% less BF16 weight memory, and DeepSeek-V4.1-Flash retains 98.4% with 134.5 GiB (28.8%) less memory. Our code is publicly available at https://github.com/Transl9/Nested-MoE and our models at https://huggingface.co/collections/Transl/nested-moe.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:59:11Z</published>
+    <arxiv:comment>45 pages, 9 figures and 32 tables, including appendices. Project page at https://transl9.github.io/Nested-MoE/</arxiv:comment>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Chongjun Tu</name>
+    </author>
+    <author>
+      <name>Wei Cheng</name>
+    </author>
+    <author>
+      <name>Peng Ye</name>
+    </author>
+    <author>
+      <name>Yicheng Rong</name>
+    </author>
+    <author>
+      <name>Gang Yu</name>
+    </author>
+    <author>
+      <name>Difan Zou</name>
+    </author>
+    <author>
+      <name>Tao Chen</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37741v1</id>
+    <title>Symmetry-Enhanced Detection of Entanglement in Quantum Spin Systems</title>
+    <updated>2026-12-22T18:59:02Z</updated>
+    <link href="https://arxiv.org/abs/2612.37741v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37741v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Entanglement depth measures how many microscopic degrees of freedom must be entangled together to account for quantum correlations. The quantum Fisher information (QFI) provides one of the few experimentally available routes from a measured response to a witness of entanglement depth. In this letter, we focus on ways to improve the QFI bounds on entanglement depth by imposing the symmetries that are known to be already present in the system, such as the $SU(2)$ symmetry or $U(1)$ symmetry. To certify entanglement depth at zero temperature, we consider QFI bounds for pure states carrying a definite representation of the symmetry. At wave vector $k=π$, the $SU(2)$-singlet bound on QFI density to detect depth-($L$+1) in spin-$1/2$ systems is reduced from the conventional result of $L$ to $(L+4)/3$, turning a depth-6 witness into a depth-12 witness in a representative example. Moreover the symmetry-informed bounds allow one to use a much wider range of a measured spectral function, where the small-$k$ region in which the spin response is weakest can provide large estimates on the material's entanglement depth. To certify entanglement depth at finite temperature, we further develop bounds for $SU(2)$-symmetric or $U(1)$-symmetric mixed-states. Applying the $U(1)$-constrained bound to the quasi-1D quantum magnet YbAlO$_3$ below its magnetic transition temperature, we certify a consecutive depth of 4 while the standard bound only certifies the trivial depth of 1.</summary>
+    <category term="quant-ph" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:59:02Z</published>
+    <arxiv:comment>4.25 + 11.5 pages, 2 + 5 figures</arxiv:comment>
+    <arxiv:primary_category term="quant-ph"/>
+    <author>
+      <name>Fei Yan</name>
+    </author>
+    <author>
+      <name>Andreas Weichselbaum</name>
+    </author>
+    <author>
+      <name>Lazar Kish</name>
+    </author>
+    <author>
+      <name>Igor Zaliznyak</name>
+    </author>
+    <author>
+      <name>Robert Konik</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37740v1</id>
+    <title>Fast Quantum Algorithms for Collision Finding Require Exponential Memory</title>
+    <updated>2026-12-22T18:58:18Z</updated>
+    <link href="https://arxiv.org/abs/2612.37740v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37740v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We prove that any quantum algorithm making \(T\) queries to a uniformly random function \(H:[N]\to[N]\) and using \(S\) qubits of workspace finds a collision with probability at most \(O(T^{5/2}S/N)\). From a standard reduction, this also gives a quantum time-space lower bound of \(T^{5/2}S=Ω(M^2)\) for solving element distinctness with constant probability on functions $f:[M]\rightarrow[M^2]$. Our work gives the first improvements in the space-bounded setting over the query-only lower bounds of $T=Ω(N^{1/3})$ and $T=Ω(M^{2/3})$, respectively, and the first time-space lower bounds against general quantum attacks for a natural short-output problem.</summary>
+    <category term="quant-ph" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CC" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:58:18Z</published>
+    <arxiv:comment>28+5 pages, 2 figures</arxiv:comment>
+    <arxiv:primary_category term="quant-ph"/>
+    <author>
+      <name>Matthew Ding</name>
+    </author>
+    <author>
+      <name>Fangqi Dong</name>
+    </author>
+    <author>
+      <name>Qipeng Liu</name>
+    </author>
+    <author>
+      <name>Kewen Wu</name>
+    </author>
+    <author>
+      <name>Tzu-Yi Yang</name>
+    </author>
+    <author>
+      <name>Mark Zhandry</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37735v1</id>
+    <title>Demographic Bias in Text-to-Image Generation: A Cross-Model Assessment of Occupational Stereotypes and Mitigation Strategies</title>
+    <updated>2026-12-22T18:57:35Z</updated>
+    <link href="https://arxiv.org/abs/2612.37735v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37735v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Text-to-image (T2I) generative models are increasingly used in education, advertising, and digital communication, raising concerns about demographic representation. These models can reproduce occupational stereotypes and reinforce traditional social roles through imbalanced representations of gender, age, and race. Although previous studies have examined demographic bias and mitigation, integrated evaluations across model architectures, demographic classifiers, and prompting contexts remain limited. This study presents a unified framework for demographic bias assessment and mitigation using 84,000 images generated from 420 occupational prompts across four T2I models. Gender, age, and racial representation are assessed using DeepFace, FairFace, and zero-shot CLIP, supported by human validation. Prompt-based and embedding-based approaches are evaluated for gender debiasing. Baseline results reveal substantial male overrepresentation, with female representation ranging from 6.9% to 15.7% across all prompting conditions. Under neutral occupational prompts, prompt-based mitigation increases female representation from 5.3-17.5% to 41.5-50.8%, reducing Mean Absolute Deviation (MAD) from gender parity by 81-98% across the four models. Religion-conditioned prompts show lower female representation than neutral prompts, highlighting the influence of contextual framing. These findings demonstrate that improved overall gender balance does not necessarily eliminate occupation-specific disparities, emphasizing the importance of culturally sensitive demographic auditing and responsible T2I evaluation.</summary>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CY" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:57:35Z</published>
+    <arxiv:comment>Under review</arxiv:comment>
+    <arxiv:primary_category term="cs.CV"/>
+    <author>
+      <name>Adnan Faisal</name>
+    </author>
+    <author>
+      <name>Shiti Chowdhury</name>
+    </author>
+    <author>
+      <name>Ajwad Abrar</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37731v1</id>
+    <title>FARM: Cost-Effective Compiler Bug Detection via Agentic Reasoning and CPU Co-Allocation</title>
+    <updated>2026-12-22T18:56:53Z</updated>
+    <link href="https://arxiv.org/abs/2612.37731v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37731v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>LLM coding agents excel at compiler wrong-code testing, where a deterministic C program free of undefined behavior prints different outputs at -O0 and -O3. Yet scaling these agents exposes a sharp throughput paradox: naive CPU offloading cuts token cost substantially and raises candidate volume 3.6x, yet finds fewer distinct valid bugs than standalone Claude Code because validity collapses from 68% to 22%. We show that this paradox arises because expensive LLMs write new generators dynamically while CPU execution remains an essential physical check whose feedback is sparse, delayed, and noisy with undefined behavior. We formulate this two-level orchestration problem and present FARM, a decoupled compiler-testing framework combining soft-doubling Thompson Sampling, validity-gated scheduling, event-triggered builder callbacks, and four-level lazy online deduplication. Across 28 paired dual-rater GCC runs, decoupled short-context execution consistently cuts per-run LLM cost by 42%-47% compared to standalone Claude Code. In our 16-run end-to-end comparison, 2-worker FARM leads every arm under exact single-commit bisection in mean yield, cross-run bug union, and cost per valid bug (\$2.84 vs. \$13.16 for standalone Claude Code), though small-sample variance remains wide. Across our project, our agents filed 218 real-world bug reports (156 confirmed, 68 fixed), including 107 GCC wrong-code reports (87 confirmed, 36 fixed), 71 LLVM reports (44 confirmed, 15 fixed), and 40 reports across Solidity compilers, SMT solvers, and the formally verified C compiler CompCert (2 fixed).</summary>
+    <category term="cs.PL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.SE" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:56:53Z</published>
+    <arxiv:primary_category term="cs.PL"/>
+    <author>
+      <name>Zhiyang Chen</name>
+    </author>
+    <author>
+      <name>Fan Long</name>
+    </author>
+    <author>
+      <name>Zhendong Su</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37729v1</id>
+    <title>Programming Spatial Entanglement: A Compressed Distance for Fluctuation-Sensitive Discrimination</title>
+    <updated>2026-12-22T18:56:10Z</updated>
+    <link href="https://arxiv.org/abs/2612.37729v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37729v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Spatial entanglement provides a valuable resource for accessing high dimensional quantum correlations, with potential applications in quantum information processing and computing. Here, we experimentally demonstrate a measurement scheme for estimating the distance between different patterns, using the spatial correlations of spontaneous parametric down-conversion (SPDC) biphotons. We define a heuristic distance between randomly rotated Hermite--Gaussian mode bases, which is calculated by experimentally measuring the coincidence to accidental ratio and is consistent with the theoretical distance calculation. The protocol is sensitive to small fluctuations of the projected modes, and compresses the measured information into a compact distance metric without any filtering or correction. We further show that the distortion of the compressed distance follows the Johnson--Lindenstrauss scaling and reaches the experimental noise floor at $K_{\min} \approx 20$ projections. The distance information can act as a building block of a kernel function with the projection matrix playing the role of the learned feature map, which opens a pathway to quantum enhanced machine learning algorithms.</summary>
+    <category term="quant-ph" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:56:10Z</published>
+    <arxiv:comment>35 pages, 9 figures</arxiv:comment>
+    <arxiv:primary_category term="quant-ph"/>
+    <author>
+      <name>Michail Katidis</name>
+    </author>
+    <author>
+      <name>Santosh Kumar</name>
+    </author>
+    <author>
+      <name>Yuping Huang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37726v1</id>
+    <title>Is Holm Correction the New "Delve"? Tracing AI Influence on Research Design in ICLR Submissions</title>
+    <updated>2026-12-22T18:55:53Z</updated>
+    <link href="https://arxiv.org/abs/2612.37726v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37726v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>LLMs now assist with every stage of AI research, from ideation and implementation to literature search and writing, and fully automated AI scientists seem within reach. But to what extent do LLMs already shape the choices of human researchers? We extract the research idea (problem, method, and evaluation) of all 100K papers submitted to ICLR from 2017 to 2027 and track how the toolkit researchers use to solve technical challenges evolves over time. Surprisingly, decades-old statistical techniques such as Holm correction spiked in 2027 as sharply as recent breakthroughs like agent harnesses. Unlike 99% of spiking tools in past years, however, 30% of tools in 2027 cannot be traced to a recent paper that popularized them, suggesting that LLMs recommended them. We find that the 28 tools that don't originate from recent work are a core contribution in 10% of the papers that use them. Our findings suggest that LLMs already heavily influence evaluation practices and are beginning to shape the design of new methods.</summary>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:55:53Z</published>
+    <arxiv:comment>Paper to the blog post, published on December 2, 2026: https://iclr-blogposts.github.io/2027/blog/ai-influence-on-iclr-submissions/</arxiv:comment>
+    <arxiv:primary_category term="cs.AI"/>
+    <author>
+      <name>Mona Schirmer</name>
+    </author>
+    <author>
+      <name>Edward Eichhorn</name>
+    </author>
+    <author>
+      <name>Metod Jazbec</name>
+    </author>
+    <author>
+      <name>Eric Nalisnick</name>
+    </author>
+    <author>
+      <name>Michael Muthukrishna</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37718v1</id>
+    <title>DReg: Distributional Registration for Dynamic Risk Prediction with an Unknown Time Origin</title>
+    <updated>2026-12-22T18:53:32Z</updated>
+    <link href="https://arxiv.org/abs/2612.37718v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37718v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Dynamic prediction in longitudinal studies often conditions on age or disease duration measured from an estimated rather than observed origin, leading to systematic timing errors. We propose distributional registration (DReg), a modular approach that constructs a calibrated age from pre-landmark biomarker histories before modeling residual event risk. The method aligns individual biomarker histories with age-indexed population templates through a weighted maximum mean discrepancy criterion between kernel mean embeddings, allowing timing information to arise from changes in the biomarker distribution rather than only from mean trajectories. We establish identification and consistency results, characterize the prediction information gap created by an unknown origin, and derive finite-history bounds showing how biomarker timing information, template accuracy, within-subject dependence, and optimization error affect origin recovery and prediction. DReg avoids specifying a parametric longitudinal biomarker model. In simulations, it outperforms mixed-model landmarking, joint-model and machine-learning competitors in most settings, and nearly always when the mixed and joint models use misspecified longitudinal working models. In the Multicenter AIDS Cohort Study, calibrated landmarking substantially improves discrimination relative to landmarking on the recorded clock. The approach is most useful when origin-time error affects prediction and the biomarker history contains information about biological progression.</summary>
+    <category term="stat.ML" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="stat.AP" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="stat.ME" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="stat.OT" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:53:32Z</published>
+    <arxiv:comment>51 pages plus 25 pages of supplementary material, 5 figures, 13 tables</arxiv:comment>
+    <arxiv:primary_category term="stat.ML"/>
+    <author>
+      <name>Mehrdad Mohammadi</name>
+    </author>
+    <author>
+      <name>Douglas G. Simpson</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37712v1</id>
+    <title>Local determination of low-energy states and gap stability in quantum spin chains</title>
+    <updated>2026-12-22T18:52:21Z</updated>
+    <link href="https://arxiv.org/abs/2612.37712v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37712v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Consider a quantum spin chain on $\mathbb{Z}$ with a finite-range interaction $Φ_0$ of period $m$. Assume that $ω_0$ is its only $m$-periodic ground state and that the GNS Hamiltonian of $ω_0$ has a gap $γ&gt;0$ above a simple eigenvalue at zero.
+  We prove quantitative local determination of low-energy states for any interaction $Ξ$ that agrees with $Φ_0$ in a region $U$. We allow arbitrary terms in $U^c$ and controlled changes across the boundary. Let $L\ge0$ be any Hamiltonian implementing the dynamics of $Ξ$, for example the GNS Hamiltonian of a ground state of $Ξ$. For any fixed $0\le E_*&lt;γ$, every state in the spectral window $[0,E_*]$ of $L$ agrees locally with $ω_0$ up to errors that decay exponentially with distance from $U^c$. On finite chains the bound is uniform over boundary terms, even those coupling the ends.
+  Local determination implies that $ω_0$ is the unique ground state. The gaps on rings of length divisible by $m$ converge to $γ$. On chains with free ends, every state in the window satisfies an area law and the low-energy subspace has uniformly bounded dimension. With endpoints fixed modulo $m$, the ordered excitation energies, capped at $E_*$, converge exponentially fast. A uniform gap eventually separates the levels approaching the ground energy from the rest.
+  For $Φ_λ=Φ_0+λ\mathcal{V}$ with $\mathcal{V}$ exponentially decaying and possibly nonperiodic, the bulk gap is $γ+O(|λ|)$. For fixed $E_*$ and small $|λ|$, we prove local determination with stretched-exponential decay relative to the unique ground state $ω_λ$. The area law, dimension bound and gap above the lowest open-chain levels persist.
+  All results apply to the spin-one Heisenberg antiferromagnet. With free ends, the splitting between the lowest singlet and triplet decays exponentially with chain length.</summary>
+    <category term="math-ph" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cond-mat.other" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="quant-ph" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:52:21Z</published>
+    <arxiv:primary_category term="math-ph"/>
+    <author>
+      <name>Stefan Teufel</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37709v1</id>
+    <title>FuseSpec: Draft and Verify in Parallel with a Unified Model for Efficient Self-Speculative Decoding</title>
+    <updated>2026-12-22T18:51:19Z</updated>
+    <link href="https://arxiv.org/abs/2612.37709v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37709v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Standard speculative decoding methods typically rely on lightweight auxiliary drafters whose limited capacity can constrain proposal quality. We introduce FuseSpec, a speculative decoding framework that uses the target model itself to verify the current proposal and draft next-round proposals in a single forward pass. Our framework equips the frozen target model with a LoRA adapter that enables parallel token drafting. Our key insight is that features already produced during drafting, such as draft confidence, can predict likely acceptance lengths, enabling provisional next-round drafting to proceed in parallel with exact verification. A lightweight micro-verifier estimates token-level acceptance probabilities from these features, guiding prefix selection for *selective next-round drafting* within the same forward pass as exact verification. Exact target verification determines which tokens are committed, preserving the target distribution. Across 8B to 27B target models on SPEED-Bench, FuseSpec delivers 30-51% faster decoding on average than DSpark, with 46-79% faster decoding at 16K context, while using 34-64% fewer additional parameters.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:51:19Z</published>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Marianne Arriola</name>
+    </author>
+    <author>
+      <name>Yonggan Fu</name>
+    </author>
+    <author>
+      <name>Nicolai Oswald</name>
+    </author>
+    <author>
+      <name>Jindong Jiang</name>
+    </author>
+    <author>
+      <name>Nima Fathi</name>
+    </author>
+    <author>
+      <name>Shih-Yang Liu</name>
+    </author>
+    <author>
+      <name>Qi Cheng</name>
+    </author>
+    <author>
+      <name>Ali Taghibakhshi</name>
+    </author>
+    <author>
+      <name>Rui Pan</name>
+    </author>
+    <author>
+      <name>Xin Li</name>
+    </author>
+    <author>
+      <name>Volodymyr Kuleshov</name>
+    </author>
+    <author>
+      <name>Pavlo Molchanov</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37697v1</id>
+    <title>VoxWM: A Self-Evolving Voxel World Model</title>
+    <updated>2026-12-22T18:44:22Z</updated>
+    <link href="https://arxiv.org/abs/2612.37697v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37697v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Interactive world models struggle to combine unbounded spatial persistence, faithful editing, autonomous dynamics, and drift-free observation because existing video and coupled 3D-state pipelines entangle memory, physics, and appearance inside bounded rollouts. We introduce VoxWM (Self-Evolving Voxel World Model), a decoupled paradigm centered on an unbounded, explicit Global Voxel Map as the sole cross-module and cross-frame state interface. Deterministic external storage handles spatial addressing and user interaction exactly, while independent neural operators--communicating strictly via discrete voxel reads and writes--perform neighbor-conditioned spatial expansion (VoxGen), autonomous off-screen physical evolution with static-preservation gating (VoxEvolve), and stateless single-frame rendering (Vox2Pix). On closed-loop end-to-end benchmarks, VoxWM cuts long-horizon revisit LPIPS by 76%-81%, retains 100% of live structural edits after extended excursions, and improves off-screen dynamic evolution IoU by 3.4x-4.4x, with component benchmarks confirming strong evolution stability, coherent 3D completion, and drift-free rendering. These results highlight explicit external 3D state paired with modular neural operators as an effective, promising design for persistent, self-evolving world models.</summary>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:44:22Z</published>
+    <arxiv:comment>23 pages, 12 figures, 17 tables. Project page: https://mengmaor.github.io/VoxWM/</arxiv:comment>
+    <arxiv:primary_category term="cs.CV"/>
+    <author>
+      <name>Xingjian Tian</name>
+    </author>
+    <author>
+      <name>Zhehan Tan</name>
+    </author>
+    <author>
+      <name>Hongyi Chen</name>
+    </author>
+    <author>
+      <name>Guohuan Xie</name>
+    </author>
+    <author>
+      <name>Haoqin Zhang</name>
+    </author>
+    <author>
+      <name>Xinhao Huang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37693v1</id>
+    <title>Graph Isomorphism in Parameterized Quantum Polynomial Time</title>
+    <updated>2026-12-22T18:42:27Z</updated>
+    <link href="https://arxiv.org/abs/2612.37693v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37693v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>A longstanding question is whether graph isomorphism for $n$-vertex graphs of maximum degree $d$ admits a fixed-parameter tractable (FPT) algorithm. The best known classical algorithms run in time $n^{O(\log d)}$. In this work, we resolve the quantum analogue of this question by giving a quantum FPT algorithm running in time $poly(n,d^{\log d})$. In particular, our algorithm solves graph isomorphism in quantum polynomial time for graphs of degree $2^{O(\sqrt{\log n})}$.</summary>
+    <category term="quant-ph" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CC" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:42:27Z</published>
+    <arxiv:comment>46 pages, comments welcome</arxiv:comment>
+    <arxiv:primary_category term="quant-ph"/>
+    <author>
+      <name>Srinivasan Arunachalam</name>
+    </author>
+    <author>
+      <name>Arkopal Dutt</name>
+    </author>
+    <author>
+      <name>Louis Schatzki</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37683v1</id>
+    <title>Quantum Noise Locking an All-fiber Squeezer with a Laser Actuator</title>
+    <updated>2026-12-22T18:39:14Z</updated>
+    <link href="https://arxiv.org/abs/2612.37683v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37683v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We demonstrate quantum noise locking of a squeezed light source in which the laser frequency serves as the phase actuator. An effective delay between the squeezed and local oscillator paths of an all-fiber, single pass, type-0 PPLN waveguide squeezer at 1545 nm converts laser frequency tuning into homodyne angle control, eliminating the need for fiber stretchers, in-line phase modulators and auxiliary control fields. A loop with 40 Hz bandwidth locks to either quadrature, allowing for a direct measurement of 4.1 dB of squeezing and 12.1 dB of anti-squeezing from 1 MHz up to 1 GHz. Pump power scans for this measurement yield a total efficiency of 66\% and 38.9 mrad of residual phase noise.</summary>
+    <category term="quant-ph" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:39:14Z</published>
+    <arxiv:comment>5 pages, 6 figures</arxiv:comment>
+    <arxiv:primary_category term="quant-ph"/>
+    <author>
+      <name>Hilma Karlsson</name>
+    </author>
+    <author>
+      <name>Chathura P. Bandutunga</name>
+    </author>
+    <author>
+      <name>Erik A. T. Svanberg</name>
+    </author>
+    <author>
+      <name>Daniel Voigt</name>
+    </author>
+    <author>
+      <name>Vaishali Adya</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37681v1</id>
+    <title>Learning Conditional and Joint Transmitter Placement from City Maps</title>
+    <updated>2026-12-22T18:38:49Z</updated>
+    <link href="https://arxiv.org/abs/2612.37681v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37681v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Transmitter placement is usually solved by search, from classical optimization to reinforcement learning, which evaluates a propagation model for many candidate deployments of every new map. We instead train networks to place interacting transmitters directly from the city map, so that a new map needs no search beyond ranking a shortlist of candidates. We study adding a transmitter next to an existing one whose radio map is known (conditional placement) and placing two transmitters jointly. For 60,000 urban maps, exhaustive search with a learned propagation model provides optimal reference deployments under coverage, signal-to-interference-plus-noise ratio (SINR) and capacity objectives. In conditional placement, predicting each site's objective value reaches 98.6% of the optimum. Joint placement has too many pairs for such a prediction, but each site has a value: the best objective of any pair containing it. Predicting these values and pairing the highest-ranked sites with partners proposed by the conditional models reaches 97.6% of the optimum with one propagation model evaluation and 99.1% with 86 on average; timed grid searches that do better on average take at least eight times as long. Interacting transmitters can thus be placed near-optimally from the city map with few propagation model evaluations.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.NI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="eess.SP" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:38:49Z</published>
+    <arxiv:comment>52 pages, 9 figures, 17 tables</arxiv:comment>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Çağkan Yapar</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37678v1</id>
+    <title>Source-Relative Conditioning for Learning Solution Operators in Heterogeneous Media</title>
+    <updated>2026-12-22T18:37:30Z</updated>
+    <link href="https://arxiv.org/abs/2612.37678v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37678v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>A surrogate for a localized source must predict how the entire solution field changes when the source moves. We study how to communicate the source position to a convolutional network that also receives a heterogeneous coefficient field. At each of five resolutions, we map the signed displacement from the source to each feature location into channelwise multipliers. We compare this construction with broadcasting a learned source vector at the same five sites in a quarter-turn equivariant architecture. We train separate models for first-arrival traveltimes and steady heat conduction. When both the OpenFWI velocity family and source region change, relative conditioning reduces mean absolute traveltime error by 35.2% and 22.8% in the two transfer directions, averaged over three training seeds. For heat conduction, a single training seed gives mean relative $L^2$ errors of 6.560% versus 7.407% on familiar correlation lengths and 5.258% versus 5.785% on longer ones. Restricting heat sources to the central region during training leaves large peripheral errors. Moreover, conditioning at five resolutions increases mean heat imbalance relative to conditioning only at the coarsest resolution. These results distinguish the benefits of spatial source information from the effects of source coverage and discrete conservation.</summary>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:37:30Z</published>
+    <arxiv:comment>16 pages, 7 figures, 9 tables</arxiv:comment>
+    <arxiv:primary_category term="cs.CV"/>
+    <author>
+      <name>Junheng Gao</name>
+      <arxiv:affiliation>Xi'an Jiaotong University</arxiv:affiliation>
+    </author>
+    <author>
+      <name>Qi Xie</name>
+      <arxiv:affiliation>Xi'an Jiaotong University</arxiv:affiliation>
+    </author>
+    <author>
+      <name>Jiangjun Peng</name>
+      <arxiv:affiliation>Northwestern Polytechnical University</arxiv:affiliation>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37677v1</id>
+    <title>Quantum Fourier Transforms over Unitary Groups</title>
+    <updated>2026-12-22T18:37:04Z</updated>
+    <link href="https://arxiv.org/abs/2612.37677v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37677v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Efficient implementations of the quantum Fourier transform are known almost exclusively for finite or abelian groups, yet most fundamental symmetry groups of physics, such as $SU(2)$ and $SO(3)$, are neither. In this work, we construct efficient quantum Fourier transforms over all unitary groups $U(d)$ and $SU(d)$. On the irreducible representations whose highest weights have entries bounded by a bandlimit $B$, our circuits implement the transform up to error $\varepsilon$ with $\mathrm{poly}(d,\log B,\log(1/\varepsilon))$ gates. Our construction is based on an efficient quantum Howe transform, which generalizes the Schur transform from qudits to bosonic modes. Building on the structure theory of Lie groups, we further extend our techniques to every compact Lie group, including the orthogonal, symplectic, and exceptional groups.
+  As consequences, we obtain efficient circuits for Clebsch-Gordan transforms with symmetric powers, for the Jacobi, Hahn and Racah transforms with real parameters, and for spherical harmonic transforms in every dimension. We give two main applications. First, we generalize phase estimation from $U(1)$ to all unitary groups, and use it to obtain an efficient algorithm that learns an unknown unitary or isometry from a number of queries that is optimal in all parameters. Second, we use the transform to switch between the electric and the magnetic basis of a lattice gauge theory. This gives a simulation of $SU(N)$ gauge theories for all $N$, at a cost that is polynomial in $N$ and in the logarithm of the electric cutoff. Finally, we discuss the hidden subgroup problem over $SU(2)$.</summary>
+    <category term="quant-ph" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.DS" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="hep-lat" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:37:04Z</published>
+    <arxiv:primary_category term="quant-ph"/>
+    <author>
+      <name>Alexander Schmidhuber</name>
+    </author>
+    <author>
+      <name>Aram W. Harrow</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37674v1</id>
+    <title>Arguing about Responsibility: Defeasible Responsibility Attribution in Probabilistic Multiagent Systems with Imperfect Information</title>
+    <updated>2026-12-22T18:36:09Z</updated>
+    <link href="https://arxiv.org/abs/2612.37674v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37674v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Responsibility attribution in probabilistic multi-agent systems is not purely causal: two agents may contribute equally to an undesirable outcome, yet deserve different responsibility verdicts because they had different information. We study responsibility in concurrent stochastic games with imperfect information, augmented with records of agents' perceptions. We separate causal contribution, measured by a Shapley-style counterfactual measure applied to policies and to individual acts on a realised run, from blameworthiness, determined defeasibly by an external adjudicator. The adjudicator observes the run and the recovered records, but not the agents' sensors, and assesses causation, fault (whether a foreseeably safer act was available), and foreseeability at each decision point. Conflicting records induce alternative scenarios, and the verdict is responsible, contested, or not responsible. Under stated conditions on the records, the verdict is sound, optimal behaviour never incurs responsibility, and agents have an incentive to retain records. Computationally, fault assessment reduces to partially observable Markov decision processes (POMDPs), and contribution assessment to decentralised POMDPs. With unrestricted sensing claims, determining the verdict is coNP- or NP-complete already for one-step runs.</summary>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:36:09Z</published>
+    <arxiv:comment>29 pages, 4 figures. Full version of a paper accepted at AAMAS 2027</arxiv:comment>
+    <arxiv:primary_category term="cs.AI"/>
+    <author>
+      <name>Chunyan Mu</name>
+    </author>
+    <author>
+      <name>Muhammad Najib</name>
+    </author>
+    <author>
+      <name>Nir Oren</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37670v1</id>
+    <title>OTLA: Weighted Layer Alignment via Optimal Transport for Model Transfer Across Depths</title>
+    <updated>2026-12-22T18:35:22Z</updated>
+    <link href="https://arxiv.org/abs/2612.37670v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37670v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Task vectors encode task-specific adaptations as layer-wise differences between fine-tuned and pre-trained model weights. Existing re-basin methods transfer task vectors from a source to a target architecture by aligning layer representations, but rely on predefined layer correspondences when model depths differ. To relax this constraint, we extend these methods with a weighted formulation that assigns correspondence weights between source and target layers. For each target layer, these weights combine representations from different source layers for alignment and their corresponding layer-wise task vectors for transfer. To jointly estimate these weights, we propose Optimal Transport Layer Alignment (OTLA), a training-free method that casts layer correspondence estimation as a relaxed optimal transport problem. Using a small unlabeled calibration set, OTLA defines a transport cost combining representational dissimilarity using Centered Kernel Alignment with a relative-depth prior. Relaxed marginal constraints allow unequal contributions across source and target layers. Our approach supports expansion and compression across model depths in vision and language models without source architecture modification or additional fine-tuning. Across eight vision tasks, three Vision Transformer scales, and both model expansion and compression, OTLA achieves the highest average accuracy when integrated into existing re-basin methods. On Qwen2.5, it improves all four IFEval metrics in both expansion and compression. Code is publicly available at https://github.com/lorenzo-27/otla-rebasin</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:35:22Z</published>
+    <arxiv:comment>Accepted for publication at ICLR 2027</arxiv:comment>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Lorenzo Benedetti</name>
+    </author>
+    <author>
+      <name>Simone Magistri</name>
+    </author>
+    <author>
+      <name>Aniello Panariello</name>
+    </author>
+    <author>
+      <name>Filippo Rinaldi</name>
+    </author>
+    <author>
+      <name>Angelo Porrello</name>
+    </author>
+    <author>
+      <name>Simone Calderara</name>
+    </author>
+    <author>
+      <name>Andrew D. Bagdanov</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37663v1</id>
+    <title>Experimentally informed modeling of the ytterbium ${}^3\text{P}_1$ and ${}^1\text{P}_1$ states polarizability</title>
+    <updated>2026-12-22T18:29:00Z</updated>
+    <link href="https://arxiv.org/abs/2612.37663v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37663v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Polarizabilities of excited electronic states are of fundamental importance in experiments based on optically trapped atoms. In particular, non-alkali atomic species display rich level structures where the interplay between multiple optical transitions gives rise to tunable magic or state-dependent trapping conditions, providing a core tool for quantum simulation, computing and metrology. However, complex level structures complicate ab initio polarizability calculations, motivating the development of approximate models, whose parameters can be constrained by experimental measurements. In this work, we present an experimentally informed approach for modeling the polarizabilities of the ${}^3$P$_1$ and ${}^1$P$_1$ states of neutral ytterbium atoms, which are essential for optical cooling, manipulation and imaging schemes. We adjust the coupling between the ${}^{2S+1}$P$_1$ states and few selected higher-lying excited states to minimize the discrepancy between predicted and measured differential polarizabilities for ${}^{174}$Yb. We validate our approach by predicting the polarizabilities of ${}^{171}$Yb without further tuning of any parameter, finding good agreement with literature values and new measurements across the visible and near-infrared range, also at wavelengths not used in the minimization. We employ our model to predict magic trapping conditions, that can be achieved through angle tuning of the trapping light polarization. Specifically, we identify the 790-850 nm range as particularly favorable for fast single-atom imaging on the ${}^1$S$_0$-${}^1$P$_1$ transition and cooling on the ${}^1$S$_0$-${}^3$P$_1$ transition. Our approach can be extended to other electronic states and atomic species, providing reliable polarizability estimates over a broad wavelength range to guide searches for suitable trapping conditions.</summary>
+    <category term="physics.atom-ph" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cond-mat.quant-gas" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="quant-ph" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:29:00Z</published>
+    <arxiv:comment>16 pages, 9 figures, 83 references</arxiv:comment>
+    <arxiv:primary_category term="physics.atom-ph"/>
+    <author>
+      <name>Alessandro Muzi Falconi</name>
+    </author>
+    <author>
+      <name>Riccardo Panza</name>
+    </author>
+    <author>
+      <name>Sara Sbernardori</name>
+    </author>
+    <author>
+      <name>Philipp Lunt</name>
+    </author>
+    <author>
+      <name>Fabrizio Barbuio</name>
+    </author>
+    <author>
+      <name>Antonino Vardè</name>
+    </author>
+    <author>
+      <name>Riccardo Forti</name>
+    </author>
+    <author>
+      <name>Matteo Marinelli</name>
+    </author>
+    <author>
+      <name>Maxime Allemand</name>
+    </author>
+    <author>
+      <name>Francesco Scazza</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37660v1</id>
+    <title>Towards Lightweight Federated Distillation via Post-Hoc Out-of-Distribution Detection</title>
+    <updated>2026-12-22T18:26:51Z</updated>
+    <link href="https://arxiv.org/abs/2612.37660v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37660v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Federated distillation enables collaborative learning across heterogeneous client models by exchanging soft labels on a shared proxy dataset. Advanced methods employ density-ratio estimators to learn each client's data distribution and filter out-of-distribution (OOD) proxy samples, adding a distribution-learning stage whose cost grows from linear to cubic with the number of samples, overloading resource-constrained edge platforms. We propose Fed-OOD, which applies post-hoc OOD detection to proxy data, removing the distribution-learning stage and reducing the filtering overhead by reusing each client's own outputs. Across model initialization regimes and extreme data and model heterogeneity, Fed-OOD achieves the highest performance in 14 of 20 settings compared to baseline methods, while on-device profiling on an NVIDIA Jetson AGX Orin shows Fed-OOD filtering consumes substantially fewer computational resources than density-ratio estimators. Overall, our results demonstrate that Fed-OOD is a lightweight framework suitable for edge platforms and maintains competitive distillation performance across heterogeneous edge environments.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.DC" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:26:51Z</published>
+    <arxiv:comment>This paper is under review in Nature Communications journal</arxiv:comment>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Ahmed Mujtaba</name>
+    </author>
+    <author>
+      <name>Gleb Radchenko</name>
+    </author>
+    <author>
+      <name>March Masana</name>
+    </author>
+    <author>
+      <name>Radu Prodan</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37652v1</id>
+    <title>Isentropic doping as a cooling resource for Fermi-Hubbard quantum simulators</title>
+    <updated>2026-12-22T18:22:45Z</updated>
+    <link href="https://arxiv.org/abs/2612.37652v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37652v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Ultracold fermions in optical lattices realise the Hubbard model with microscopic control, yet accessing temperatures relevant to stripes and superconductivity remains a challenge. Because these systems are isolated, adiabatic manipulation conserves entropy rather than temperature. Here we show that isentropic doping itself provides a powerful cooling resource for Fermi-Hubbard quantum simulators. Using thermal tensor networks, we compute the entropy landscape of the doped Hubbard model, establishing a quantitative framework for predicting and optimising state preparation. At fixed temperature, entropy rises steeply upon doping. At fixed entropy, temperature therefore drops rapidly, reaching a minimum near $1/8$ doping. Stripe correlations there emerge at roughly the same entropy scale as strong antiferromagnetic correlations at half filling, which is already accessible experimentally. This doping-induced cooling persists across a broad range of interactions and next-nearest-neighbour hopping. We validate the isentropic picture experimentally using a lithium quantum gas microscope. The measured spin correlations across doping are described by a common entropy per particle, but not by a common temperature. Guided by this landscape, we implement a system--reservoir protocol that conserves particle number and entropy, which cools the system to $T/t\approx0.1$ around $1/8$ doping, advancing access to the regime where stripe order and superconductivity may compete.</summary>
+    <category term="cond-mat.quant-gas" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cond-mat.str-el" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="quant-ph" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:22:45Z</published>
+    <arxiv:comment>9+7 pages, 4+11 figures</arxiv:comment>
+    <arxiv:primary_category term="cond-mat.quant-gas"/>
+    <author>
+      <name>Dai-Wei Qu</name>
+    </author>
+    <author>
+      <name>Liyang Qiu</name>
+    </author>
+    <author>
+      <name>Luca Muscarella</name>
+    </author>
+    <author>
+      <name>Sayantan Roy</name>
+    </author>
+    <author>
+      <name>Robin Groth</name>
+    </author>
+    <author>
+      <name>Andreas von Haaren</name>
+    </author>
+    <author>
+      <name>Titus Franz</name>
+    </author>
+    <author>
+      <name>Philipp M. Preiss</name>
+    </author>
+    <author>
+      <name>Immanuel Bloch</name>
+    </author>
+    <author>
+      <name>Jan von Delft</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37651v1</id>
+    <title>PurpAgent: Integrating Security Reasoning into Coding Agents</title>
+    <updated>2026-12-22T18:21:19Z</updated>
+    <link href="https://arxiv.org/abs/2612.37651v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37651v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Large language model (LLM) agents increasingly automate software development, yet functionally correct implementations can still introduce security vulnerabilities. Integrating security review into these agents requires feedback that supports successful repair within a limited execution budget. In this paper, we introduce PurpAgent Harness, the first scaffold that seamlessly integrates security reasoning into coding agents. Its key idea is to translate repository evidence into explicit security obligations that guide verification and repair in the original coding trajectory. We further develop PurpAgent 27B by applying mutual supervised fine-tuning on synthesized coding and security-review trajectories, equipping a single model to perform both agent roles natively. On SusVibes, PurpAgent Harness improves the joint functional and security pass rate (SecPass) by 2.15-14.52 percentage points over mini-SWE-agent across seven LLM backends, while maintaining or improving the functional pass rate (FuncPass) in general. Within the same harness, PurpAgent 27B achieves 36.56% FuncPass and 17.74% SecPass, improving over its base model by 11.29 and 6.99 percentage points, respectively, and leading open-source models of comparable size on both metrics. Third-party red-teaming further shows that PurpAgent Harness increases the proportion of Secure Apps from 35.0% to 55.0% with PurpAgent 27B, demonstrating improved robustness against adaptive exploitation attempts.</summary>
+    <category term="cs.CR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.SE" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:21:19Z</published>
+    <arxiv:primary_category term="cs.CR"/>
+    <author>
+      <name>Yifeng Ding</name>
+    </author>
+    <author>
+      <name>Zhe Wang</name>
+    </author>
+    <author>
+      <name>Haoyu Zhai</name>
+    </author>
+    <author>
+      <name>Xinzhuo Li</name>
+    </author>
+    <author>
+      <name>Xiaona Zhou</name>
+    </author>
+    <author>
+      <name>Ismini Lourentzou</name>
+    </author>
+    <author>
+      <name>Lingming Zhang</name>
+    </author>
+    <author>
+      <name>Gang Wang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37649v1</id>
+    <title>Orthogonal quantum Krylov diagonalization with time evolution and its relation to quantum phase estimation</title>
+    <updated>2026-12-22T18:20:53Z</updated>
+    <link href="https://arxiv.org/abs/2612.37649v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37649v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Quantum Krylov diagonalization (QKD) is a candidate for ground-state energy estimation on early fault-tolerant quantum computers, but suffers from an ill-conditioned generalized eigenvalue problem. Orthogonal QKD (OQKD) overcomes this challenge by preparing orthonormal Lanczos vectors, at the price of a block encoding of the Hamiltonian $H$. In this paper we propose an implementation of OQKD in which the only quantum operation is the unitary propagator $U=e^{-iτH}$. Applied to $U$ instead of $H$, the Lanczos construction is driven by the Szegő recursion for orthogonal polynomials on the unit circle, with one complex expectation value per iteration. We call this approach orthogonal quantum Szegő diagonalization (OQSD). Interestingly, we show that quantum phase estimation (QPE) can be related to an OQSD recursion evaluated as if the time-evolved states were orthonormal, and that its outcome probabilities depend on the same spectral moments as the Szegő recursion. Practically, we show that a few iterations of OQSD can prepare a QPE initial state that reduces the total time of QPE by a factor of ten to a few hundred on a 14-site Hubbard chain and a $4\times6$ $J_1$-$J_2$ model, without prior knowledge of the ground-state energy. OQSD and real-time QKD, which use the same propagator, are complementary: OQSD needs no threshold on small overlap-matrix eigenvalues and converges with shallower circuits, down to ground-state weights of $10^{-20}$, with a number of shots that can approach the $w_0^{-1}$ scaling of QPE, whereas real-time QKD needs fewer shots when the circuit depth is not limited.</summary>
+    <category term="quant-ph" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:20:53Z</published>
+    <arxiv:comment>22 pages, 12 figures, 3 tables. Code and data: https://github.com/DrAlex26/orthogonal-quantum-szego-diagonalization</arxiv:comment>
+    <arxiv:primary_category term="quant-ph"/>
+    <author>
+      <name>Alexandre Perrin</name>
+    </author>
+    <author>
+      <name>Jérémie Messud</name>
+    </author>
+    <author>
+      <name>Sébastien Burdin</name>
+    </author>
+    <author>
+      <name>Matthieu Saubanère</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37647v1</id>
+    <title>About Them, Without Them: Understanding Third-Party Privacy in LLM-Based Conversational Agents</title>
+    <updated>2026-12-22T18:20:12Z</updated>
+    <link href="https://arxiv.org/abs/2612.37647v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37647v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Interactions with conversational agents (CAs) built on large language models often reference people who did not submit the request and may not know the interaction took place. We call these people conversational third parties (CTPs). To enable the systematic study of how and why CTPs are referenced in messages to CAs, we introduce DRIP, a taxonomy that categorises CTP-related messages along four dimensions: Domain (the social context of the request, e.g., legal or financial), Referent (the kind of CTP discussed, e.g., named other), Identifiability (how readily the CTP can be identified, e.g., directly identifiable), and Purpose (what the CA is asked to do, e.g., edit or transform material). We develop a pipeline that screens messages for CTPs and annotates them along these dimensions. Applied to WildChat-4.8M, the pipeline classified 65% of screened messages (200,829 of 308,962) as involving CTPs and found more than 370,000 directly identifiable CTP referent annotations. DRIP subcategories co-varied: how and why CTPs are discussed often depends on the referent type (e.g., fictional character vs. named other). This co-variation points to cross-sections of DRIP that may pose a greater risk of privacy violations and other harms. To illustrate, we examine real WildChat messages from these cross-sections and show how targeted harm assessments could be conducted. Ultimately, we argue that evaluating and governing CAs requires looking beyond the user to the people who are discussed but absent, and that risk is concentrated in particular kinds of CTP references rather than spread evenly across them. DRIP offers a shared vocabulary for identifying those cases and directing safeguards toward them.</summary>
+    <category term="cs.CY" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.HC" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:20:12Z</published>
+    <arxiv:comment>45 pages, 10 figures, including appendices</arxiv:comment>
+    <arxiv:primary_category term="cs.CY"/>
+    <author>
+      <name>Dimitri Staufer</name>
+    </author>
+    <author>
+      <name>Meira Gilbert</name>
+    </author>
+    <author>
+      <name>Mareike Lisker</name>
+    </author>
+    <author>
+      <name>Hadi Asghari</name>
+    </author>
+    <author>
+      <name>Bettina Berendt</name>
+    </author>
+    <author>
+      <name>Kirsten Morehouse</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37644v1</id>
+    <title>ReSyst: Model-Agnostic Systematic Coded Inference with Generalized Reed-Solomon Decoding</title>
+    <updated>2026-12-22T18:19:18Z</updated>
+    <link href="https://arxiv.org/abs/2612.37644v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37644v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Prediction serving systems must return timely, accurate predictions, although workers may straggle or return erroneous predictions from hardware faults or malicious behavior. Replication tolerates $S$ stragglers and $E$ such Byzantine workers with $S+2E+1$ copies of each of $K$ queries. Coded inference saves workers by sending query combinations, but for nonlinear models, the prediction on a combination can differ from the same combination of predictions. Two approaches address this coding mismatch. Learned parity models (ParM) approximate these combinations but must be trained per deployed model and handle only stragglers. The model-agnostic ApproxIFER encodes with Berrut's rational interpolant and fits a rational function per output, using $2(K+E)+S$ workers when $E&gt;0$. Our main result is that Berrut codes are generalized Reed-Solomon codes at any distinct nodes: as their denominator is known, we recover the predictions of affine models exactly from $K+2E+S$ workers, $K$ fewer, with one error locator for all outputs. Our scheme, ReSyst, sends queries to systematic workers and, with at least $2K$ workers, slightly offset coded queries to parity workers to keep the coding mismatch small. We show that model-agnostic schemes with fewer workers than replication cannot make worst-case errors over Lipschitz models arbitrarily small. With 12 queries and two randomly located Gaussian faults, ReSyst with 24 workers outperforms the ApproxIFER baseline with 28 workers by 2.8-27.1 percentage points across all tasks. Accurate localization cannot compensate for a large coding mismatch: on speech with 28 workers, our locator gains 3.3 points over ApproxIFER's, whereas our encoding and reconstruction gain 28.3 points.</summary>
+    <category term="cs.IT" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.DC" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:19:18Z</published>
+    <arxiv:primary_category term="cs.IT"/>
+    <author>
+      <name>Ramy E. Ali</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37641v1</id>
+    <title>Unified Adversarial Discovery of Discrete and Continuous Symmetries</title>
+    <updated>2026-12-22T18:17:50Z</updated>
+    <link href="https://arxiv.org/abs/2612.37641v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37641v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Knowing the symmetries of data enables the creation of machine learning models with stronger inductive biases, better sample efficiency, and improved generalisation. But often, little is known about them a priori (their group structure and whether they are continuous or discrete). Such symmetries must, therefore, be discovered from data directly. Existing discovery methods, adversarial or generative, require the symmetry regime to be specified in advance, or require some user-provided hypothesis group. We introduce a single adversarial framework that discovers the Lie algebra generators of both discrete and continuous symmetries without any priors on the regime. Our method parameterises generator coefficients with a learned soft quantiser, where step size and sharpness can adapt smoothly between the discrete and continuous cases. We show that a purely adversarial objective cannot distinguish the true symmetry group from any of its subgroups. We resolve this with a discriminator-gated push term that moves training away from the identity, switching off once a symmetry is accepted. Our method recovers cyclic and continuous rotation groups and the Lorentz group, on point clouds, particle physics data and rotated images, and produces invariant classifiers on rotated MNIST that outperform existing symmetry discovery methods.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:17:50Z</published>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Nikhil Khatri</name>
+    </author>
+    <author>
+      <name>Jules Desai</name>
+    </author>
+    <author>
+      <name>Vincent Wang-Maścianica</name>
+    </author>
+    <author>
+      <name>Stefan Zohren</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37619v1</id>
+    <title>RAP: Resolution-Aware World-Model Planning via Error-Guided Early Stopping</title>
+    <updated>2026-12-22T18:09:15Z</updated>
+    <link href="https://arxiv.org/abs/2612.37619v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37619v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>World-model planners choose a robot's actions by refining candidate action sequences over a fixed number of search rounds, and each round evaluates every candidate with the world model. However, additional rounds can keep lowering the predicted goal cost while the executed plan gets worse. Choosing the number of rounds for a new task is difficult, because tuning it requires success labels or scene resets, and stopping rules that monitor the predicted cost keep searching as long as that cost falls. Through theoretical analysis and controlled error injections, we show that prediction errors that persist across rounds repeatedly favor plans whose cost is underestimated, turning small predicted improvements into execution losses. Building on this analysis, we introduce Resolution-Aware Planning (RAP), which stops search once a round's predicted gain falls below an estimated cost resolution, the predicted-gain level at which the expected improvement in actual goal cost becomes zero. RAP estimates this resolution by scaling the typical cost prediction error of executed plans with a coefficient calibrated on other image-encoder families, and therefore requires no target-task success labels or scene resets. A complementary progress check limits the search when execution realizes little of the predicted progress. Experiments span four world models and two planners on manipulation tasks and recorded real-world navigation queries. Across 12 closed-loop budget tests, RAP uses 29% fewer world-model evaluations per decision on average, with success rates comparable to the default. On Meta-World Reach, RAP improves success by 15.5 percentage points while using 43% of the default model evaluations.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:09:15Z</published>
+    <arxiv:comment>30 pages, including supplementary material</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Bo Yan</name>
+    </author>
+    <author>
+      <name>Qianhong Zhao</name>
+    </author>
+    <author>
+      <name>Peng Wang</name>
+    </author>
+    <author>
+      <name>Chen Chen</name>
+    </author>
+    <author>
+      <name>Huiyuan Chen</name>
+    </author>
+    <author>
+      <name>Song Wang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37618v1</id>
+    <title>Simulating Democratic Deliberation: Representing Pluralistic Preferences through Electoral Systems in Multi-Agent LLMs</title>
+    <updated>2026-12-22T18:08:57Z</updated>
+    <link href="https://arxiv.org/abs/2612.37618v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37618v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Citizens often hold diverse and conflicting viewpoints, which make faithful representation of plural interests a core challenge in multi-party democracies---and in pluralistic alignment for multi-agent LLMs, where it remains unclear which collective decision-making mechanisms best reconcile competing preferences. To address this, we present VoteSim, a framework to simulate a wide range of electoral systems across sociopolitical topics and a diverse set of personalized voter LLM agents. We draw on a rich persona modeling dataset, a range of relevant sociopolitical topics, and prevalent legislative procedure to generate social policy through deliberation. Voting agents then rank their preferred policy to determine how electoral systems can satisfy group preference. Detailed empirical analysis reveals that pluralistic alignment in multi-agent LLMs on important sociopolitical issues is best achieved through proportional electoral representation, reflecting outcomes among multi-party systems in human society.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:08:57Z</published>
+    <arxiv:comment>43 pages, 9 Figures</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <arxiv:journal_ref>Simulating Democratic Deliberation: Representing Pluralistic Preferences through Electoral Systems in Multi-Agent LLMs. EMNLP (Findings) 2026: 11673-11705</arxiv:journal_ref>
+    <author>
+      <name>Ryan Faulkner</name>
+    </author>
+    <author>
+      <name>Stanisław Szufa</name>
+    </author>
+    <author>
+      <name>Dan Hoyer</name>
+    </author>
+    <author>
+      <name>Terry Jingchen Zhang</name>
+    </author>
+    <author>
+      <name>Roland Bouffanais</name>
+    </author>
+    <author>
+      <name>Joel Z. Leibo</name>
+    </author>
+    <author>
+      <name>Zhijing Jin</name>
+    </author>
+    <arxiv:doi>10.18653/2026.findings-emnlp.554</arxiv:doi>
+    <link rel="related" href="https://doi.org/10.18653/2026.findings-emnlp.554" title="doi"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37616v1</id>
+    <title>Evidence Grounding Without the Global Caution Shortcut</title>
+    <updated>2026-12-22T18:08:22Z</updated>
+    <link href="https://arxiv.org/abs/2612.37616v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37616v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Teaching models to answer with evidence and abstain without it should be simple, yet supervised fine-tuning (SFT) on minimal pairs still leaves them refusing answerables while missing omissions. Across three 7B backbones, we trace this to a global caution shortcut in cross-entropy (CE) from shared-context gradients; within-pair ranking cancels it by scattering question baselines.
+  We introduce WITNESS, factoring step-0 likelihood to preserve answer learning while replacing the pointwise gate with counterfactual and cross-question pooling at $1\times$ memory. Across three seeds against calibrated CE (plus Seed-42 DPO, GRPO, probes, full-FT, and 14B), WITNESS cuts multi-hop refusals $5$--$9\times$ and lifts low-FPR recall (Daily-Unk TPR@5% $35.3\% \to 50.6\%$; 7:1 MuSiQue $+8.2$ pp), trading $0.7$--$1.2$ pp AUROC ($6.3$--$6.5$ pp TPR@10%) on 1:1 SQuAD 2.0 before tying at 15:1.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.SD" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:08:22Z</published>
+    <arxiv:comment>23 pages (9 pages main text), 4 main figures. Code: https://github.com/softprior/WITNESS</arxiv:comment>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Leiyue Chen</name>
+    </author>
+    <author>
+      <name>Hailun Xu</name>
+    </author>
+    <author>
+      <name>Kun Xu</name>
+    </author>
+    <author>
+      <name>Kanchan Sarkar</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37611v1</id>
+    <title>DeepSWE-Pro: Can Coding Agents Complete Long-Horizon Tasks with Interdependent Requirements?</title>
+    <updated>2026-12-22T18:06:18Z</updated>
+    <link href="https://arxiv.org/abs/2612.37611v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37611v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We introduce DeepSWE-Pro, a long-horizon software engineering benchmark that extends DeepSWE with more demanding repository-level tasks centered on interdependent requirements. It comprises 227 original tasks across 94 repositories and 22 programming languages. We study how coding agents' ability to satisfy these requirements varies with engineering demands and task structure, and which requirements remain unmet even when agents pass most functional checks. Our iterative pipeline combines automated generation, human review, and execution-based validation. Each task includes an original specification with clarifying context, a purpose-built execution environment, and fine-grained behavioral verifiers that distinguish requirement-level completion from strict task success. We characterize tasks using five dimensions of engineering difficulty and six structural metrics capturing functional scope, dependency structure, and shared constraints. Compared with DeepSWE, DeepSWE-Pro features broader functional scope (8.95 vs. 6.98 units) and greater dependency depth (5.17 vs. 2.98 units). After standardizing for functional scope among tasks with 7-10 units, we find a higher proportion of tasks rated at the highest difficulty level on each of the five dimensions and greater mean coverage by dependency chains of at least four units (73.07% vs. 17.01%). Under a unified agent scaffold, the highest pass@1 among nine frontier models is 49.78%. At comparable scope, all nine models have lower resolution rates on tasks with high algorithmic reasoning demands, but these rates do not consistently decline with dependency depth. Verification outcomes and agent trajectories reveal cases where patches pass checks for individual behaviors yet violate shared constraints when these behaviors interact. We release the benchmark, verifiers, and container images to support reproducible evaluation.</summary>
+    <category term="cs.SE" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:06:18Z</published>
+    <arxiv:primary_category term="cs.SE"/>
+    <author>
+      <name>Yuanyi Wang</name>
+    </author>
+    <author>
+      <name>Xuhuan Li</name>
+    </author>
+    <author>
+      <name>Pengkai Wang</name>
+    </author>
+    <author>
+      <name>Yifan Yang</name>
+    </author>
+    <author>
+      <name>Botao Yang</name>
+    </author>
+    <author>
+      <name>Xijun Xiang</name>
+    </author>
+    <author>
+      <name>Congkai Xie</name>
+    </author>
+    <author>
+      <name>Fangwei Zuo</name>
+    </author>
+    <author>
+      <name>Guanghao Zhu</name>
+    </author>
+    <author>
+      <name>Jingwei Shi</name>
+    </author>
+    <author>
+      <name>Jingyi Li</name>
+    </author>
+    <author>
+      <name>Pengxiang Li</name>
+    </author>
+    <author>
+      <name>Qi Zhou</name>
+    </author>
+    <author>
+      <name>Songmiao Wang</name>
+    </author>
+    <author>
+      <name>Su Lu</name>
+    </author>
+    <author>
+      <name>Yanggan Gu</name>
+    </author>
+    <author>
+      <name>Yuhang Liu</name>
+    </author>
+    <author>
+      <name>Yuyang Cheng</name>
+    </author>
+    <author>
+      <name>Zeyu Liu</name>
+    </author>
+    <author>
+      <name>Zhen Hu</name>
+    </author>
+    <author>
+      <name>Zhen Li</name>
+    </author>
+    <author>
+      <name>Zheng Liu</name>
+    </author>
+    <author>
+      <name>Zhenquan Yao</name>
+    </author>
+    <author>
+      <name>Zhitian Hou</name>
+    </author>
+    <author>
+      <name>Jianmin Wu</name>
+    </author>
+    <author>
+      <name>Hongxia Yang†</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37610v1</id>
+    <title>Speak, Plan, Switch: A Benchmark and Interactive Agent Harness for Acting on Evolving User Intent</title>
+    <updated>2026-12-22T18:05:51Z</updated>
+    <link href="https://arxiv.org/abs/2612.37610v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37610v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>When users speak to revise ongoing tasks, robots must plan from the state left by prior actions and switch tasks without resetting the environment. Existing vision-language-action (VLA) task-switching methods typically lack spoken interaction, while audio-conditioned robotic systems remain limited in accounting for interaction history and physical constraints. We introduce Talk2Switch, a benchmark comprising LIBERO-Goal-Switch for non-reset task switching and Audio-Switch for spoken interaction. We define Instruction Success Rate (Instr. SR), measuring whether the revised goal is achieved and all specified execution constraints are satisfied, and Interaction Success Rate (Inter. SR), measuring correct task-management actions or answers to spoken requests. We propose SHINE (Scene-memory Harness for Interaction and Non-reset Execution), an interactive agent harness whose wording, planning, verification, and recovery agents use role-specific prompts and shared time-indexed scene memory to guide a VLA executor. We further develop a recursive self-improvement (RSI) pipeline that refines demonstration collection through failure feedback, providing data to adapt the VLA executor to non-reset task switching. With a fine-tuned $π_{0.5}$ executor, SHINE improves Instr. SR on LIBERO-Goal-Switch by 63.83% (absolute) over the original $π_{0.5}$. On Audio-Switch, SHINE improves Inter. SR by 41.19% (absolute) over the ASR+Agent baseline for spoken interaction.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:05:51Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Geyi Fan</name>
+    </author>
+    <author>
+      <name>Yuji Wang</name>
+    </author>
+    <author>
+      <name>Yi Su</name>
+    </author>
+    <author>
+      <name>Tong Zhang</name>
+    </author>
+    <author>
+      <name>Shilin Ma</name>
+    </author>
+    <author>
+      <name>Mu Lin</name>
+    </author>
+    <author>
+      <name>Peilang Zou</name>
+    </author>
+    <author>
+      <name>Yansong Tang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37608v1</id>
+    <title>A witness of nonclassical information integration in artificial and living systems</title>
+    <updated>2026-12-22T18:02:14Z</updated>
+    <link href="https://arxiv.org/abs/2612.37608v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37608v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>A defining feature of many complex systems, from biological brains to artificial neural networks, is their ability to combine information distributed across their constituent parts into a coherent whole. Integrated information seeks to quantify this collective property. A fundamental question then is whether quantum mechanics allows physical systems to integrate information in ways that are inaccessible to classical systems with equivalent local resources. Establishing the presence of quantum processes within individual components is insufficient to answer this question, whilst characterising the complete dynamics of complex networks is generally impractical. Here we introduce an experimentally accessible measure of integrated information, inspired by integrated information theory that was originally introduced in neuroscience as a measure of consciousness, and derive a classical upper bound that is independent of network size and connectivity. For networks with one bit per site, this bound is two bits. We implement a physical experiment on quantum hardware (IBM) and demonstrate a violation of this bound using four superconducting qubits. Two network configurations preserved quantum information along every connection, yet only one exceeded the classical limit on integrated information. We further apply the framework to recordings from pairs of mutually inhibitory crab neurons, showing that integrated information can distinguish between different mechanisms underlying similar patterns of neural activity. Our results establish a route towards experimentally determining whether biological and artificial systems exploit quantum mechanics to achieve forms of information integration that are fundamentally inaccessible to their classical counterparts.</summary>
+    <category term="quant-ph" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-bio.NC" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:02:14Z</published>
+    <arxiv:primary_category term="quant-ph"/>
+    <author>
+      <name>Daniele Faccio</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37607v1</id>
+    <title>AttuneKV: Receiver-Aware KV-Cache Handoff for Efficient Multi-Agent Inference</title>
+    <updated>2026-12-22T18:01:23Z</updated>
+    <link href="https://arxiv.org/abs/2612.37607v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37607v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Multi-agent large language model (LLM) systems frequently process messages generated by other agents. When agents share a model, the sender's key-value (KV) cache can be transferred to avoid redundant prefilling, but the imported cache is context-dependent and may not match the receiver's context. Moreover, the receiver may need only part of the message during decoding. KV handoff therefore poses two receiver-side resource decisions: where to spend recomputation and which transferred entries to keep in memory. We present AttuneKV, the first KV handoff method to study how to efficiently bring both receiver time to first token (TTFT) and memory below dense prefill. AttuneKV forwards only the first receiver-side token after the message, before any recomputation. Its layerwise attention ranks message positions for recomputation, while the attention-output change induced by removing each entry ranks positions for retention. The same observation supports both decisions without forwarding the incoming message positions for selection or maintaining a persistent KV reference pool. At 12,288 incoming tokens, AttuneKV achieves a 2.92x TTFT speedup over dense prefill, 1.45x over RelayCaching, and 1.12x over CacheBlend. It also reduces KV-handoff memory by 2.0x relative to dense prefill, CacheBlend, and RelayCaching (0.75 vs. 1.50 GiB of message KV), and it avoids the persistent anchor pool of KVCOMM, which occupies about 24 GiB. On a long-message workload of about 10K input tokens, it reaches 76.95% accuracy against 77.10% for dense prefill, and across math problem solving, broad-domain knowledge evaluation, and code generation, the largest drop relative to dense prefill is 3.56 pp.</summary>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:01:23Z</published>
+    <arxiv:comment>Accepted at ICLR 2027. Code: https://github.com/hungchun0201/attunekv-release</arxiv:comment>
+    <arxiv:primary_category term="cs.AI"/>
+    <author>
+      <name>Hung-Chun Lin</name>
+    </author>
+    <author>
+      <name>Ching-Lun Tai</name>
+    </author>
+    <author>
+      <name>Cheng-Yeh Chen</name>
+    </author>
+    <author>
+      <name>Yuan-Hsiang Lu</name>
+    </author>
+    <author>
+      <name>Raghupathy Sivakumar</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37606v1</id>
+    <title>Palindromic Dirac Walks: Quantum Circuits for Atoms and Molecules</title>
+    <updated>2026-12-22T18:00:46Z</updated>
+    <link href="https://arxiv.org/abs/2612.37606v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37606v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We show that Dirac quantum walks, which evolve spinors on a lattice in discrete steps, can simulate atoms and molecules in three dimensions, including their dynamics and their interaction with classical and quantum light. The key is the order of the operations in one step. We prove that in three dimensions a walk with one mass rotation per step has the structure of the Dirac equation if and only if this order is a palindrome, and that such a palindromic walk has a mass gap, in which bound states can live, in any number of dimensions. We implement the walks as quantum circuits and simulate them on classical computers. With 26 qubits we obtain the correct shell structure of the hydrogen atom up to the $3d$ orbitals and the fine structure of the $2p$ orbitals. With 24 qubits we follow the transition $2p\to1s$ of hydrogen with the emission of a photon. With 28 qubits we find the ground state of the helium atom with its two interacting electrons, and with 32 qubits the bond stretching, dissociation and ionisation of an H$_2^+$ ion with moving nuclei in an intense laser pulse. To the best of our knowledge, these are the first results, for any kind of quantum circuit approach, which produce in three dimensions the orbitals of hydrogen, a transition between them or a molecule with moving nuclei. The number of qubits grows linearly and the number of gates of one step quadratically with the number of particles.</summary>
+    <category term="quant-ph" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:00:46Z</published>
+    <arxiv:primary_category term="quant-ph"/>
+    <author>
+      <name>Sven F. Kerstan</name>
+    </author>
+    <author>
+      <name>Niklas Hegemann</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37605v1</id>
+    <title>Learning from Partially Corrected Labels: A Framework for Human-in-the-Loop Data Curation with Statistical Guarantees</title>
+    <updated>2026-12-22T18:00:21Z</updated>
+    <link href="https://arxiv.org/abs/2612.37605v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37605v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Large language models rely heavily on high-quality data, making annotation and curation central to their development. As models become more capable, curation is increasingly shifting from labeling from scratch toward reviewing, correcting, or rejecting existing outputs. These workflows naturally produce before/after correction records, a structure largely overlooked in conventional learning from noisy labels. We formalize this setting as \emph{Learning from Partially Corrected Labels} (PCL), where every instance has a potentially noisy label and a subset additionally reveals its correction. We show that this additional observation fundamentally changes identifiability under instance-dependent label noise: while the noise process is generally non-identifiable from noisy labels alone, partial correction pairs make the underlying correction process identifiable under mild audit conditions. Building on this result, we develop a learning framework with finite-sample guarantees, yielding an $O(1/\sqrt{n_e})$-type correction estimation rate under an additional estimation-rate condition. We evaluate PCL across image and text settings, including human-noise benchmarks and historical curation data, and further translate the approach into a real annotation pipeline through a prospective user study. Our results show that correction histories provide reusable supervision for improving downstream learning and data curation, suggesting a promising direction for future human-AI annotation systems.</summary>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.HC" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T18:00:21Z</published>
+    <arxiv:primary_category term="cs.AI"/>
+    <author>
+      <name>Ren Yin</name>
+    </author>
+    <author>
+      <name>Katsuhiko Ishiguro</name>
+    </author>
+    <author>
+      <name>Masaharu Hirose</name>
+    </author>
+    <author>
+      <name>Keita Higuchi</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37603v1</id>
+    <title>Jet Geometry and Ratchet Flow: A Scale-Native Analysis of Neural Networks</title>
+    <updated>2026-12-22T17:59:58Z</updated>
+    <link href="https://arxiv.org/abs/2612.37603v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37603v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>What geometry do neural networks natively inhabit? Smooth-manifold calculus breaks down across activation kinks and unit symmetries, splitting learning into three apparent paradoxes: how discrete updates extract features across depth from blind randomness, why overparameterized networks generalize, and why the same architecture memorizes random labels effortlessly yet generalizes on structured tasks. Continuum limits---infinite width, infinitesimal steps, and uniform hypothesis suprema---fragment these questions by projecting away the finite-scale terms that drive learning. This monograph develops a finite-scale theory without continuum limits across two books. Book I (Jet Geometry and Ratchet Flow) works directly at finite width, depth, step size, and sample size: discrete Jet Geometry shows how activation kinks and redundant neurons act as localized wavelets resolving multiscale data geometry, while Ratchet Flow shows how finite-step updates across layers and mini-batches lock signal subspaces irreversibly and self-quench once margins open. Coupling both proves that networks trained from data-blind random initialization extract shared structure and fold disconnected pockets before noise is memorized---yielding direct unseen-test error bounds along the learned trajectory without capacity suprema, escaping the curse of dimensionality on structured data, and reverting to memorization when structure is absent. Book II (Scale-Native Analysis) distills the pure algebra behind these proofs over commutative rings, log-tropical cones, and linear ordered fields---discrete cochain laws for kink-crossing and batch ordering, polyhedral operating windows for width, depth, and step size, and rational triangular invariants for irreversible cone compression---proved in full and machine-checked in Lean 4 (336 modules, 4,731 declarations, zero sorry).</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T17:59:58Z</published>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Takuo Hamaguchi</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37602v1</id>
+    <title>AlienLab: Discovering Counterfactual Scientific Laws through Visually Grounded Experimentation</title>
+    <updated>2026-12-22T17:58:49Z</updated>
+    <link href="https://arxiv.org/abs/2612.37602v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37602v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We introduce AlienLab, a benchmark for evaluating whether AI agents can discover new scientific laws through their own experiments. AlienLab consists of 116 ray-traced 3D laboratories built from university-level experiments in physics, chemistry, biology and earth science, with three instances each and 348 in total. Compared to prior benchmarks, AlienLab features three key advancements. First, each instance replaces one to three real-world laws with alien laws that are new to the agent yet known to the evaluator. Second, agents discover laws as in a real laboratory, operating its instruments and observing in images every outcome that an alien law affects. Finally, AlienLab evaluates discovery beyond prediction: a law counts as grounded only when the agent's hypothesis predicts held-out tests and the agent's own experiments support it. Our evaluation of 20 models highlights a significant performance gap between the best proprietary and open-weight models. An attempt is complete when the agent grounds every alien law and claims no change that the laboratory does not have. GPT-6.3-Astra completes 80.2% of instances, while the best open-weight model (i.e., DeepSeek-V4.1-Flash-1214) completes 14.7%. Error analysis and control experiments show that open-weight models often misread their images and claim changes that the laboratory does not have. Test-time scaling shows that more reasoning effort helps every model we test. These findings offer insights for developing AI scientists that discover new laws through their own experiments.</summary>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T17:58:49Z</published>
+    <arxiv:primary_category term="cs.CV"/>
+    <author>
+      <name>Wangyu Feng</name>
+    </author>
+    <author>
+      <name>Ziyu Chen</name>
+    </author>
+    <author>
+      <name>Zheyuan Yang</name>
+    </author>
+    <author>
+      <name>Caiyu Qu</name>
+    </author>
+    <author>
+      <name>Justice Ou</name>
+    </author>
+    <author>
+      <name>Arman Cohan</name>
+    </author>
+    <author>
+      <name>Yilun Zhao</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.37588v1</id>
+    <title>Digital quantum simulation of thermal relaxation asymmetries and a quantum Otto engine on IBM quantum processors</title>
+    <updated>2026-12-22T17:52:44Z</updated>
+    <link href="https://arxiv.org/abs/2612.37588v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.37588v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>However, digital quantum computers natively implement unitary gates, so simulating dissipative dynamics requires embedding non-unitary maps in a larger Hilbert space. Here we combine a Choi-Kraus decomposition of the thermal relaxation map, a unitary dilation of each Kraus operator, state purification and single-qubit tomography into a circuit pipeline, and run it on IBM Quantum superconducting processors. We compare the heating and cooling of a qubit in two- and three-temperature quench protocols, in which the initial states are equidistant from the final one, and we implement a single-qubit quantum Otto cycle. On IBM Aachen, heating is faster than cooling in all three heating-cooling comparisons, as in the exact solution: the exact ratio of thermalisation times is 3.5 towards the common bath (hardware: at least 4.0) and 7.7 in the two-temperature protocol (hardware: 10.4), with the hardware cooling curves about 1.5 times slower than the exact ones. The Otto cycle delivers a net work of 0.399 per cycle (in units of $\hbar ω$), about $90\%$ of the theoretical value, with efficiency 0.30. These results allow us to benchmark the pipeline and the effect of hardware noise on thermodynamic observables.</summary>
+    <category term="quant-ph" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cond-mat.stat-mech" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-22T17:52:44Z</published>
+    <arxiv:comment>Feedback is welcome!!</arxiv:comment>
+    <arxiv:primary_category term="quant-ph"/>
+    <author>
+      <name>Victoria Dordyay</name>
+    </author>
+    <author>
+      <name>Enrique Arroyo</name>
+    </author>
+    <author>
+      <name>Daniel Manzano</name>
+    </author>
+  </entry>
+</feed>
