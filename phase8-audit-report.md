@@ -1,6 +1,6 @@
 # FENICE ONE GLOBAL — Fase 8: verbale di verifica
 
-**Data:** 2026-12-23T14:54:40.028Z
+**Data:** 2026-12-24T14:51:25.805Z
 **Audit tecnico:** PASS
 **PAPER certificato:** NO | **Ordini Directa:** 0
 
@@ -8,8 +8,8 @@
 
 | Verifica | Esito | Evidenza |
 |---|---|---|
-| SIGNAL_JOURNAL_INTEGRITY | PASS | 236 valid entries |
-| HISTORICAL_LEDGER_INTEGRITY | PASS | 67 valid entries |
+| SIGNAL_JOURNAL_INTEGRITY | PASS | 244 valid entries |
+| HISTORICAL_LEDGER_INTEGRITY | PASS | 68 valid entries |
 | FORWARD_LEDGER_INTEGRITY | PASS | 30 valid events |
 | RISK_CONTROLS_MATCH | PASS | HALT_NEW_VIRTUAL_ENTRIES |
 | BROKER_ISOLATION | PASS | 0 orders |
@@ -18,10 +18,10 @@
 | INDEPENDENT_EXECUTABLE_QUOTES | PENDING | 0 independently attested providers |
 
 ## Performance e provenienza
-- Segnali forward valutabili: 236; esclusi motivatamente: 0
+- Segnali forward valutabili: 244; esclusi motivatamente: 0
 - Operazioni forward chiuse: 15; positive: 4; negative: 11
 - Risultato forward simulato: €-31.8027
-- Backtest storico, completamente separato: €0.0000
+- Backtest storico, completamente separato: €2.7655
 - Campione mondiale: 8/8 borse, non una scansione di tutte le azioni.
 - Due vecchie osservazioni storiche potenzialmente provvisorie: 2
 - Prezzi Yahoo non attestati; cambi BCE indicativi, non eseguibili.
@@ -30,8 +30,8 @@
 - INDEPENDENT_EXECUTABLE_QUOTES
 
 ## Integrità registri
-- Segnali: 3d9e76902d60357192a6701419a6b2fcda37fc4015525b70783489e8ec84e976
-- Storico: 50cac7239281a90dc7222d1b5df6ec69a80e63a11051e36a992a07971649b010
+- Segnali: a7d66a27fc10035cd4d1163d41b289a8d6421dfba6ddae112fd18ae9b1e2efca
+- Storico: 1d90537331dc698e39a68fa96a5452c03b36899c7738cf7d7d9248ed7c3b5be1
 - Forward: 1c1ecaa70aabdc07ebec8477407d28758c94b720ea74204ce09bf87c0e811fbb
 
 **L'audit della Fase 8 è implementato ed eseguito; non autorizza PAPER certificato o ordini reali.**

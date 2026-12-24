@@ -1,17 +1,17 @@
 # FENICE ONE GLOBAL — Report operativo mondiale
 
-Aggiornato: 2026-12-23T14:54:40.028Z | Ordini Directa: **0** | PAPER certificato: **NO**
+Aggiornato: 2026-12-24T14:51:25.805Z | Ordini Directa: **0** | PAPER certificato: **NO**
 
 ## Copertura e opportunità (ricerca, non consigli di acquisto)
 Copertura: 8/8 strumenti, uno per borsa. **Questo campione non esamina tutte le azioni mondiali.**
 
 | Posizione | Borsa | Strumento | Punteggio | Stato |
 |---:|---|---|---:|---|
-| 1 | XLON | XLON:SHEL | 7.4598 | Da osservare |
-| 2 | XMIL | XMIL:ENI | 5.5518 | Da osservare |
-| 3 | XTKS | XTKS:7203 | 5.0528 | Da osservare |
-| 4 | XNAS | XNAS:MSFT | 1.3259 | Da osservare |
-| 5 | XNYS | XNYS:JPM | 1.3075 | Da osservare |
+| 1 | XLON | XLON:SHEL | 8.0570 | Da osservare |
+| 2 | XTKS | XTKS:7203 | 6.6077 | Da osservare |
+| 3 | XMIL | XMIL:ENI | 6.0109 | Da osservare |
+| 4 | XHKG | XHKG:0700 | 5.2725 | Da osservare |
+| 5 | XETR | XETR:SAP | 2.9308 | Da osservare |
 
 ## Portafoglio forward (simulazione non certificata)
 - Posizioni aperte: **0**; chiuse: **15**
@@ -21,7 +21,7 @@ Copertura: 8/8 strumenti, uno per borsa. **Questo campione non esamina tutte le 
 - Rischio: **HALT_NEW_VIRTUAL_ENTRIES**; nuove posizioni virtuali: BLOCCATE
 
 ## Backtest distinto dal forward
-- Risultato storico: **+€0,00** (non va sommato al forward)
+- Risultato storico: **+€2,77** (non va sommato al forward)
 
 ## Trasparenza
 - Fonte: Yahoo Finance pubblico non attestato; cambi BCE indicativi
