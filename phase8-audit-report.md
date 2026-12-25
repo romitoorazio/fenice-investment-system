@@ -1,6 +1,6 @@
 # FENICE ONE GLOBAL — Fase 8: verbale di verifica
 
-**Data:** 2026-12-24T14:51:25.805Z
+**Data:** 2026-12-25T14:47:24.302Z
 **Audit tecnico:** PASS
 **PAPER certificato:** NO | **Ordini Directa:** 0
 
@@ -8,7 +8,7 @@
 
 | Verifica | Esito | Evidenza |
 |---|---|---|
-| SIGNAL_JOURNAL_INTEGRITY | PASS | 244 valid entries |
+| SIGNAL_JOURNAL_INTEGRITY | PASS | 250 valid entries |
 | HISTORICAL_LEDGER_INTEGRITY | PASS | 68 valid entries |
 | FORWARD_LEDGER_INTEGRITY | PASS | 30 valid events |
 | RISK_CONTROLS_MATCH | PASS | HALT_NEW_VIRTUAL_ENTRIES |
@@ -18,7 +18,7 @@
 | INDEPENDENT_EXECUTABLE_QUOTES | PENDING | 0 independently attested providers |
 
 ## Performance e provenienza
-- Segnali forward valutabili: 244; esclusi motivatamente: 0
+- Segnali forward valutabili: 250; esclusi motivatamente: 0
 - Operazioni forward chiuse: 15; positive: 4; negative: 11
 - Risultato forward simulato: €-31.8027
 - Backtest storico, completamente separato: €2.7655
@@ -30,7 +30,7 @@
 - INDEPENDENT_EXECUTABLE_QUOTES
 
 ## Integrità registri
-- Segnali: a7d66a27fc10035cd4d1163d41b289a8d6421dfba6ddae112fd18ae9b1e2efca
+- Segnali: 3e5f1092efe6b2d7b94643acb3a689aa8e78a2e9d7e7144bac52175423705276
 - Storico: 1d90537331dc698e39a68fa96a5452c03b36899c7738cf7d7d9248ed7c3b5be1
 - Forward: 1c1ecaa70aabdc07ebec8477407d28758c94b720ea74204ce09bf87c0e811fbb
 

@@ -1,16 +1,16 @@
 # FENICE ONE GLOBAL — Report operativo mondiale
 
-Aggiornato: 2026-12-24T14:51:25.805Z | Ordini Directa: **0** | PAPER certificato: **NO**
+Aggiornato: 2026-12-25T14:47:24.302Z | Ordini Directa: **0** | PAPER certificato: **NO**
 
 ## Copertura e opportunità (ricerca, non consigli di acquisto)
 Copertura: 8/8 strumenti, uno per borsa. **Questo campione non esamina tutte le azioni mondiali.**
 
 | Posizione | Borsa | Strumento | Punteggio | Stato |
 |---:|---|---|---:|---|
-| 1 | XLON | XLON:SHEL | 8.0570 | Da osservare |
-| 2 | XTKS | XTKS:7203 | 6.6077 | Da osservare |
-| 3 | XMIL | XMIL:ENI | 6.0109 | Da osservare |
-| 4 | XHKG | XHKG:0700 | 5.2725 | Da osservare |
+| 1 | XTKS | XTKS:7203 | 6.5509 | Da osservare |
+| 2 | XMIL | XMIL:ENI | 6.0109 | Da osservare |
+| 3 | XLON | XLON:SHEL | 5.9240 | Da osservare |
+| 4 | XHKG | XHKG:0700 | 4.3680 | Da osservare |
 | 5 | XETR | XETR:SAP | 2.9308 | Da osservare |
 
 ## Portafoglio forward (simulazione non certificata)
